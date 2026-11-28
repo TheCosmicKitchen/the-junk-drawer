@@ -148,3 +148,12 @@ test('a second workout on the same day is its own card; a few more sets carry on
   // A private finish on this phone counts as finished too.
   assert.equal(L.openWorkout(morning, [], '2026-11-27T08:40:00Z').fresh.length, 0);
 });
+
+test('Nov 27: a push workout 35 minutes after finishing a pull workout is its own card', () => {
+  const s = t => ({ logged_at: '2026-11-27T' + t + 'Z' });
+  const pull = ['18:09:05', '18:47:50'].map(s), push = ['19:22:55', '19:52:43'].map(s);
+  const card = { id: 'pull', created_at: '2026-11-27T18:48:06Z', summary: {} };
+  const o = L.openWorkout([...pull, ...push], [card]);
+  assert.equal(o.extend, null);
+  assert.equal(o.sets.length, 2);
+});

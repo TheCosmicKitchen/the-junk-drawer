@@ -256,12 +256,13 @@ export function searchExercises(query, exercises, aliasesById, recentIds = []) {
 // Each Finish posts a session card for the sets logged since the last one. A card remembers the
 // last set it covers (summary.to; older cards: when they were posted). The open workout is what's
 // logged after every card. If its first set came within `gapMin` minutes of the last card's last
-// set, it's that workout carrying on (Finish updates that card); otherwise it's a new workout
-// (Finish posts a new card). `localTo` is a private finish on this phone (no card to update).
+// set, it's that workout carrying on (a set you forgot: Finish updates that card); otherwise it's a
+// new workout (Finish posts a new card). 15 minutes: a real second workout came 35 minutes after.
+// `localTo` is a private finish on this phone (no card to update).
 // sets: the day's working sets, oldest first. cards: your session cards for the day.
 const at = s => Date.parse(s) || 0;
 export const cardTo = w => (w.summary && w.summary.to) || w.created_at;
-export function openWorkout(sets, cards, localTo = '', gapMin = 45) {
+export function openWorkout(sets, cards, localTo = '', gapMin = 15) {
   const ends = cards.map(w => at(cardTo(w))), cut = Math.max(0, at(localTo), ...ends);
   const fresh = sets.filter(x => at(x.logged_at) > cut);
   if (!fresh.length) return { sets: [], fresh, extend: null };
