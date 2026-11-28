@@ -217,6 +217,12 @@ class SupaStore {
     if (have.length) return must(await this.sb.from('lift_posts').update({ summary: f.summary }).eq('id', have[0].id).select(POST).single());
     return must(await this.sb.from('lift_posts').insert(f).select(POST).single());
   }
+  async updateWin(id, patch) { return must(await this.sb.from('lift_posts').update(patch).eq('id', id).select(POST).single()); }
+  // Your session cards on one day (the calendar shows them; older than the feed's three weeks too).
+  async dayCards(day) {
+    const me = await this.userId();
+    return must(await this.sb.from('lift_posts').select(POST).eq('created_by', me).eq('kind', 'session').eq('performed_on', day).is('deleted_at', null).order('created_at'));
+  }
   async removeWin(id) { must(await this.sb.from('lift_posts').update({ deleted_at: new Date().toISOString() }).eq('id', id)); }
   // Every working set you've logged for one exercise, oldest first (for its trend chart).
   async exerciseHistory(exerciseId) {
@@ -628,6 +634,8 @@ class DemoStore {
     if (have) { have.summary = f.summary; return clone(have); }
     const w = { id: uid(), created_by: 'me', created_at: new Date().toISOString(), ...f }; this.winRows.push(w); return clone(w);
   }
+  async updateWin(id, patch) { await this.wins(); const w = this.winRows.find(x => x.id === id); if (!w) throw new Error('That post is gone.'); Object.assign(w, patch); return clone(w); }
+  async dayCards(day) { await this.wins(); return this.winRows.filter(w => !w.deleted_at && w.created_by === 'me' && w.kind === 'session' && w.performed_on === day).map(clone); }
   async removeWin(id) { const w = this.winRows.find(x => x.id === id); if (w) w.deleted_at = new Date().toISOString(); }
   async workoutDays(fromDate) {
     if (!this.dayRows) this.dayRows = [{ id: uid(), template_id: 't-push', on_date: addDays(localDate(), 1) }, { id: uid(), template_id: 't-pull', on_date: addDays(localDate(), 3) }];
