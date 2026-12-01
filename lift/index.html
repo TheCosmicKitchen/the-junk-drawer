@@ -120,6 +120,10 @@
   .hero-line { margin: 4px 0 0; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .hero-line b { color: var(--ink); font-weight: 700; }
   .hero.compact .counts, .hero.compact .sess-clock { margin-top: 4px; font-size: 13.5px; }
+  /* Compact: the clock and what it counts toward share one line. */
+  .hero.compact .sess-clock, .hero.compact .counts { display: inline; }
+  .hero.compact .sess-clock + .counts::before { content: " · "; }
+  .hero.compact .sess-clock + .counts { margin-left: 0; }
   .hero.compact .finish-btn { margin-top: 10px; padding: 10px 14px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
   .stat b { display: block; font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }

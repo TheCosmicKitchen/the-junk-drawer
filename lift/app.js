@@ -542,8 +542,9 @@ function heroHtml(sets, groups) {
   const weekVisits = S.days.filter(d => d.performed_on >= weekStartOf(today()) && d.sets > 0).length;
   const hello = sets.length ? (sets.length >= 15 ? T.helloBig : T.helloSome) : T.helloNone;
   const finishBtn = groups.length && unfinished() ? '<button class="btn primary finish-btn" data-recap>' + esc(T.finish) + '</button>' : '';
-  // Following a routine: the day's numbers shrink to one line so the steps sit near the top.
-  return following()
+  // Once you're lifting (or following a routine) the day's numbers shrink to one line, so today's
+  // lifts sit near the top. The big headline is for before the first set, when there's nothing else.
+  return following() || sets.length
     ? '<section class="card hero compact"><div class="date">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + '</div>' +
         '<p class="hero-line"><b>' + sets.length + '</b> set' + (sets.length === 1 ? '' : 's') + ' · <b>' + esc(volText(vol)) + '</b> ' + (vol.kg ? '' : 'lb ') + 'today · <b>' + weekVisits + '</b> day' + (weekVisits === 1 ? '' : 's') + ' lifted this week</p>' +
         (groups.length ? sessionClock() : '') + countsLine() + syncLine() + finishBtn + '</section>'
@@ -1690,7 +1691,7 @@ async function saveEntry(btn) {
   try { fields = readForm(); } catch (x) { $('formErr').textContent = x.message; return; }
   // Probably a typo? Say so once; the same numbers again log as they are.
   const exId = LG.mode === 'edit' ? LG.editing.exercise_id : LG.exId, sig = exId + JSON.stringify(fields);
-  const odd = L.oddSet({ exercise_id: exId, ...fields }, S.bests);
+  const odd = L.oddSet({ exercise_id: exId, ...fields }, S.bests, { bodyweight: !!(S.byId.get(exId) || {}).supports_bodyweight });
   if (odd && LG.oddOk !== sig) {
     LG.oddOk = sig;
     $('formErr').textContent = odd + ' Tap again to keep it.';
@@ -5506,8 +5507,9 @@ function sessionSummary(day = today(), sets = workoutOn(day).sets) {
   const times = sets.map(x => Date.parse(x.logged_at)).filter(Number.isFinite);
   const minutes = times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0;
   const exIds = [...new Set(sets.map(x => x.exercise_id))];
-  // PRs set in this workout: the day's new bests that one of its own sets lifted.
-  const prs = S.bestRows.filter(r => r.first_lifted_on === day && sets.some(x => x.exercise_id === r.exercise_id && x.unit === r.unit && x.reps === r.reps && Number(x.weight) === Number(r.heaviest)));
+  // PRs set in this workout: its sets that wear the crown on the Log tab (worked out from your bests
+  // as they stand now, so a PR logged a minute ago counts before the database is asked again).
+  const prs = sets.filter(prOf).map(x => ({ exercise_id: x.exercise_id, unit: x.unit, reps: x.reps, heaviest: x.weight }));
   const byEx = new Map();
   for (const r of prs) if (!byEx.has(r.exercise_id) || Number(r.heaviest) > Number(byEx.get(r.exercise_id).heaviest)) byEx.set(r.exercise_id, r);
   const f = day === today() ? following() : null;
@@ -5575,7 +5577,7 @@ function openRecap() {
       '<div class="recap-grid"><div><b>' + C.compact(r.lb) + '</b><small>lb moved</small></div><div><b>' + r.sets + '</b><small>set' + (r.sets === 1 ? '' : 's') + '</small></div>' +
         '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div><div><b>' + (r.minutes || '–') + '</b><small>minutes</small></div></div>' +
       (diff != null ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' than your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>' : '') +
-      (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + ' × ' + p.reps) + '</div>').join('') + '</div>' : '') +
+      (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + (p.reps != null ? ' × ' + p.reps : '')) + '</div>').join('') + '</div>' : '') +
       '<div class="chips" style="margin-top:14px">' + r.exIds.map(id => '<span class="chip">' + esc(exName(id)) + '</span>').join('') + '</div>' +
       widgetRecaps() +
       '<button class="btn primary block big" id="recapFinish" style="margin-top:18px">' + esc(shareOn() ? (posted ? T.updateFeed : T.finishFeed) : T.finishPrivate) + '</button>' +

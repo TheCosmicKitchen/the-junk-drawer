@@ -165,7 +165,8 @@ export function isPr(set, bests) {
 // your best estimated 1-rep max (a slipped digit: 160 for 60), or far more reps than you've ever done.
 // Returns a short reason, or null. Nothing to judge on a lift you've never done. The app asks once
 // and logs it anyway on the second tap: a real jump in strength is allowed, just double-checked.
-export function oddSet(set, bests) {
+// Also 0 on a lift you always load (not a bodyweight move: o.bodyweight), which is an empty box.
+export function oddSet(set, bests, o = {}) {
   if (set.reps == null || set.is_warmup === true) return null;
   const unit = set.exercise_id + '|' + set.unit + '|', w = Number(set.weight);
   let top = null, topE = 0, most = 0;
@@ -174,6 +175,9 @@ export function oddSet(set, bests) {
     const r = Number(k.slice(unit.length)), e = e1rm(v, r) || 0;
     most = Math.max(most, r);
     if (e > topE) { topE = e; top = { weight: v, reps: r }; }
+  }
+  if (w === 0 && top && top.weight > 0 && !o.bodyweight && !set.count_bodyweight) {
+    return '0 ' + set.unit + '? You’ve done ' + fmtLoad(top.weight) + ' ' + set.unit + ' × ' + top.reps + ' on this. A typo?';
   }
   const e = e1rm(w, set.reps) || (set.reps > 12 && w > 0 ? w * (1 + 12 / 30) : 0);
   // 1.6× and 15 lb (7 kg) over: light dumbbells jump 20 → 30 for real; typos look like 160 for 60.
