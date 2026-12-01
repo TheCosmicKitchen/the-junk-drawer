@@ -187,6 +187,9 @@ export function oddSet(set, bests, o = {}) {
   if (most && set.reps >= 25 && set.reps >= most * 2.5) return set.reps + ' reps is a lot more than you’ve done before (' + most + '). A typo?';
   return null;
 }
+// One tap logs a routine step at its suggested weight. A 0 there on a lift that takes weight is
+// a set weight of 0 or a 0 that "your last" keeps repeating: open the logger to type it instead.
+export const typeWeightFirst = (weight, o = {}) => !(Number(weight) > 0) && !o.bodyweight;
 // Whether a logged set still stands as its day's PR: it holds the best at its rep count, that best
 // was first lifted that day, and it beat what stood before that day. (A later, heavier best hides
 // what came before, so an older day's PR that has since been beaten no longer shows.)

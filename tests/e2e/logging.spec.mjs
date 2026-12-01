@@ -163,3 +163,23 @@ test('a PR logged a moment ago shows in the recap and on its line of the card', 
   await expect(page.locator('.cal-cards .ws-lifts li.pr')).toContainText('Lateral Raise');
   expect(errors).toEqual([]);
 });
+
+test('one tap on a routine step logs a set, weighted or bodyweight', async ({ page }) => {
+  const errors = await openDemo(page);
+  await page.locator('#view [data-start]').first().click();
+  const quick = page.locator('#view [data-quick-item]');
+  await expect(quick.first()).toBeVisible();
+  // The first ✓ on the page: a weighted step with history, logged at its suggested weight.
+  const label = await quick.first().getAttribute('aria-label');
+  expect(label).toMatch(/ at \d/);
+  await quick.first().click();
+  await expect(page.locator('#sheet')).not.toHaveClass(/open/);
+  await expect(page.locator('#view .ex-card')).toHaveCount(1);
+  // A bodyweight step (0 added is right): logs straight away too.
+  const bw = page.locator('#view [data-quick-item][aria-label$="bodyweight"]').first();
+  if (await bw.count()) {
+    await bw.click();
+    await expect(page.locator('#view .ex-card')).toHaveCount(2);
+  }
+  expect(errors).toEqual([]);
+});

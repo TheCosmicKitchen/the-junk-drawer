@@ -810,9 +810,12 @@ async function quickStep(itemId, btn) {
   if (!tg || tg.weight == null) return it && openEntry(it.exercise_id, null, it);   // no history: open the step to type a weight
   const left = it.sets - stepDone(it);
   if (left < 1) return;
-  btn.disabled = true;
   const last = todaySets().filter(s => s.exercise_id === it.exercise_id).pop();
   const bw = last ? !!last.count_bodyweight : false;
+  // Nothing on the bar for a lift that takes weight (a set weight of 0, or a 0 that "your last" keeps
+  // repeating): open the step so the weight gets typed, rather than saving a 0 nobody checked.
+  if (L.typeWeightFirst(tg.weight, { bodyweight: bw || !!(S.byId.get(it.exercise_id) || {}).supports_bodyweight })) return openEntry(it.exercise_id, null, it);
+  btn.disabled = true;
   try {
     const saved = await logSets({ exercise_id: it.exercise_id, weight: tg.weight, ...TR.stepRecord(it, S.byId.get(it.exercise_id)), unit: tg.unit,
       count_bodyweight: bw, bodyweight: bw ? last.bodyweight : null, is_warmup: false }, 1);
