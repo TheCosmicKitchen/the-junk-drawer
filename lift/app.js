@@ -3183,12 +3183,27 @@ function calendarCard() {
     '<div class="cal-grid">' + cells.join('') + '</div>' +
     '<p class="cal-key"><span>🏋️ lifted</span><span>🏃 cardio</span><span><i class="k-pr"></i> PR</span><span><i class="k-plan"></i> planned</span></p></section>' + calDayDetail();
 }
+// A day's workout cards, as the feed showed them (one per workout). The last three weeks are already
+// on the phone with the feed; an older day asks the database once.
+const DAY_CARDS = new Map(), dayCardsAsked = new Set();
+function calCards(d) {
+  let cards = d >= L.addDays(today(), -21) && S.wins ? myCards(d) : DAY_CARDS.get(d);
+  if (!cards) {
+    if (!dayCardsAsked.has(d)) {
+      dayCardsAsked.add(d);
+      store.dayCards(d).then(list => { DAY_CARDS.set(d, list); if (S.cal.day === d && list.length) renderHistory(); }, () => dayCardsAsked.delete(d));
+    }
+    return '';
+  }
+  cards = cards.slice().sort((a, b) => Date.parse(L.cardTo(a)) - Date.parse(L.cardTo(b)));
+  return cards.length ? '<div class="cal-cards">' + cards.map(w => sessionCardHtml(w, [])).join('') + '</div>' : '';
+}
 function calDayDetail() {
   const d = S.cal.day, row = S.days.find(x => x.performed_on === d && x.sets > 0);
   const sched = (S.wdays || []).filter(w => w.on_date === d && tplById(w.template_id));
   const plan = d >= today() ? planOn(d).filter(p => !sched.some(w => w.template_id === p.template_id)) : [];
   let html = '<section class="card cal-day"><h3>' + esc(d === today() ? 'Today' : fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h3>';
-  if (row) html += '<p class="hint-line">' + row.sets + ' sets · ' + esc(volLabel(row)) + '</p>' + dayBody(d);
+  if (row) html += '<p class="hint-line">' + row.sets + ' sets · ' + esc(volLabel(row)) + '</p>' + calCards(d) + dayBody(d);
   if (d === today()) {   // today: the same list the Log tab and Routines show
     const now = todayList();
     html += now.map(todayRow).join('');
@@ -5088,10 +5103,11 @@ async function genClick(b) {
 // crew. They post themselves as they happen (switch off in the stream's header). No reactions.
 // ===========================================================================
 const shareOn = () => prefs.shareWins !== false;
-async function postWin(kind, title, summary, day) {
+// id: update that post (a workout carrying on) rather than the day's one with this title.
+async function postWin(kind, title, summary, day, id) {
   if (!shareOn()) return;
   try {
-    const w = await store.postWin({ kind, performed_on: day || today(), title: title.slice(0, 80), summary });
+    const w = id ? await store.updateWin(id, { summary }) : await store.postWin({ kind, performed_on: day || today(), title: title.slice(0, 80), summary });
     if (S.wins) { S.wins = S.wins.filter(x => x.id !== w.id); S.wins.unshift(w); }
     for (const sn of S.seasons || []) { const st = S.standings[sn.id]; if (st && st.feed && w.performed_on >= sn.starts_on && w.performed_on <= sn.ends_on) { st.feed = st.feed.filter(x => x.id !== w.id); st.feed.unshift(w); } }
   } catch (x) { /* a win that can't post shouldn't get in the way of logging */ }
@@ -5430,19 +5446,28 @@ async function shareWorkout(w, extras, b) {
   if (b) b.disabled = false;
 }
 function winList(wins, color, who, max) {
-  // A finished session gathers that person's other wins from the same day into its card.
-  const sessions = new Set(wins.filter(w => w.kind === 'session').map(w => w.created_by + '|' + w.performed_on));
+  // A finished session gathers that person's other wins from the same day into its card. With two
+  // workouts that day, each win goes in the card of the workout it came from (the first card whose
+  // last set is no more than 10 minutes before it; else the day's last card).
+  const cardsOf = new Map();
+  for (const w of wins) if (w.kind === 'session') { const k = w.created_by + '|' + w.performed_on; if (!cardsOf.has(k)) cardsOf.set(k, []); cardsOf.get(k).push(w); }
+  for (const list of cardsOf.values()) list.sort((a, b) => Date.parse(L.cardTo(a)) - Date.parse(L.cardTo(b)));
+  const sessions = new Set(cardsOf.keys());
   const folded = new Map();
   for (const w of wins) {
     const k = w.created_by + '|' + w.performed_on;
-    if (w.kind !== 'session' && w.kind !== 'cardio' && sessions.has(k)) { if (!folded.has(k)) folded.set(k, []); folded.get(k).push(w); }
+    if (w.kind === 'session' || w.kind === 'cardio' || !sessions.has(k)) continue;
+    const cards = cardsOf.get(k), t = Date.parse(w.created_at) - 600000;
+    const into = cards.find(c => Date.parse(L.cardTo(c)) >= t) || cards[cards.length - 1];
+    if (!folded.has(into.id)) folded.set(into.id, []);
+    folded.get(into.id).push(w);
   }
   const list = wins.filter(w => w.kind === 'session' || w.kind === 'cardio' || !sessions.has(w.created_by + '|' + w.performed_on)).slice(0, max || 25);
   const when = d => (dayLabel(d) === 'Today' ? 'Today' : d === L.addDays(today(), -1) ? 'Yesterday' : fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }));
   const del = w => (w.created_by === S.myId ? '<button class="iconbtn sm" data-win-del="' + esc(w.id) + '" aria-label="Remove this from the feed">✕</button>' : '');
   const whoTag = w => '<b><i style="background:' + color(w.created_by) + '"></i>' + esc(who(w.created_by)) + '</b>';
   return '<ol class="win-list">' + list.map(w => (w.kind === 'session'
-    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.created_by + '|' + w.performed_on) || [], del) + '</div>' + sessionCardHtml(w, folded.get(w.created_by + '|' + w.performed_on) || []) + '</li>'
+    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.id) || [], del) + '</div>' + sessionCardHtml(w, folded.get(w.id) || []) + '</li>'
     : '<li><span class="win-icon">' + (w.kind === 'cardio' ? '🏃' : WIN_ICON[w.kind] || '⭐') + '</span><span class="win-body">' + whoTag(w) + ' ' + esc(winText(w)) +
       '<small>' + esc(when(w.performed_on)) + '</small></span>' + del(w) + '</li>')).join('') + '</ol>';
 }
@@ -5466,24 +5491,44 @@ function winsCard() {
 // Session recap: what today added up to, then Finish to put it in the stream.
 // ===========================================================================
 const daySets = day => (day === today() ? todaySets() : recentOn(day).slice().sort((a, b) => a.logged_at.localeCompare(b.logged_at)));
-function sessionSummary(day = today()) {
-  const sets = daySets(day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+const workingOn = day => daySets(day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+// Your session cards for a day, and the private finish this phone remembers ("day|sets|last set").
+const myCards = day => (S.wins || []).filter(w => w.created_by === S.myId && w.kind === 'session' && w.performed_on === day);
+function localFinish(day) {
+  try { const [d, , to] = (localStorage.getItem('lift.finished') || '').split('|'); return d === day && to ? to : ''; } catch (e) { return ''; }
+}
+// The workout still open on a day (see L.openWorkout): its sets, the new ones, and the card it carries on.
+const workoutOn = (day = today()) => L.openWorkout(workingOn(day), myCards(day), localFinish(day));
+// A workout in numbers. sets: that workout's sets (default: the one open today).
+function sessionSummary(day = today(), sets = workoutOn(day).sets) {
   if (!sets.length) return null;
   const lb = L.lbEquivalent(L.volumeByUnit(sets));
   const times = sets.map(x => Date.parse(x.logged_at)).filter(Number.isFinite);
   const minutes = times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0;
   const exIds = [...new Set(sets.map(x => x.exercise_id))];
-  const prs = S.bestRows.filter(r => r.first_lifted_on === day);
+  // PRs set in this workout: the day's new bests that one of its own sets lifted.
+  const prs = S.bestRows.filter(r => r.first_lifted_on === day && sets.some(x => x.exercise_id === r.exercise_id && x.unit === r.unit && x.reps === r.reps && Number(x.weight) === Number(r.heaviest)));
   const byEx = new Map();
   for (const r of prs) if (!byEx.has(r.exercise_id) || Number(r.heaviest) > Number(byEx.get(r.exercise_id).heaviest)) byEx.set(r.exercise_id, r);
   const f = day === today() ? following() : null;
   const prev = S.days.find(x => x.performed_on < day && x.sets > 0);
-  return { day, title: f ? f.template.name : nameFrom(exIds), lb, sets: sets.length, minutes: minutes >= 5 ? minutes : 0, exIds, prs: [...byEx.values()], prev };
+  return { day, list: sets, title: f ? f.template.name : nameFrom(exIds), lb, sets: sets.length, minutes: minutes >= 5 ? minutes : 0, exIds, prs: [...byEx.values()], prev,
+    from: sets[0].logged_at, to: sets[sets.length - 1].logged_at };
+}
+// Post a workout's card: a new one, or an update of the card it carries on. A second card on the
+// same day can't share a title with the first (one line per title), so it gets "· 2".
+async function postSession(r, extend, more) {
+  const summary = { ...sessionPost(r), ...more };
+  if (extend) return postWin('session', extend.title, summary, r.day, extend.id);
+  const taken = new Set(myCards(r.day).map(w => w.title));
+  let title = r.title.slice(0, 74), k = 1;
+  while (taken.has(title + (k > 1 ? ' · ' + k : ''))) k++;
+  return postWin('session', title + (k > 1 ? ' · ' + k : ''), summary, r.day);
 }
 // What a finished session puts in the feed: totals, every lift's top set, and a little context.
 // Names travel with it so the crew sees them without a lookup. Kept well under the 4 KB a post allows.
 function sessionPost(r) {
-  const sets = daySets(r.day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+  const sets = r.list;
   const prEx = new Set(r.prs.map(p => p.exercise_id)), by = new Map();
   for (const x of sets) {
     const g = by.get(x.exercise_id) || { n: 0, top: x };
@@ -5497,20 +5542,12 @@ function sessionPost(r) {
   const where = sn ? sn.name + ' · week ' + (Math.floor((Date.parse(t) - Date.parse(sn.starts_on)) / 864e5 / 7) + 1) : '';
   const nth = S.days.filter(d => d.performed_on >= weekOf(t) && d.performed_on <= t && d.sets > 0).length;
   return { lb: Math.round(r.lb), sets: r.sets, minutes: r.minutes, lifts: r.exIds.length, prs: r.prs.length,
-    items, streak: streakWeeks() || 0, nth, where: where.slice(0, 60) };
+    items, streak: streakWeeks() || 0, nth, where: where.slice(0, 60), from: r.from, to: r.to };
 }
-// Finished? Today's working sets are all covered by your last Finish: the session posted to the
-// feed (any device) says how many sets it had, and this phone remembers the same for private finishes.
-// Log more after finishing and Finish comes back to update it.
-const workingToday = () => todaySets().filter(x => x.is_warmup !== true && x._sync !== 'gone').length;
-function finishedSets() {
-  const t = today();
-  const w = (S.wins || []).find(x => x.created_by === S.myId && x.kind === 'session' && x.performed_on === t);
-  let local = 0;
-  try { const [d, n] = (localStorage.getItem('lift.finished') || '').split('|'); if (d === t && n) local = Number(n) || 0; } catch (e) {}
-  return Math.max((w && w.summary && Number(w.summary.sets)) || 0, local);
-}
-const unfinished = () => workingToday() > finishedSets();
+// Finished? Every working set today is in a card (any device) or a private finish on this phone.
+// Log more after finishing and Finish comes back: to update that card if you carried on, or for a
+// new card if it's a second workout.
+const unfinished = () => workoutOn().fresh.length > 0;
 // A workout nobody tapped Finish on finishes itself 12 hours after its last set, so the crew sees the
 // whole session instead of a scatter of PRs. Your last 3 days, once the feed has loaded (so it knows
 // what's already posted); a day finished by hand, here or on another phone, is left alone. Posts only
@@ -5518,12 +5555,11 @@ const unfinished = () => workingToday() > finishedSets();
 const AUTO_FINISH_H = 12;
 async function autoFinish() {
   if (!S.myId || !S.wins || !shareOn()) return;
-  const posted = new Set(S.wins.filter(w => w.created_by === S.myId && w.kind === 'session').map(w => w.performed_on));
-  let local = ''; try { local = (localStorage.getItem('lift.finished') || '').split('|')[0]; } catch (e) {}
-  const days = L.daysToFinish({ today: today(), now: Date.now(), setsOn: daySets, posted, finishedHere: local, hours: AUTO_FINISH_H });
+  // Only the sets no card covers yet: a second workout nobody finished gets its own card.
+  const days = L.daysToFinish({ today: today(), now: Date.now(), setsOn: d => workoutOn(d).fresh, posted: new Set(), finishedHere: '', hours: AUTO_FINISH_H });
   for (const day of days) {
-    const r = sessionSummary(day);
-    if (r) await postWin('session', r.title, { ...sessionPost(r), auto: 1 }, day);
+    const o = workoutOn(day), r = sessionSummary(day, o.sets);
+    if (r) await postSession(r, o.extend, { auto: 1 });
   }
   const any = days.length > 0;
   if (any && currentTab === 'log') render();
@@ -5533,8 +5569,8 @@ function openRecap() {
   if (!r) return toast('Log a set first.');
   LG.mode = 'recap';
   const diff = r.prev ? Math.round((r.lb - lbOf(r.prev)) / Math.max(1, lbOf(r.prev)) * 100) : null;
-  const posted = (S.wins || []).some(w => w.created_by === S.myId && w.kind === 'session' && w.performed_on === today());
-  inner.innerHTML = '<div class="sheet-head"><div><small class="muted">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + '</small><h2 id="sheetTitle">' + esc(r.title) + '</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
+  const posted = !!workoutOn().extend, nth = myCards(today()).length + (posted ? 0 : 1);   // carrying on a posted card, or the day's nth workout
+  inner.innerHTML = '<div class="sheet-head"><div><small class="muted">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + (nth > 1 ? ' · ' + ordinal(nth) + ' workout' : '') + '</small><h2 id="sheetTitle">' + esc(r.title) + '</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
     '<div class="sheet-body">' +
       '<div class="recap-grid"><div><b>' + C.compact(r.lb) + '</b><small>lb moved</small></div><div><b>' + r.sets + '</b><small>set' + (r.sets === 1 ? '' : 's') + '</small></div>' +
         '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div><div><b>' + (r.minutes || '–') + '</b><small>minutes</small></div></div>' +
@@ -5556,11 +5592,12 @@ async function recapClick(b) {
     return shareWorkout({ title: r.title, performed_on: t, created_by: S.myId, summary: sessionPost(r) }, extras, b);
   }
   if (b.id !== 'recapFinish') return;
-  const r = sessionSummary();
+  const o = workoutOn(), r = sessionSummary(today(), o.sets);
   b.disabled = true;
-  if (r && shareOn()) await postWin('session', r.title, sessionPost(r));
+  if (r && shareOn()) await postSession(r, o.extend);
+  // Remembered here too, so a private finish (or a post that didn't go) still counts as finished.
+  try { if (r) localStorage.setItem('lift.finished', today() + '|' + r.sets + '|' + r.to); } catch (e) {}
   stopRest(); sheet.close(); render();
-  try { localStorage.setItem('lift.finished', today() + '|' + (r ? r.sets : 0)); } catch (e) {}
   toast(shareOn() ? T.endedFeed : T.ended);
 }
 
