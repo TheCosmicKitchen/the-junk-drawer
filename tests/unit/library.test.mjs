@@ -2,8 +2,8 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as LIB from '../../lift/library.js';
-import * as G from '../../lift/generate.js';
+import * as LIB from '../../lift/core/library.js';
+import * as G from '../../lift/core/generate.js';
 
 test('lifts land in the right muscle and equipment from their names', () => {
   assert.equal(LIB.muscleOf('Bench Press'), 'chest');

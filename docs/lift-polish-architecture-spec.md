@@ -187,7 +187,7 @@ and `private.run_lift_tests()` — see `tests/README.md`.
 
 ### Phase 1 — foundations (old UI still running)
 - [ ] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
-- [ ] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
+- [x] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
 - [ ] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
   app.js into `data/outbox.js`, `data/snapshot.js` with unit tests (the outbox is the riskiest
   code: write tests for ordering, retry, undo, delete-while-in-flight before moving it).
@@ -294,3 +294,9 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   after the picker is gone) — fix under #85; (2) `openWizard` is never called (dead code, or a
   lost entry point) — decide in Phase 2 (#73). The plan designer shot is a new plan: the demo has
   no plan of its own to edit.
+- 2026-12-01 — #59 on branch `lift-rw-core`, stacked on #111 (which holds #105 and #110) so the
+  open app.js work doesn't conflict; merge after #111. logic, tracking, plans, library, generate and
+  seasons now live in `lift/core/`; the old paths are one-line forwards (kept for #101's year.js and
+  anything else not moved). app.js, data.js, charts.js, index.html preloads and unit tests import
+  from core/. sw.js v38 lists both. `tests/unit/core.test.mjs` guards: core imports only core,
+  never touches the page, shims only forward.

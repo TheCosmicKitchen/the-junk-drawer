@@ -1,15 +1,15 @@
 // Sisyfitness on the web: the interface. Storage lives in data.js, the maths in logic.js.
-import * as L from './logic.js';
-import * as TR from './tracking.js';
-import * as PL from './plans.js';
+import * as L from './core/logic.js';
+import * as TR from './core/tracking.js';
+import * as PL from './core/plans.js';
 import { connect } from './data.js';
 import { SESSIONS, SPLIT_IDS, PROGRAMS, TIPS } from './starters.js';
-import * as G from './generate.js';
+import * as G from './core/generate.js';
 import * as C from './charts.js';
 import { shareCard } from './share.js';
-import * as LIB from './library.js';
+import * as LIB from './core/library.js';
 import { THEMES, ORDER, swatch, applyTheme } from './themes.js';
-import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates } from './seasons.js';
+import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates } from './core/seasons.js';
 import { WIDGETS, widgetById } from './widgets/index.js';
 
 const $ = id => document.getElementById(id);

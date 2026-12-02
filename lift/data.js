@@ -2,8 +2,8 @@
 //   SupaStore  the real thing: Supabase, row level security does the guarding
 //   DemoStore  in-memory sample data for trying the app (?demo). Nothing is saved.
 import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_JS } from './config.js';
-import { localDate, addDays, setVolume } from './logic.js';
-import * as TR from './tracking.js';
+import { localDate, addDays, setVolume } from './core/logic.js';
+import * as TR from './core/tracking.js';
 
 const SET_COLS = 'id,exercise_id,performed_on,logged_at,date_only,weight,reps,duration_s,distance_m,rpe,unit,count_bodyweight,bodyweight,is_warmup,notes,import_batch_id,deleted_at';
 const EX_COLS = 'id,name,supports_bodyweight,kind,log_type,muscles,muscles_also,equipment,deleted_at';
