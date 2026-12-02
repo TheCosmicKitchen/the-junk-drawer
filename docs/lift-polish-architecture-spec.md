@@ -188,7 +188,7 @@ and `private.run_lift_tests()` — see `tests/README.md`.
 ### Phase 1 — foundations (old UI still running)
 - [ ] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
 - [x] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
-- [ ] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
+- [x] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
   app.js into `data/outbox.js`, `data/snapshot.js` with unit tests (the outbox is the riskiest
   code: write tests for ordering, retry, undo, delete-while-in-flight before moving it).
 - [ ] Create `state/` signals and have the **old** app.js write to them after `applyData` and after
@@ -300,3 +300,14 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   anything else not moved). app.js, data.js, charts.js, index.html preloads and unit tests import
   from core/. sw.js v38 lists both. `tests/unit/core.test.mjs` guards: core imports only core,
   never touches the page, shims only forward.
+- 2026-12-01 — #60 on branch `lift-rw-data`, stacked on `lift-rw-core` (#115). `data/index.js`
+  (connect), `data/store.js` (SupaStore), `data/demo.js` (DemoStore), `data/outbox.js` (the queue:
+  fold, send in order, retry, stalls, storage; app.js keeps only what a change looks like on
+  screen, same call order: change the queue, update the screen, `Q.commit()`), `data/snapshot.js`
+  (`snapshotOf(S, me)` is pure). `lift/data.js` is a one-line forward. Tests: 13 outbox and 4
+  snapshot unit tests; `tests/e2e/outbox.spec.mjs` drives no signal → reload → back online, a
+  refusal, a delete before saving, and opening from the snapshot (`?demo&snap&slow&offline`); the
+  outbox browser tests passed on the code before the move too. sw.js v41.
+  **Not done here:** "screens call actions, not `store.*`": app.js still makes 135 direct calls to
+  85 store methods. Move them per screen in Phase 2 (each screen's PR adds its actions), rather
+  than one big rewrite of every call site now.

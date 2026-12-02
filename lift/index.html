@@ -23,7 +23,6 @@
 <!-- Fetch every script at once instead of one hop at a time (app.js imports these, data.js imports supabase-js,
      which imports its parts). Keep the supabase-js parts in step with SUPABASE_JS in config.js. -->
 <link rel="modulepreload" href="app.js">
-<link rel="modulepreload" href="data.js">
 <link rel="modulepreload" href="core/logic.js">
 <link rel="modulepreload" href="config.js">
 <link rel="modulepreload" href="starters.js">
@@ -35,6 +34,11 @@
 <link rel="modulepreload" href="charts.js">
 <link rel="modulepreload" href="themes.js">
 <link rel="modulepreload" href="core/seasons.js">
+<link rel="modulepreload" href="data/index.js">
+<link rel="modulepreload" href="data/store.js">
+<link rel="modulepreload" href="data/demo.js">
+<link rel="modulepreload" href="data/outbox.js">
+<link rel="modulepreload" href="data/snapshot.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/+esm" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.118.0/+esm" crossorigin>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/postgrest-js@2.118.0/+esm" crossorigin>

@@ -2,7 +2,9 @@
 import * as L from './core/logic.js';
 import * as TR from './core/tracking.js';
 import * as PL from './core/plans.js';
-import { connect } from './data.js';
+import { connect } from './data/index.js';
+import { createOutbox, msgOf } from './data/outbox.js';
+import * as SNAP from './data/snapshot.js';
 import { SESSIONS, SPLIT_IDS, PROGRAMS, TIPS } from './starters.js';
 import * as G from './core/generate.js';
 import * as C from './charts.js';
@@ -266,36 +268,13 @@ async function afterSignIn() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The snapshot: what you last saw, kept on this phone so the app opens instantly. Your own and the
-// crew's lifting data, the same things the app already holds in memory. Written after a refresh
-// and whenever the app goes to the background; wiped when you sign out.
-// ---------------------------------------------------------------------------
-const SNAP = 'lift.snap';
+// The snapshot (data/snapshot.js): what you last saw, kept on this phone so the app opens instantly.
 const snapOff = () => store.demo && !new URLSearchParams(location.search).has('snap');   // ?demo&snap tries it in the demo
-function readSnap(userId) {
-  if (!userId || snapOff()) return null;
-  try { const o = JSON.parse(localStorage.getItem(SNAP) || 'null'); return o && o.v === 1 && o.user === userId && o.data ? o : null; } catch (e) { return null; }
-}
-function clearSnap() { try { localStorage.removeItem(SNAP); } catch (e) {} }
+const readSnap = userId => (snapOff() ? null : SNAP.readSnap(localStorage, userId));
+const clearSnap = () => SNAP.clearSnap(localStorage);
 function writeSnap() {
   if (snapOff() || !S.myId || !S.recent) return;
-  // Sets still waiting in the outbox aren't part of it: they come back from the outbox itself.
-  const waitingSets = S.recent.filter(x => x._sync === 'waiting');
-  const days = S.days.map(d => ({ ...d }));
-  for (const x of waitingSets) {
-    const d = days.find(y => y.performed_on === x.performed_on);
-    if (d && x.is_warmup !== true) { d.sets = Number(d.sets) - 1; d['volume_' + x.unit] = Number(d['volume_' + x.unit]) - L.setVolume(x); }
-  }
-  const data = {
-    cat: { exercises: S.exercises.concat(S.activities || []), aliases: [...S.aliases].flatMap(([exercise_id, list]) => list.map(alias => ({ exercise_id, alias }))) },
-    recent: S.recent.filter(x => x._sync !== 'waiting').map(x => { const { _sync, ...rest } = x; return rest; }), days: days.filter(d => d.sets > 0), bests: S.bestRows,
-    routines: { templates: S.templates, items: S.items, subs: S.subs },
-    seasons: { seasons: S.seasons, goals: S.goals, subs: S.seasonSubs, plan: S.plan },
-    names: [...S.names].map(([user_id, display_name]) => ({ user_id, display_name })), myId: S.myId, wdays: S.wdays, bw: S.bw, runs: S.runs, stamps: S.stampRows, programs: S.programs, cardio: S.cardio,
-  };
-  try { localStorage.setItem(SNAP, JSON.stringify({ v: 1, user: S.myId, at: Date.now(), me, data, wins: S.wins, records: S.records, lastOld: [...S.lastOld], standings: S.standings })); }
-  catch (e) { clearSnap(); }   // full: better none than a half-written one
+  SNAP.writeSnap(localStorage, SNAP.snapshotOf(S, me));
 }
 // Coming back to the app after a real break (15 minutes; not the phone sleeping between sets, since
 // your own sets come from this phone anyway): refresh everything quietly. Going away: save the snapshot.
@@ -872,30 +851,31 @@ function syncCaches(saved, gone) {
 //   'gone'      deleted on screen (only old references to it ever see this)
 //   (none)      saved, nothing waiting
 // ---------------------------------------------------------------------------
-const Q = { box: [], busy: false, timer: null, stall: null, inflight: null };   // stall: null, 'net' (no signal) or 'auth' (sign-in needs refreshing)
+// The queue itself (folding, sending in order, retrying, keeping it on the phone) is data/outbox.js;
+// here is what each change looks like on screen.
+const Q = createOutbox({
+  storage: localStorage,
+  key: () => 'lift.outbox' + (store && store.demo ? '.demo' : ''),
+  user: () => S.myId,
+  ready: () => !!store,
+  send: e => (e.kind === 'add' ? store.addSets(e.rows) : e.kind === 'edit' ? store.updateSet(e.id, e.patch)
+    : e.kind === 'del' ? store.deleteSet(e.id) : store.restoreSet(e.id)),
+  recover: e => store.setsByIds(e.rows.map(r => r.id)),
+  onLanded: (e, res) => landed(e, res),
+  onRefused: (e, err) => refused(e, err),
+  onStall: (stall, was) => {
+    if (stall && stall !== was) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.' : 'No signal. Your changes are kept on this phone and will save when you’re back.');
+    if (!stall && was) toast('Back online. Everything’s saved.');
+    syncWaiting();
+  },
+  onChange: () => syncWaiting(),
+});
 const newId = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
-const msgOf = x => String((x && (x.message || x.code)) || x || '');
-const authErr = x => /JWT|not authenticated|invalid claim|refresh token|session (has )?expired|401|PGRST30/i.test(msgOf(x));
-const retryable = x => /reach the server|Failed to fetch|NetworkError|Load failed|network|Too many changes|timeout/i.test(msgOf(x));
-const isDuplicate = x => /duplicate key|23505|already exists/i.test(msgOf(x));
 const unsaved = s => s._sync === 'waiting' || s._sync === 'changing';
-const outboxKey = () => 'lift.outbox' + (store && store.demo ? '.demo' : '');
 const plain = s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; };   // a set without its on-screen flags
-function saveBox() { try { localStorage.setItem(outboxKey(), JSON.stringify({ v: 2, user: S.myId, box: Q.box })); } catch (e) {} }
-function loadBox() {
-  try {
-    const o = JSON.parse(localStorage.getItem(outboxKey()) || 'null');
-    if (!o || o.user !== S.myId || !Array.isArray(o.box)) return [];
-    return o.box.map(e => (e.kind ? e : { kind: 'add', rows: e.rows || [] }));   // an outbox from before edits went in it: just new sets
-  } catch (e) { return []; }
-}
-const opsFor = (id, all) => Q.box.filter(e => (all || e !== Q.inflight) && (e.kind === 'add' ? e.rows.some(r => r.id === id) : e.id === id));
-// What a set's state should be, from what's still in the outbox for it.
-function syncOf(id) {
-  const ops = opsFor(id, true);
-  return ops.some(e => e.kind === 'add') ? 'waiting' : ops.length ? 'changing' : undefined;
-}
+const opsFor = (id, all) => Q.opsFor(id, all);
+const syncOf = id => Q.syncOf(id);   // what a set's state should be, from what's still in the outbox for it
 // Put a set on screen in the state the outbox says it's in (replacing whatever was there).
 function show(row, was) {
   const t = { date_only: false, import_batch_id: null, deleted_at: null, count_bodyweight: false, bodyweight: null, ...row };
@@ -905,9 +885,9 @@ function show(row, was) {
   return t;
 }
 function hide(cur) { cur._sync = 'gone'; syncCaches(cur, true); bumpDay(cur, -1); }
-const waiting = () => Q.box.reduce((a, e) => a + (e.kind === 'add' ? e.rows.length : 1), 0);
+const waiting = () => Q.waiting();
 function syncText(n) {
-  const what = n + (Q.box.every(e => e.kind === 'add') ? ' set' : ' change') + (n === 1 ? '' : 's');
+  const what = n + (Q.onlyAdds() ? ' set' : ' change') + (n === 1 ? '' : 's');
   return '☁️ ' + what + ' waiting to save' + (Q.stall === 'net' ? '. No signal; they’ll go as soon as you’re back.'
     : Q.stall === 'auth' ? '. Your sign-in needs refreshing; if it doesn’t sort itself out, sign out and back in. Nothing is lost.' : '…');
 }
@@ -922,9 +902,9 @@ function queueStore(st) {
   if (!st.addSets) st.addSets = async rows => { const out = []; for (const r of rows) out.push(await st.addSet(r)); return out; };
   return st;
 }
+const flush = () => Q.flush();
 window.addEventListener('online', () => flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Q.box.length) flush(); });
-function queue(op) { Q.box.push(op); saveBox(); syncWaiting(); flush(); }
 
 function logSets(fields, count) {
   const rows = [];
@@ -936,59 +916,22 @@ function logSet(fields) { return { saved: logSets(fields, 1)[0] }; }
 // it's a set coming back (undoing the delete of one that hadn't saved yet).
 function logRows(rows, fresh) {
   S.seasonAt = {};
-  Q.box.push({ kind: 'add', rows: rows.map(plain) });
+  Q.add(rows.map(plain));
   const temps = rows.map(r => {
     const t = { date_only: false, import_batch_id: null, deleted_at: null, count_bodyweight: false, bodyweight: null, ...r, _sync: 'waiting' };
     if (fresh) return applyNewSet(t);
     syncCaches(t, false); bumpDay(t, +1); return t;
   });
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   return temps;
 }
 // Change a set: on screen now, and into the outbox (folded into a change still waiting, if there is one).
 function editSet(old, patch) {
   const cur = findSet(old.id);
   if (!cur || cur._sync === 'gone') return;
-  const add = Q.box.find(e => e.kind === 'add' && e !== Q.inflight && e.rows.some(r => r.id === cur.id));
-  const prev = Q.box.find(e => e.kind === 'edit' && e !== Q.inflight && e.id === cur.id);
-  if (add) Object.assign(add.rows.find(r => r.id === cur.id), patch);
-  else if (prev) { for (const k in patch) if (!(k in prev.before)) prev.before[k] = cur[k]; Object.assign(prev.patch, patch); }
-  else { const before = {}; for (const k in patch) before[k] = cur[k]; Q.box.push({ kind: 'edit', id: cur.id, patch: { ...patch }, before }); }
+  Q.edit(cur.id, patch, cur);
   raiseBest(show({ ...plain(cur), ...patch }, cur));   // a lower best waits for the database's word
-  saveBox(); syncWaiting(); flush();
-}
-async function flush() {
-  if (Q.busy || !store) return;
-  Q.busy = true; clearTimeout(Q.timer);
-  while (Q.box.length) {
-    const e = Q.box[0];
-    Q.inflight = e;
-    let res = null, err = null;
-    try {
-      res = e.kind === 'add' ? await store.addSets(e.rows)
-        : e.kind === 'edit' ? await store.updateSet(e.id, e.patch)
-        : e.kind === 'del' ? await store.deleteSet(e.id)
-        : await store.restoreSet(e.id);
-    } catch (x) {
-      err = x;
-      if (e.kind === 'add' && isDuplicate(x)) { try { res = await store.setsByIds(e.rows.map(r => r.id)); err = null; } catch (y) { err = y; } }
-    }
-    Q.inflight = null;
-    if (err && (retryable(err) || authErr(err))) {
-      const stall = authErr(err) ? 'auth' : 'net';
-      if (Q.stall !== stall) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.' : 'No signal. Your changes are kept on this phone and will save when you’re back.');
-      Q.stall = stall;
-      syncWaiting();
-      Q.timer = setTimeout(flush, 15000);
-      Q.busy = false;
-      return;
-    }
-    Q.box.shift(); saveBox();
-    if (err) refused(e, err); else landed(e, res);
-  }
-  if (Q.stall) { Q.stall = null; toast('Back online. Everything’s saved.'); }
-  Q.busy = false;
-  syncWaiting();
+  Q.commit();
 }
 function landed(e, res) {
   if (e.kind === 'add') {
@@ -1019,12 +962,9 @@ function landed(e, res) {
 }
 function refused(e, err) {
   const why = msgOf(err);
-  if (e.kind === 'add') {
-    for (const r of e.rows) {
-      const cur = findSet(r.id); if (cur) hide(cur);
-      for (const o of opsFor(r.id)) Q.box.splice(Q.box.indexOf(o), 1);   // its later edits and deletes have nothing to change
-    }
-    saveBox(); refreshBests(); render(); refreshLoggerList();
+  if (e.kind === 'add') {   // the outbox has already dropped its later edits and deletes
+    for (const r of e.rows) { const cur = findSet(r.id); if (cur) hide(cur); }
+    refreshBests(); render(); refreshLoggerList();
     const n = e.rows.length;
     return toast('Couldn’t save ' + (n > 1 ? n + ' sets' : 'that set') + ': ' + why, { label: 'Try again', run: () => { logRows(e.rows.map(r => ({ ...r, id: newId() })), true); render(); refreshLoggerList(); } });
   }
@@ -1049,9 +989,9 @@ function replay() {
 }
 // After signing in: anything the last visit didn't get to send goes back on screen and out again.
 function restoreOutbox() {
-  Q.box = loadBox();
+  Q.load();
   replay();
-  saveBox(); syncWaiting();
+  Q.save(); syncWaiting();
   if (Q.box.length) { refreshBests(); flush(); }
 }
 // A set on screen can only raise a best (an edit down or a delete waits for the database's copy).
@@ -1124,20 +1064,12 @@ function dropSets(list, quiet) {
   for (const s of list) {
     const cur = findSet(s.id) || s;
     if (cur._sync === 'gone') continue;
-    const row = plain(cur), add = Q.box.find(e => e.kind === 'add' && e !== Q.inflight && e.rows.some(r => r.id === cur.id));
+    const row = plain(cur);
     hide(cur); s._sync = 'gone';
-    if (add) {   // never sent: take it (and anything queued for it) back out
-      add.rows = add.rows.filter(r => r.id !== cur.id);
-      if (!add.rows.length) Q.box.splice(Q.box.indexOf(add), 1);
-      for (const o of opsFor(cur.id)) Q.box.splice(Q.box.indexOf(o), 1);
-      undo.push({ row, pr: cur._pr, sent: false });
-    } else {
-      const back = Q.box.find(e => e.kind === 'undel' && e !== Q.inflight && e.id === cur.id);
-      if (back) Q.box.splice(Q.box.indexOf(back), 1); else Q.box.push({ kind: 'del', id: cur.id, row });
-      undo.push({ row, pr: cur._pr, sent: true });
-    }
+    // Never sent: it (and anything queued for it) is just taken back out. Otherwise a delete goes out.
+    undo.push({ row, pr: cur._pr, sent: Q.drop(cur.id, row) });
   }
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   refreshBests(); render(); refreshLoggerList();
   if (quiet) toast('Undone');
   else toast(undo.length > 1 ? undo.length + ' sets deleted' : 'Set deleted', { label: 'Undo', run: () => restoreSets(undo) });
@@ -1148,11 +1080,10 @@ function restoreSets(undo) {
   for (const u of undo) {
     if (findSet(u.row.id)) continue;
     if (!u.sent) { logRows([u.row], false); continue; }
-    const del = Q.box.find(e => e.kind === 'del' && e !== Q.inflight && e.id === u.row.id);
-    if (del) Q.box.splice(Q.box.indexOf(del), 1); else Q.box.push({ kind: 'undel', id: u.row.id, row: u.row });
+    Q.undrop(u.row.id, u.row);
     show(u.row)._pr = u.pr;
   }
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   refreshBests(); render(); refreshLoggerList();
   toast('Restored');
 }
