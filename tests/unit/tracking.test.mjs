@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as TR from '../../lift/tracking.js';
+import * as TR from '../../lift/core/tracking.js';
 
 const o = { unitTag: () => '', carryUnit: 'yd' };
 

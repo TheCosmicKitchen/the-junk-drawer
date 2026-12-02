@@ -300,8 +300,8 @@ export const THEMES = {
       '.hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 8px; background: repeating-linear-gradient(135deg, var(--gold) 0 10px, var(--ink) 10px 20px); }' +
       '.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 92px; background: var(--beast); -webkit-mask: ' + skyline(92) + '; mask: ' + skyline(92) + '; }' +
       // The short day card (while following a routine): a lower skyline, with the eye moved down to match.
-      '.hero.compact { padding-bottom: 52px; background-image: ' + kaijuEye(64) + '; }' +
-      '.hero.compact::after { height: 64px; -webkit-mask: ' + skyline(64) + '; mask: ' + skyline(64) + '; }' +
+      '.hero.compact { padding-bottom: 40px; background-image: ' + kaijuEye(48) + '; }' +
+      '.hero.compact::after { height: 48px; -webkit-mask: ' + skyline(48) + '; mask: ' + skyline(48) + '; }' +
       '.hero .date { color: var(--gold); } .hero .date::before { content: "⚠ "; }' +
       '.hero h1 { text-shadow: var(--glow); } .finish-btn, .fab { box-shadow: var(--glow), var(--shadow); }' +
       '.card-title, .section-title, .page-title, .hero h1, .sheet-head h2 { text-transform: uppercase; letter-spacing: .04em; }' +
