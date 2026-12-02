@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#15110d">
+<title>Dice Factory · duel</title>
+<style>
+:root{--ink:#fff6e6;--mute:#cbb9a0}
+html,body{margin:0;background:#15110d;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:8px 12px}
+canvas{display:block;width:min(100%, calc((100svh - 24px) * 2));aspect-ratio:2/1;height:auto;margin:0 auto;border-radius:14px;background:#1b1611;box-shadow:0 10px 40px rgba(0,0,0,.35);touch-action:none;user-select:none}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 24px;margin:14px 4px 4px;color:var(--mute);font-size:14px}
+.help b{color:var(--ink)}
+kbd{background:#2a221a;border:1px solid #5a4a3a;border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace;color:var(--ink)}
+body.phone{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body.phone .wrap{padding:0;max-width:none}
+body.phone .help{display:none}
+body.phone canvas{position:fixed;margin:0;border-radius:0;box-shadow:none;aspect-ratio:auto;max-width:none;transform-origin:50% 50%}
+.start{display:none;position:fixed;inset:0;z-index:5;background:rgba(12,9,6,.94);color:var(--ink);align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:24px}
+body.phone .start.show{display:flex}
+.start h1{margin:0;font:900 30px system-ui,sans-serif;color:#ffd25e}
+.start p{margin:0;max-width:420px;color:var(--mute);font-size:15px}
+.start button{min-width:220px;min-height:56px;border-radius:16px;border:2px solid #7fe0c6;background:#2fae92;color:#06201a;font:900 19px system-ui,sans-serif;touch-action:manipulation}
+.start a{color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="start" id="start">
+  <h1>DICE FACTORY · DUEL</h1>
+  <p>Your factory against the Rust Colossus's machine. Turn your phone sideways.</p>
+  <button id="start-btn" type="button">Tap to play</button>
+  <a href="?desktop">Use the desktop layout instead</a>
+</div>
+<div class="wrap">
+<canvas id="c" width="1280" height="640" aria-label="Dice Factory duel: your factory against the Rust Colossus across three lanes"></canvas>
+<div class="help">
+  <div><b>Draft.</b> Each turn a feeder of dice is rolled and you take turns picking with the Colossus. Tap a die, then tap one of your lanes (or press <kbd>1</kbd>-<kbd>3</kbd>). It goes for the biggest dice (the red eye marks its next pick), so taking a 6 can starve its Hammer. <kbd>A</kbd> or Auto-pick picks for you.</div>
+  <div><b>Run.</b> When the feeder is empty, press <b>RUN</b> (<kbd>Space</kbd>): both machines run at once. Dice ride toward the middle through your cards; the front cards fire across the lane. A die that reaches the front with nothing to take it is flung down the lane at half strength.</div>
+  <div><b>Cracks and wrecks.</b> Straight shots (Cannon, the Hammer) hit the wall across the lane first, then crack the first working card (dice under 2 just clink). Cards have bolts; out of bolts, a card is a wreck for 2 turns and dice roll past it. A lane with no working cards is open: shots hit the core ×1.5. Lobs (Pult, Rock Chute) fly over everything. Wrecking a card salvages 4 ⚙.</div>
+  <div><b>Junk.</b> A Junk Lobber takes only 1–3s (bigger dice roll past it to the card in front) and throws them onto their belt: a 1 as slag, a 2 as lead (half speed, clogs the belt), a 3 as a fuse (cracks the first card it reaches). Junk thrown at you can be thrown back once. A Scrapper eats junk for gears.</div>
+  <div><b>Build.</b> While drafting, pick a card below and tap an empty slot (cost in gears, +5 a turn). Drag a card to move it; right-click or <b>Scrap</b> removes it (full refund on turn 1, half after). The Hi/Lo's arrow corner flips which way it sends low dice. The Colossus changes at 60% and 30%: it rebuilds and adds cards.</div>
+</div>
+</div>
+<script type="module" src="duel/view.js"></script>
+</body>
+</html>
