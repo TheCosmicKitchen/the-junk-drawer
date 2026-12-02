@@ -5,6 +5,7 @@ import * as PL from './core/plans.js';
 import { connect } from './data/index.js';
 import { createOutbox, msgOf } from './data/outbox.js';
 import * as SNAP from './data/snapshot.js';
+import * as ST from './state/index.js';
 import { SESSIONS, SPLIT_IDS, PROGRAMS, TIPS } from './starters.js';
 import * as G from './core/generate.js';
 import * as C from './charts.js';
@@ -345,6 +346,19 @@ function applyData({ cat, recent, days, bests, routines, seasons, names, myId, w
   S.bestRows = bests;
   S.bests = L.bestsMap(bests); S.bestOn = L.bestDaysMap(bests);
   S.feats = TR.featsMap(feats);   // longest, farthest and heaviest, for sets without reps
+  shareState();
+}
+// Copy S into the signals in state/ (for the new Preact screens), once per tick however often asked.
+let sharePending = false;
+const tryOr = f => { try { return f(); } catch (e) { return null; } };   // never let sharing break the old screens
+function shareState() {
+  if (sharePending) return;
+  sharePending = true;
+  queueMicrotask(() => {
+    sharePending = false;
+    ST.publish(S, { prefs, today: today(), ui: { tab: currentTab, sheet: sheet.open ? LG.mode : null },
+      following: S.myId ? tryOr(following) : null, planToday: S.myId ? tryOr(planToday) : null });
+  });
 }
 async function refreshBests() {
   try { S.bestRows = await store.bests(); S.bests = L.bestsMap(S.bestRows); S.bestOn = L.bestDaysMap(S.bestRows); } catch (e) {}
@@ -379,6 +393,7 @@ function route() {
   render();
 }
 function render() {
+  shareState();
   if (currentTab === 'history') renderHistory();
   else if (currentTab === 'progress') renderProgress();
   else if (currentTab === 'seasons') renderSeasons();
@@ -868,7 +883,7 @@ const Q = createOutbox({
     if (!stall && was) toast('Back online. Everything’s saved.');
     syncWaiting();
   },
-  onChange: () => syncWaiting(),
+  onChange: () => { syncWaiting(); shareState(); },
 });
 const newId = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
