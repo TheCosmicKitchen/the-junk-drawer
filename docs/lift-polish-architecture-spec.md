@@ -186,12 +186,12 @@ and `private.run_lift_tests()` — see `tests/README.md`.
   every tab and the main sheet of each tab.
 
 ### Phase 1 — foundations (old UI still running)
-- [ ] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
-- [ ] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
-- [ ] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
+- [x] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
+- [x] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
+- [x] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
   app.js into `data/outbox.js`, `data/snapshot.js` with unit tests (the outbox is the riskiest
   code: write tests for ordering, retry, undo, delete-while-in-flight before moving it).
-- [ ] Create `state/` signals and have the **old** app.js write to them after `applyData` and after
+- [x] Create `state/` signals and have the **old** app.js write to them after `applyData` and after
   each write, so new components can read live state while old screens still render.
 - [ ] Split CSS out of `index.html` into `styles/` with tokens; no visual change (compare to the
   Phase 0 screenshots).
@@ -294,3 +294,36 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   after the picker is gone) — fix under #85; (2) `openWizard` is never called (dead code, or a
   lost entry point) — decide in Phase 2 (#73). The plan designer shot is a new plan: the demo has
   no plan of its own to edit.
+- 2026-12-01 — Owner confirmed Preact + signals + htm (no build). #58 on branch `lift-rw-vendor`:
+  preact 10.29.8, @preact/signals 2.11.4 (+ signals-core 1.14.5), htm 3.1.1 in `lift/vendor/`, bare
+  imports rewritten to relative paths (no import map needed). Import everything from
+  `lift/vendor/index.js`. Cached by sw.js as v37 (v34–36 are taken by open PRs #105/#110/#111;
+  whichever merges last must end up highest). Tests: `tests/unit/vendor.test.mjs`, plus an offline
+  browser test in smoke.spec.mjs (the config blocks service workers; that test allows them).
+- 2026-12-01 — #59 on branch `lift-rw-core`, stacked on #111 (which holds #105 and #110) so the
+  open app.js work doesn't conflict; merge after #111. logic, tracking, plans, library, generate and
+  seasons now live in `lift/core/`; the old paths are one-line forwards (kept for #101's year.js and
+  anything else not moved). app.js, data.js, charts.js, index.html preloads and unit tests import
+  from core/. sw.js v38 lists both. `tests/unit/core.test.mjs` guards: core imports only core,
+  never touches the page, shims only forward.
+- 2026-12-01 — #60 on branch `lift-rw-data`, stacked on `lift-rw-core` (#115). `data/index.js`
+  (connect), `data/store.js` (SupaStore), `data/demo.js` (DemoStore), `data/outbox.js` (the queue:
+  fold, send in order, retry, stalls, storage; app.js keeps only what a change looks like on
+  screen, same call order: change the queue, update the screen, `Q.commit()`), `data/snapshot.js`
+  (`snapshotOf(S, me)` is pure). `lift/data.js` is a one-line forward. Tests: 13 outbox and 4
+  snapshot unit tests; `tests/e2e/outbox.spec.mjs` drives no signal → reload → back online, a
+  refusal, a delete before saving, and opening from the snapshot (`?demo&snap&slow&offline`); the
+  outbox browser tests passed on the code before the move too. sw.js v41.
+  **Not done here:** "screens call actions, not `store.*`": app.js still makes 135 direct calls to
+  85 store methods. Move them per screen in Phase 2 (each screen's PR adds its actions), rather
+  than one big rewrite of every call site now.
+- 2026-12-01 — #61 on branch `lift-rw-state`, stacked on `lift-rw-data` (#116) with `lift-rw-vendor`
+  (#114) merged in (it needs Preact). `lift/state/index.js`: signals per slice (catalogue, sets,
+  days, bests, feats, routines, seasons, wins, plans, people, prefs, ui, today) and computed
+  todaySets, recentByExercise, bestsMap, weeklyCoverage. app.js calls `shareState()` at the end of
+  applyData, in the outbox's onChange and at the top of render(); it coalesces to one
+  `ST.publish(S, …)` per tick (a microtask), copying each slice so signals see a new value even
+  though the old code mutates S in place. `following` and `planToday` are still worked out by
+  app.js and published as plain signals; make them `computed` when the routines and plans screens
+  move (Phase 2). Tests: tests/unit/state.test.mjs, tests/e2e/state.spec.mjs (every signal after
+  demo load and after logging a set; an effect re-runs on a change). sw.js v43. Speed tests green.

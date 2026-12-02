@@ -1,17 +1,20 @@
 // Sisyfitness on the web: the interface. Storage lives in data.js, the maths in logic.js.
-import * as L from './logic.js';
-import * as TR from './tracking.js';
-import * as PL from './plans.js';
-import { connect } from './data.js';
+import * as L from './core/logic.js';
+import * as TR from './core/tracking.js';
+import * as PL from './core/plans.js';
+import { connect } from './data/index.js';
+import { createOutbox, msgOf } from './data/outbox.js';
+import * as SNAP from './data/snapshot.js';
+import * as ST from './state/index.js';
 import { SESSIONS, SPLIT_IDS, PROGRAMS, TIPS } from './starters.js';
-import * as G from './generate.js';
+import * as G from './core/generate.js';
 import * as C from './charts.js';
 import { shareCard } from './share.js';
-import * as LIB from './library.js';
+import * as LIB from './core/library.js';
 import { THEMES, ORDER, swatch, applyTheme } from './themes.js';
-import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates } from './seasons.js';
+import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates } from './core/seasons.js';
 import { WIDGETS, widgetById } from './widgets/index.js';
-import * as Y from './year.js';
+import * as Y from './core/year.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -35,7 +38,7 @@ const S = {
   exercises: [], byId: new Map(), aliases: new Map(),
   recent: [],          // own sets from the last RECENT_DAYS days, newest first
   days: [],            // lift_days: one row per day ever
-  bests: new Map(), bestRows: [],
+  bests: new Map(), bestOn: new Map(), bestRows: [],
   dayCache: new Map(), open: new Set(), historyLimit: 40,
   period: 'all', bestQuery: '',
 };
@@ -267,36 +270,13 @@ async function afterSignIn() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The snapshot: what you last saw, kept on this phone so the app opens instantly. Your own and the
-// crew's lifting data, the same things the app already holds in memory. Written after a refresh
-// and whenever the app goes to the background; wiped when you sign out.
-// ---------------------------------------------------------------------------
-const SNAP = 'lift.snap';
+// The snapshot (data/snapshot.js): what you last saw, kept on this phone so the app opens instantly.
 const snapOff = () => store.demo && !new URLSearchParams(location.search).has('snap');   // ?demo&snap tries it in the demo
-function readSnap(userId) {
-  if (!userId || snapOff()) return null;
-  try { const o = JSON.parse(localStorage.getItem(SNAP) || 'null'); return o && o.v === 1 && o.user === userId && o.data ? o : null; } catch (e) { return null; }
-}
-function clearSnap() { try { localStorage.removeItem(SNAP); } catch (e) {} }
+const readSnap = userId => (snapOff() ? null : SNAP.readSnap(localStorage, userId));
+const clearSnap = () => SNAP.clearSnap(localStorage);
 function writeSnap() {
   if (snapOff() || !S.myId || !S.recent) return;
-  // Sets still waiting in the outbox aren't part of it: they come back from the outbox itself.
-  const waitingSets = S.recent.filter(x => x._sync === 'waiting');
-  const days = S.days.map(d => ({ ...d }));
-  for (const x of waitingSets) {
-    const d = days.find(y => y.performed_on === x.performed_on);
-    if (d && x.is_warmup !== true) { d.sets = Number(d.sets) - 1; d['volume_' + x.unit] = Number(d['volume_' + x.unit]) - L.setVolume(x); }
-  }
-  const data = {
-    cat: { exercises: S.exercises.concat(S.activities || []), aliases: [...S.aliases].flatMap(([exercise_id, list]) => list.map(alias => ({ exercise_id, alias }))) },
-    recent: S.recent.filter(x => x._sync !== 'waiting').map(x => { const { _sync, ...rest } = x; return rest; }), days: days.filter(d => d.sets > 0), bests: S.bestRows,
-    routines: { templates: S.templates, items: S.items, subs: S.subs },
-    seasons: { seasons: S.seasons, goals: S.goals, subs: S.seasonSubs, plan: S.plan },
-    names: [...S.names].map(([user_id, display_name]) => ({ user_id, display_name })), myId: S.myId, wdays: S.wdays, bw: S.bw, runs: S.runs, stamps: S.stampRows, programs: S.programs, cardio: S.cardio,
-  };
-  try { localStorage.setItem(SNAP, JSON.stringify({ v: 1, user: S.myId, at: Date.now(), me, data, wins: S.wins, records: S.records, lastOld: [...S.lastOld], standings: S.standings })); }
-  catch (e) { clearSnap(); }   // full: better none than a half-written one
+  SNAP.writeSnap(localStorage, SNAP.snapshotOf(S, me));
 }
 // Coming back to the app after a real break (15 minutes; not the phone sleeping between sets, since
 // your own sets come from this phone anyway): refresh everything quietly. Going away: save the snapshot.
@@ -365,11 +345,24 @@ function applyData({ cat, recent, days, bests, routines, seasons, names, myId, w
   for (const d of [...S.dayCache.keys()]) if (d >= cut) S.dayCache.delete(d);
   S.days = days;
   S.bestRows = bests;
-  S.bests = L.bestsMap(bests);
+  S.bests = L.bestsMap(bests); S.bestOn = L.bestDaysMap(bests);
   S.feats = TR.featsMap(feats);   // longest, farthest and heaviest, for sets without reps
+  shareState();
+}
+// Copy S into the signals in state/ (for the new Preact screens), once per tick however often asked.
+let sharePending = false;
+const tryOr = f => { try { return f(); } catch (e) { return null; } };   // never let sharing break the old screens
+function shareState() {
+  if (sharePending) return;
+  sharePending = true;
+  queueMicrotask(() => {
+    sharePending = false;
+    ST.publish(S, { prefs, today: today(), ui: { tab: currentTab, sheet: sheet.open ? LG.mode : null },
+      following: S.myId ? tryOr(following) : null, planToday: S.myId ? tryOr(planToday) : null });
+  });
 }
 async function refreshBests() {
-  try { S.bestRows = await store.bests(); S.bests = L.bestsMap(S.bestRows); } catch (e) {}
+  try { S.bestRows = await store.bests(); S.bests = L.bestsMap(S.bestRows); S.bestOn = L.bestDaysMap(S.bestRows); } catch (e) {}
   try { S.feats = TR.featsMap(await store.feats()); } catch (e) {}
 }
 
@@ -401,6 +394,7 @@ function route() {
   render();
 }
 function render() {
+  shareState();
   if (currentTab === 'history') renderHistory();
   else if (currentTab === 'progress') renderProgress();
   else if (currentTab === 'seasons') renderSeasons();
@@ -543,8 +537,9 @@ function heroHtml(sets, groups) {
   const weekVisits = S.days.filter(d => d.performed_on >= weekStartOf(today()) && d.sets > 0).length;
   const hello = sets.length ? (sets.length >= 15 ? T.helloBig : T.helloSome) : T.helloNone;
   const finishBtn = groups.length && unfinished() ? '<button class="btn primary finish-btn" data-recap>' + esc(T.finish) + '</button>' : '';
-  // Following a routine: the day's numbers shrink to one line so the steps sit near the top.
-  return following()
+  // Once you're lifting (or following a routine) the day's numbers shrink to one line, so today's
+  // lifts sit near the top. The big headline is for before the first set, when there's nothing else.
+  return following() || sets.length
     ? '<section class="card hero compact"><div class="date">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + '</div>' +
         '<p class="hero-line"><b>' + sets.length + '</b> set' + (sets.length === 1 ? '' : 's') + ' · <b>' + esc(volText(vol)) + '</b> ' + (vol.kg ? '' : 'lb ') + 'today · <b>' + weekVisits + '</b> day' + (weekVisits === 1 ? '' : 's') + ' lifted this week</p>' +
         (groups.length ? sessionClock() : '') + countsLine() + syncLine() + finishBtn + '</section>'
@@ -589,13 +584,13 @@ function exPr(g) {
   const top = work.reduce((a, x) => (Number(x.weight) > Number(a.weight) ? x : a));
   const best = S.bests.get(L.bestKey(top));
   if (best == null) return '';
-  if (work.some(x => x._pr && x.reps === top.reps && Number(x.weight) >= best)) return '<span class="ex-pr new">' + esc(T.icons.pr) + ' New PR</span>';
+  if (work.some(prOf)) return '<span class="ex-pr new">' + esc(T.icons.pr) + ' New PR</span>';
   return '<span class="ex-pr">PR ' + esc(L.fmtLoad(best) + unitTag(top.unit) + ' × ' + top.reps) + '</span>';
 }
 function exCard(g) {
   const v = L.volumeByUnit(g.sets);
   return '<section class="card ex-card"><div class="row"><h3>' + esc(exName(g.exercise_id)) + exPr(g) + '</h3><span class="muted num">' + (L.lbEquivalent(v) > 0 ? esc(volText(v)) : '') + '</span></div>' +   // holds and carries move no volume
-    '<div class="chips">' + g.sets.map(s => '<button class="chip' + (s._pr ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '" aria-label="Edit ' + esc(setText(s)) + '">' + (s._pr ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</button>').join('') +
+    '<div class="chips">' + g.sets.map(s => '<button class="chip' + (prOf(s) ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '" aria-label="Edit ' + esc(setText(s)) + '">' + (prOf(s) ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</button>').join('') +
       // One small button: log another set, the logger opening with your last one filled in.
       '<button class="chip dup" data-more="' + esc(g.exercise_id) + '" aria-label="Log another set of ' + esc(exName(g.exercise_id)) + ', filled in from your last">' +
         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/><path d="M14.5 12v6M11.5 15h6"/></svg></button>' +
@@ -812,9 +807,12 @@ async function quickStep(itemId, btn) {
   if (!tg || tg.weight == null) return it && openEntry(it.exercise_id, null, it);   // no history: open the step to type a weight
   const left = it.sets - stepDone(it);
   if (left < 1) return;
-  btn.disabled = true;
   const last = todaySets().filter(s => s.exercise_id === it.exercise_id).pop();
   const bw = last ? !!last.count_bodyweight : false;
+  // Nothing on the bar for a lift that takes weight (a set weight of 0, or a 0 that "your last" keeps
+  // repeating): open the step so the weight gets typed, rather than saving a 0 nobody checked.
+  if (L.typeWeightFirst(tg.weight, { bodyweight: bw || !!(S.byId.get(it.exercise_id) || {}).supports_bodyweight })) return openEntry(it.exercise_id, null, it);
+  btn.disabled = true;
   try {
     const saved = await logSets({ exercise_id: it.exercise_id, weight: tg.weight, ...TR.stepRecord(it, S.byId.get(it.exercise_id)), unit: tg.unit,
       count_bodyweight: bw, bodyweight: bw ? last.bodyweight : null, is_warmup: false }, 1);
@@ -871,30 +869,31 @@ function syncCaches(saved, gone) {
 //   'gone'      deleted on screen (only old references to it ever see this)
 //   (none)      saved, nothing waiting
 // ---------------------------------------------------------------------------
-const Q = { box: [], busy: false, timer: null, stall: null, inflight: null };   // stall: null, 'net' (no signal) or 'auth' (sign-in needs refreshing)
+// The queue itself (folding, sending in order, retrying, keeping it on the phone) is data/outbox.js;
+// here is what each change looks like on screen.
+const Q = createOutbox({
+  storage: localStorage,
+  key: () => 'lift.outbox' + (store && store.demo ? '.demo' : ''),
+  user: () => S.myId,
+  ready: () => !!store,
+  send: e => (e.kind === 'add' ? store.addSets(e.rows) : e.kind === 'edit' ? store.updateSet(e.id, e.patch)
+    : e.kind === 'del' ? store.deleteSet(e.id) : store.restoreSet(e.id)),
+  recover: e => store.setsByIds(e.rows.map(r => r.id)),
+  onLanded: (e, res) => landed(e, res),
+  onRefused: (e, err) => refused(e, err),
+  onStall: (stall, was) => {
+    if (stall && stall !== was) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.' : 'No signal. Your changes are kept on this phone and will save when you’re back.');
+    if (!stall && was) toast('Back online. Everything’s saved.');
+    syncWaiting();
+  },
+  onChange: () => { syncWaiting(); shareState(); },
+});
 const newId = () => (crypto.randomUUID ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); }));
-const msgOf = x => String((x && (x.message || x.code)) || x || '');
-const authErr = x => /JWT|not authenticated|invalid claim|refresh token|session (has )?expired|401|PGRST30/i.test(msgOf(x));
-const retryable = x => /reach the server|Failed to fetch|NetworkError|Load failed|network|Too many changes|timeout/i.test(msgOf(x));
-const isDuplicate = x => /duplicate key|23505|already exists/i.test(msgOf(x));
 const unsaved = s => s._sync === 'waiting' || s._sync === 'changing';
-const outboxKey = () => 'lift.outbox' + (store && store.demo ? '.demo' : '');
 const plain = s => { const o = {}; for (const k in s) if (k[0] !== '_') o[k] = s[k]; return o; };   // a set without its on-screen flags
-function saveBox() { try { localStorage.setItem(outboxKey(), JSON.stringify({ v: 2, user: S.myId, box: Q.box })); } catch (e) {} }
-function loadBox() {
-  try {
-    const o = JSON.parse(localStorage.getItem(outboxKey()) || 'null');
-    if (!o || o.user !== S.myId || !Array.isArray(o.box)) return [];
-    return o.box.map(e => (e.kind ? e : { kind: 'add', rows: e.rows || [] }));   // an outbox from before edits went in it: just new sets
-  } catch (e) { return []; }
-}
-const opsFor = (id, all) => Q.box.filter(e => (all || e !== Q.inflight) && (e.kind === 'add' ? e.rows.some(r => r.id === id) : e.id === id));
-// What a set's state should be, from what's still in the outbox for it.
-function syncOf(id) {
-  const ops = opsFor(id, true);
-  return ops.some(e => e.kind === 'add') ? 'waiting' : ops.length ? 'changing' : undefined;
-}
+const opsFor = (id, all) => Q.opsFor(id, all);
+const syncOf = id => Q.syncOf(id);   // what a set's state should be, from what's still in the outbox for it
 // Put a set on screen in the state the outbox says it's in (replacing whatever was there).
 function show(row, was) {
   const t = { date_only: false, import_batch_id: null, deleted_at: null, count_bodyweight: false, bodyweight: null, ...row };
@@ -904,9 +903,9 @@ function show(row, was) {
   return t;
 }
 function hide(cur) { cur._sync = 'gone'; syncCaches(cur, true); bumpDay(cur, -1); }
-const waiting = () => Q.box.reduce((a, e) => a + (e.kind === 'add' ? e.rows.length : 1), 0);
+const waiting = () => Q.waiting();
 function syncText(n) {
-  const what = n + (Q.box.every(e => e.kind === 'add') ? ' set' : ' change') + (n === 1 ? '' : 's');
+  const what = n + (Q.onlyAdds() ? ' set' : ' change') + (n === 1 ? '' : 's');
   return '☁️ ' + what + ' waiting to save' + (Q.stall === 'net' ? '. No signal; they’ll go as soon as you’re back.'
     : Q.stall === 'auth' ? '. Your sign-in needs refreshing; if it doesn’t sort itself out, sign out and back in. Nothing is lost.' : '…');
 }
@@ -921,9 +920,9 @@ function queueStore(st) {
   if (!st.addSets) st.addSets = async rows => { const out = []; for (const r of rows) out.push(await st.addSet(r)); return out; };
   return st;
 }
+const flush = () => Q.flush();
 window.addEventListener('online', () => flush());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Q.box.length) flush(); });
-function queue(op) { Q.box.push(op); saveBox(); syncWaiting(); flush(); }
 
 function logSets(fields, count) {
   const rows = [];
@@ -935,59 +934,22 @@ function logSet(fields) { return { saved: logSets(fields, 1)[0] }; }
 // it's a set coming back (undoing the delete of one that hadn't saved yet).
 function logRows(rows, fresh) {
   S.seasonAt = {};
-  Q.box.push({ kind: 'add', rows: rows.map(plain) });
+  Q.add(rows.map(plain));
   const temps = rows.map(r => {
     const t = { date_only: false, import_batch_id: null, deleted_at: null, count_bodyweight: false, bodyweight: null, ...r, _sync: 'waiting' };
     if (fresh) return applyNewSet(t);
     syncCaches(t, false); bumpDay(t, +1); return t;
   });
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   return temps;
 }
 // Change a set: on screen now, and into the outbox (folded into a change still waiting, if there is one).
 function editSet(old, patch) {
   const cur = findSet(old.id);
   if (!cur || cur._sync === 'gone') return;
-  const add = Q.box.find(e => e.kind === 'add' && e !== Q.inflight && e.rows.some(r => r.id === cur.id));
-  const prev = Q.box.find(e => e.kind === 'edit' && e !== Q.inflight && e.id === cur.id);
-  if (add) Object.assign(add.rows.find(r => r.id === cur.id), patch);
-  else if (prev) { for (const k in patch) if (!(k in prev.before)) prev.before[k] = cur[k]; Object.assign(prev.patch, patch); }
-  else { const before = {}; for (const k in patch) before[k] = cur[k]; Q.box.push({ kind: 'edit', id: cur.id, patch: { ...patch }, before }); }
-  show({ ...plain(cur), ...patch }, cur);
-  saveBox(); syncWaiting(); flush();
-}
-async function flush() {
-  if (Q.busy || !store) return;
-  Q.busy = true; clearTimeout(Q.timer);
-  while (Q.box.length) {
-    const e = Q.box[0];
-    Q.inflight = e;
-    let res = null, err = null;
-    try {
-      res = e.kind === 'add' ? await store.addSets(e.rows)
-        : e.kind === 'edit' ? await store.updateSet(e.id, e.patch)
-        : e.kind === 'del' ? await store.deleteSet(e.id)
-        : await store.restoreSet(e.id);
-    } catch (x) {
-      err = x;
-      if (e.kind === 'add' && isDuplicate(x)) { try { res = await store.setsByIds(e.rows.map(r => r.id)); err = null; } catch (y) { err = y; } }
-    }
-    Q.inflight = null;
-    if (err && (retryable(err) || authErr(err))) {
-      const stall = authErr(err) ? 'auth' : 'net';
-      if (Q.stall !== stall) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.' : 'No signal. Your changes are kept on this phone and will save when you’re back.');
-      Q.stall = stall;
-      syncWaiting();
-      Q.timer = setTimeout(flush, 15000);
-      Q.busy = false;
-      return;
-    }
-    Q.box.shift(); saveBox();
-    if (err) refused(e, err); else landed(e, res);
-  }
-  if (Q.stall) { Q.stall = null; toast('Back online. Everything’s saved.'); }
-  Q.busy = false;
-  syncWaiting();
+  Q.edit(cur.id, patch, cur);
+  raiseBest(show({ ...plain(cur), ...patch }, cur));   // a lower best waits for the database's word
+  Q.commit();
 }
 function landed(e, res) {
   if (e.kind === 'add') {
@@ -996,15 +958,19 @@ function landed(e, res) {
       if (!cur || cur._sync === 'gone') continue;   // deleted while it was on its way (the delete follows it out)
       for (const o of opsFor(real.id, true)) if (o.kind === 'edit') Object.assign(real, o.patch);   // edited while on its way
       show(real, cur);
-      if (cur._pr) postWin('pr', exName(real.exercise_id) + ' PR', { weight: Number(real.weight), reps: real.reps, duration_s: real.duration_s ?? null,
-        distance_m: real.distance_m == null ? null : Number(real.distance_m), count_bodyweight: !!real.count_bodyweight, unit: real.unit });
       if (cur._crossed) postWin('club', cur._crossed.title, {});
       checkRecord(real);
     }
+    for (const k of new Set((res || []).map(r => r.exercise_id + '|' + r.performed_on))) { const [ex, day] = k.split('|'); syncPrWin(ex, day); }
   } else if (!opsFor(e.id, true).length) {   // nothing newer waiting for this set: the database's copy is the truth
     const cur = findSet(e.id);
     if (e.kind !== 'del' && res && cur && cur._sync !== 'gone') show(res, cur);
-    refreshBests().then(() => { if (!sheet.open) render(); });
+    const old = e.kind === 'edit' && cur ? { ...plain(cur), ...e.before } : e.row;
+    refreshBests().then(() => {   // then the feed's PR line follows what the day's sets now say
+      if (old) syncPrWin(old.exercise_id, old.performed_on, e.kind === 'undel' ? null : old);
+      if (cur && old && cur.performed_on !== old.performed_on) syncPrWin(cur.exercise_id, cur.performed_on);
+      if (!sheet.open) render();
+    });
   } else { const cur = findSet(e.id); if (cur) cur._sync = syncOf(e.id); }
   refreshLoggerList();
   if (e.kind === 'add') checkStamps();
@@ -1014,12 +980,9 @@ function landed(e, res) {
 }
 function refused(e, err) {
   const why = msgOf(err);
-  if (e.kind === 'add') {
-    for (const r of e.rows) {
-      const cur = findSet(r.id); if (cur) hide(cur);
-      for (const o of opsFor(r.id)) Q.box.splice(Q.box.indexOf(o), 1);   // its later edits and deletes have nothing to change
-    }
-    saveBox(); refreshBests(); render(); refreshLoggerList();
+  if (e.kind === 'add') {   // the outbox has already dropped its later edits and deletes
+    for (const r of e.rows) { const cur = findSet(r.id); if (cur) hide(cur); }
+    refreshBests(); render(); refreshLoggerList();
     const n = e.rows.length;
     return toast('Couldn’t save ' + (n > 1 ? n + ' sets' : 'that set') + ': ' + why, { label: 'Try again', run: () => { logRows(e.rows.map(r => ({ ...r, id: newId() })), true); render(); refreshLoggerList(); } });
   }
@@ -1044,10 +1007,43 @@ function replay() {
 }
 // After signing in: anything the last visit didn't get to send goes back on screen and out again.
 function restoreOutbox() {
-  Q.box = loadBox();
+  Q.load();
   replay();
-  saveBox(); syncWaiting();
+  Q.save(); syncWaiting();
   if (Q.box.length) { refreshBests(); flush(); }
+}
+// A set on screen can only raise a best (an edit down or a delete waits for the database's copy).
+function raiseBest(t) {
+  if (!t || t.reps == null || t.is_warmup === true) return t;
+  const k = L.bestKey(t), w = Number(t.weight), was = S.bests.get(k);
+  if (was == null || w > was || (w === was && t.performed_on < S.bestOn.get(k))) { S.bests.set(k, w); S.bestOn.set(k, t.performed_on); }
+  return t;
+}
+// Whether a set wears the PR crown: worked out from your bests every time, so it's right after an
+// edit, a delete or a reload. Only the first of equal sets that day gets it. Holds and carries (no
+// reps) keep what was decided when they were logged.
+function prOf(s) {
+  if (s.reps == null) return !!s._pr;
+  if (s._sync === 'gone' || !L.standsAsPr(s, S.bests, S.bestOn)) return false;
+  const k = L.bestKey(s), w = Number(s.weight), at = String(s.logged_at || '');
+  return !S.recent.some(x => x.id !== s.id && x._sync !== 'gone' && x.is_warmup !== true && x.performed_on === s.performed_on &&
+    L.bestKey(x) === k && Number(x.weight) === w && String(x.logged_at || '') < at);
+}
+const winSummary = r => ({ weight: Number(r.weight), reps: r.reps, duration_s: r.duration_s ?? null,
+  distance_m: r.distance_m == null ? null : Number(r.distance_m), count_bodyweight: !!r.count_bodyweight, unit: r.unit });
+// Keep a lift's "PR" line in the feed true to the day's sets after a log, an edit or a delete.
+// Today's can be worked out exactly. On an older day a later best hides what came before, so there
+// a changed or deleted set (`old`) only takes back the line that described it.
+function syncPrWin(exId, day, old) {
+  const title = exName(exId) + ' PR';
+  if (day === today()) {
+    const prs = S.recent.filter(x => x.exercise_id === exId && x.performed_on === day && x._sync !== 'gone' && prOf(x));
+    const top = prs.reduce((a, x) => (!a || (L.e1rm(Number(x.weight), x.reps) || Number(x.weight)) > (L.e1rm(Number(a.weight), a.reps) || Number(a.weight)) ? x : a), null);
+    return top ? postWin('pr', title, winSummary(top), day) : unpostWin('pr', title, day);
+  }
+  if (!old) return;
+  const w = (S.wins || []).find(x => x.created_by === S.myId && x.kind === 'pr' && x.title === title && x.performed_on === day);
+  if (w && w.summary && Number(w.summary.weight) === Number(old.weight) && w.summary.reps === old.reps) unpostWin('pr', title, day);
 }
 // Everything a new set changes on screen, done straight away with the stand-in row.
 function applyNewSet(t) {
@@ -1056,7 +1052,7 @@ function applyNewSet(t) {
   syncCaches(t, false);
   bumpDay(t, +1);
   if (t.reps == null) TR.raiseFeats(t, S.feats);
-  else { const k = L.bestKey(t); if (t.is_warmup !== true && !(S.bests.get(k) >= Number(t.weight))) S.bests.set(k, Number(t.weight)); }
+  else raiseBest(t);
   const after = lbEqAll();
   t._crossed = L.MILESTONES.filter(m => before < m.lb && after >= m.lb).pop();
   vibrate(t._pr || t._crossed ? [20, 40, 20] : 12);
@@ -1086,21 +1082,12 @@ function dropSets(list, quiet) {
   for (const s of list) {
     const cur = findSet(s.id) || s;
     if (cur._sync === 'gone') continue;
-    if (cur._pr) unpostWin('pr', exName(cur.exercise_id) + ' PR', cur.performed_on);   // undoing a PR takes its line back
-    const row = plain(cur), add = Q.box.find(e => e.kind === 'add' && e !== Q.inflight && e.rows.some(r => r.id === cur.id));
+    const row = plain(cur);
     hide(cur); s._sync = 'gone';
-    if (add) {   // never sent: take it (and anything queued for it) back out
-      add.rows = add.rows.filter(r => r.id !== cur.id);
-      if (!add.rows.length) Q.box.splice(Q.box.indexOf(add), 1);
-      for (const o of opsFor(cur.id)) Q.box.splice(Q.box.indexOf(o), 1);
-      undo.push({ row, pr: cur._pr, sent: false });
-    } else {
-      const back = Q.box.find(e => e.kind === 'undel' && e !== Q.inflight && e.id === cur.id);
-      if (back) Q.box.splice(Q.box.indexOf(back), 1); else Q.box.push({ kind: 'del', id: cur.id, row });
-      undo.push({ row, pr: cur._pr, sent: true });
-    }
+    // Never sent: it (and anything queued for it) is just taken back out. Otherwise a delete goes out.
+    undo.push({ row, pr: cur._pr, sent: Q.drop(cur.id, row) });
   }
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   refreshBests(); render(); refreshLoggerList();
   if (quiet) toast('Undone');
   else toast(undo.length > 1 ? undo.length + ' sets deleted' : 'Set deleted', { label: 'Undo', run: () => restoreSets(undo) });
@@ -1111,11 +1098,10 @@ function restoreSets(undo) {
   for (const u of undo) {
     if (findSet(u.row.id)) continue;
     if (!u.sent) { logRows([u.row], false); continue; }
-    const del = Q.box.find(e => e.kind === 'del' && e !== Q.inflight && e.id === u.row.id);
-    if (del) Q.box.splice(Q.box.indexOf(del), 1); else Q.box.push({ kind: 'undel', id: u.row.id, row: u.row });
+    Q.undrop(u.row.id, u.row);
     show(u.row)._pr = u.pr;
   }
-  saveBox(); syncWaiting(); flush();
+  Q.commit();
   refreshBests(); render(); refreshLoggerList();
   toast('Restored');
 }
@@ -1498,7 +1484,8 @@ function updateLive() {
   const flag = $('prFlag'), live = LG.mode === 'entry' && !s.warm;
   if (probe.reps != null) {
     const prev = S.bests.get(L.bestKey(probe)), est = prev != null ? L.e1rm(prev, probe.reps) : null;
-    flag.innerHTML = live && prev != null && probe.weight > prev ? '<div class="pr-flag">' + T.icons.pr + ' ' + esc(T.prFlag(probe.reps, L.fmtLoad(prev) + ' ' + s.unit)) + '</div>' : '';
+    const bar = L.prBar(probe, S.bests);   // the same rule as the crown: your best at this many reps or more
+    flag.innerHTML = live && bar.weight != null && L.isPr(probe, S.bests) ? '<div class="pr-flag">' + T.icons.pr + ' ' + esc(T.prFlag(bar.reps, L.fmtLoad(bar.weight) + ' ' + s.unit)) + '</div>' : '';
     if ($('bestLine')) $('bestLine').innerHTML = prev != null ? '<p class="hint-line">Best at ' + probe.reps + ' reps: <b>' + esc(L.fmtLoad(prev) + ' ' + s.unit) + '</b>' +
       (est ? ' · estimated 1-rep max ' + esc(L.fmtLoad(Math.round(est))) + ' ' + s.unit : '') + '</p>' : '';
   } else {
@@ -1526,7 +1513,7 @@ function refreshLoggerList() {
     } else next = '<p class="hint-line">' + working + ' of ' + LG.item.sets + ' sets done for this step.</p>';
   }
   box.innerHTML = (sets.length
-    ? '<div class="section-title">Today</div><div class="chips">' + sets.map(s => '<span class="chip' + (s._pr ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '">' + (s._pr ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</span>').join('') + '</div>' +
+    ? '<div class="section-title">Today</div><div class="chips">' + sets.map(s => '<span class="chip' + (prOf(s) ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '">' + (prOf(s) ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</span>').join('') + '</div>' +
       (next ? '' : '<button class="btn block" style="margin-top:14px" data-close>Done with ' + esc(exName(LG.exId)) + '</button>')
     : '') + next;
   updateLive();
@@ -1550,7 +1537,7 @@ inner.addEventListener('click', async e => {
     LG.pkAll = false;
     return drawResults($('exSearch').value);
   }
-  if (LG.mode === 'exinfo' || LG.mode === 'libaddto' || LG.mode === 'newex') return libSheetClick(b);
+  if (LG.mode === 'exinfo' || LG.mode === 'libaddto' || LG.mode === 'newex' || LG.mode === 'libmerge') return libSheetClick(b);
   if (LG.mode === 'widget') return widgetSheetClick(b);
   if (b.dataset.pick && LG.multi) {
     const id = b.dataset.pick, i = LG.multi.indexOf(id);
@@ -1654,6 +1641,15 @@ async function saveEntry(btn) {
   $('formErr').textContent = '';
   let fields;
   try { fields = readForm(); } catch (x) { $('formErr').textContent = x.message; return; }
+  // Probably a typo? Say so once; the same numbers again log as they are.
+  const exId = LG.mode === 'edit' ? LG.editing.exercise_id : LG.exId, sig = exId + JSON.stringify(fields);
+  const odd = L.oddSet({ exercise_id: exId, ...fields }, S.bests, { bodyweight: !!(S.byId.get(exId) || {}).supports_bodyweight });
+  if (odd && LG.oddOk !== sig) {
+    LG.oddOk = sig;
+    $('formErr').textContent = odd + ' Tap again to keep it.';
+    btn.textContent = LG.mode === 'edit' ? 'Save it anyway' : 'Log it anyway';
+    return;
+  }
   btn.disabled = true;
   try {
     if (LG.mode === 'edit') {
@@ -3140,12 +3136,27 @@ function calendarCard() {
     '<div class="cal-grid">' + cells.join('') + '</div>' +
     '<p class="cal-key"><span>🏋️ lifted</span><span>🏃 cardio</span><span><i class="k-pr"></i> PR</span><span><i class="k-plan"></i> planned</span></p></section>' + calDayDetail();
 }
+// A day's workout cards, as the feed showed them (one per workout). The last three weeks are already
+// on the phone with the feed; an older day asks the database once.
+const DAY_CARDS = new Map(), dayCardsAsked = new Set();
+function calCards(d) {
+  let cards = d >= L.addDays(today(), -21) && S.wins ? myCards(d) : DAY_CARDS.get(d);
+  if (!cards) {
+    if (!dayCardsAsked.has(d)) {
+      dayCardsAsked.add(d);
+      store.dayCards(d).then(list => { DAY_CARDS.set(d, list); if (S.cal.day === d && list.length) renderHistory(); }, () => dayCardsAsked.delete(d));
+    }
+    return '';
+  }
+  cards = cards.slice().sort((a, b) => Date.parse(L.cardTo(a)) - Date.parse(L.cardTo(b)));
+  return cards.length ? '<div class="cal-cards">' + cards.map(w => sessionCardHtml(w, [])).join('') + '</div>' : '';
+}
 function calDayDetail() {
   const d = S.cal.day, row = S.days.find(x => x.performed_on === d && x.sets > 0);
   const sched = (S.wdays || []).filter(w => w.on_date === d && tplById(w.template_id));
   const plan = d >= today() ? planOn(d).filter(p => !sched.some(w => w.template_id === p.template_id)) : [];
   let html = '<section class="card cal-day"><h3>' + esc(d === today() ? 'Today' : fmtDay(d, { weekday: 'long', month: 'long', day: 'numeric' })) + '</h3>';
-  if (row) html += '<p class="hint-line">' + row.sets + ' sets · ' + esc(volLabel(row)) + '</p>' + dayBody(d);
+  if (row) html += '<p class="hint-line">' + row.sets + ' sets · ' + esc(volLabel(row)) + '</p>' + calCards(d) + dayBody(d);
   if (d === today()) {   // today: the same list the Log tab and Routines show
     const now = todayList();
     html += now.map(todayRow).join('');
@@ -5112,10 +5123,11 @@ async function genClick(b) {
 // crew. They post themselves as they happen (switch off in the stream's header). No reactions.
 // ===========================================================================
 const shareOn = () => prefs.shareWins !== false;
-async function postWin(kind, title, summary, day) {
+// id: update that post (a workout carrying on) rather than the day's one with this title.
+async function postWin(kind, title, summary, day, id) {
   if (!shareOn()) return;
   try {
-    const w = await store.postWin({ kind, performed_on: day || today(), title: title.slice(0, 80), summary });
+    const w = id ? await store.updateWin(id, { summary }) : await store.postWin({ kind, performed_on: day || today(), title: title.slice(0, 80), summary });
     if (S.wins) { S.wins = S.wins.filter(x => x.id !== w.id); S.wins.unshift(w); }
     for (const sn of S.seasons || []) { const st = S.standings[sn.id]; if (st && st.feed && w.performed_on >= sn.starts_on && w.performed_on <= sn.ends_on) { st.feed = st.feed.filter(x => x.id !== w.id); st.feed.unshift(w); } }
   } catch (x) { /* a win that can't post shouldn't get in the way of logging */ }
@@ -5314,9 +5326,35 @@ function openExInfo(id) {
       '<div class="ex-actions"><button class="btn primary" data-lib-log="' + esc(id) + '">Log it</button>' +
         '<button class="btn" data-lib-addto="' + esc(id) + '">+ Add to a workout</button>' +
         (r && r.ever ? '<button class="btn ghost" data-lib-trend="' + esc(id) + '">See the trend</button>' : '') + '</div>' +
+      (r && r.ever ? '<p class="hint-line">Logged this under two names? <button class="linkbtn" data-lib-merge="' + esc(id) + '">Move your sets into another exercise…</button></p>' : '') +
     '</div>';
   openSheet();
   if (!last) fetchLast(id);
+}
+// Merging a duplicate: every set of yours on one exercise moves to another, so history, bests and
+// "last time" live in one place. The exercise itself stays in the library; other people's sets
+// aren't touched. The database works the bests out again as the sets move.
+function openMerge(from, to) {
+  if (!to || to === from) return openExInfo(from);
+  LG.mode = 'libmerge'; LG.exInfo = from;
+  const a = S.byId.get(from), z = S.byId.get(to), clash = a && z && TR.typeOf(a).id !== TR.typeOf(z).id;
+  inner.innerHTML = '<div class="sheet-head"><div><button class="linkbtn" data-lib-back>← ' + esc(exName(from)) + '</button><h2 id="sheetTitle">Move your sets?</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
+    '<div class="sheet-body"><p>Every set you’ve logged as <b>' + esc(exName(from)) + '</b> moves to <b>' + esc(exName(to)) + '</b>. Your history, bests and trend join up there.</p>' +
+      '<p class="muted">' + esc(exName(from)) + ' stays in the library, and nobody else’s sets change. There’s no undo: the sets become ' + esc(exName(to)) + ' sets for good.</p>' +
+      (clash ? '<p class="warn">These two are measured differently (' + esc(TR.typeOf(a).name) + ' and ' + esc(TR.typeOf(z).name) + '). Check it’s really the same exercise.</p>' : '') +
+      '<div class="ex-actions"><button class="btn primary" data-lib-merge-go="' + esc(to) + '">Move them to ' + esc(exName(to)) + '</button><button class="btn ghost" data-lib-back>Cancel</button></div></div>';
+  openSheet();
+}
+async function doMerge(from, to, btn) {
+  if (Q.box.length) return toast('One moment: some sets are still saving. Try again once they’re in.');
+  btn.disabled = true;
+  try {
+    const n = await store.moveSets(from, to);
+    S.dayCache.clear(); S.lastOld.delete(from); S.lastOld.delete(to); if (S.hist) S.hist.clear(); LIBSTATS = null;
+    applyData(await fetchAll()); replay(); render(); writeSnap();
+    toast('Moved ' + n + ' set' + (n === 1 ? '' : 's') + ' to ' + exName(to));
+    openExInfo(to);
+  } catch (x) { fail(x); btn.disabled = false; }
 }
 function openAddTo(id) {
   LG.mode = 'libaddto'; LG.exInfo = id;
@@ -5353,6 +5391,8 @@ async function libSheetClick(b) {
   if (b.dataset.libAddto) return openAddTo(b.dataset.libAddto);
   if (b.hasAttribute('data-lib-back')) return openExInfo(id);
   if (b.dataset.libOpenRt) return openDesigner(b.dataset.libOpenRt);
+  if (b.dataset.libMerge) { const from = b.dataset.libMerge; return openPicker('Move ' + exName(from) + ' sets to…', to => openMerge(from, to)); }
+  if (b.dataset.libMergeGo) return doMerge(id, b.dataset.libMergeGo, b);
   if (b.dataset.libTrend) {
     sheet.close(); S.trendEx = b.dataset.libTrend; S.hist = S.hist || new Map(); location.hash = '#progress';
     return setTimeout(() => { const t = $('trendBox'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200);
@@ -5426,19 +5466,28 @@ async function shareWorkout(w, extras, b) {
   if (b) b.disabled = false;
 }
 function winList(wins, color, who, max) {
-  // A finished session gathers that person's other wins from the same day into its card.
-  const sessions = new Set(wins.filter(w => w.kind === 'session').map(w => w.created_by + '|' + w.performed_on));
+  // A finished session gathers that person's other wins from the same day into its card. With two
+  // workouts that day, each win goes in the card of the workout it came from (the first card whose
+  // last set is no more than 10 minutes before it; else the day's last card).
+  const cardsOf = new Map();
+  for (const w of wins) if (w.kind === 'session') { const k = w.created_by + '|' + w.performed_on; if (!cardsOf.has(k)) cardsOf.set(k, []); cardsOf.get(k).push(w); }
+  for (const list of cardsOf.values()) list.sort((a, b) => Date.parse(L.cardTo(a)) - Date.parse(L.cardTo(b)));
+  const sessions = new Set(cardsOf.keys());
   const folded = new Map();
   for (const w of wins) {
     const k = w.created_by + '|' + w.performed_on;
-    if (w.kind !== 'session' && w.kind !== 'cardio' && sessions.has(k)) { if (!folded.has(k)) folded.set(k, []); folded.get(k).push(w); }
+    if (w.kind === 'session' || w.kind === 'cardio' || !sessions.has(k)) continue;
+    const cards = cardsOf.get(k), t = Date.parse(w.created_at) - 600000;
+    const into = cards.find(c => Date.parse(L.cardTo(c)) >= t) || cards[cards.length - 1];
+    if (!folded.has(into.id)) folded.set(into.id, []);
+    folded.get(into.id).push(w);
   }
   const list = wins.filter(w => w.kind === 'session' || w.kind === 'cardio' || !sessions.has(w.created_by + '|' + w.performed_on)).slice(0, max || 25);
   const when = d => (dayLabel(d) === 'Today' ? 'Today' : d === L.addDays(today(), -1) ? 'Yesterday' : fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }));
   const del = w => (w.created_by === S.myId ? '<button class="iconbtn sm" data-win-del="' + esc(w.id) + '" aria-label="Remove this from the feed">✕</button>' : '');
   const whoTag = w => '<b><i style="background:' + color(w.created_by) + '"></i>' + esc(who(w.created_by)) + '</b>';
   return '<ol class="win-list">' + list.map(w => (w.kind === 'session'
-    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.created_by + '|' + w.performed_on) || [], del) + '</div>' + sessionCardHtml(w, folded.get(w.created_by + '|' + w.performed_on) || []) + '</li>'
+    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.id) || [], del) + '</div>' + sessionCardHtml(w, folded.get(w.id) || []) + '</li>'
     : '<li><span class="win-icon">' + (w.kind === 'cardio' ? '🏃' : WIN_ICON[w.kind] || '⭐') + '</span><span class="win-body">' + whoTag(w) + ' ' + esc(winText(w)) +
       '<small>' + esc(when(w.performed_on)) + '</small></span>' + del(w) + '</li>')).join('') + '</ol>';
 }
@@ -5462,24 +5511,45 @@ function winsCard() {
 // Session recap: what today added up to, then Finish to put it in the stream.
 // ===========================================================================
 const daySets = day => (day === today() ? todaySets() : recentOn(day).slice().sort((a, b) => a.logged_at.localeCompare(b.logged_at)));
-function sessionSummary(day = today()) {
-  const sets = daySets(day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+const workingOn = day => daySets(day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+// Your session cards for a day, and the private finish this phone remembers ("day|sets|last set").
+const myCards = day => (S.wins || []).filter(w => w.created_by === S.myId && w.kind === 'session' && w.performed_on === day);
+function localFinish(day) {
+  try { const [d, , to] = (localStorage.getItem('lift.finished') || '').split('|'); return d === day && to ? to : ''; } catch (e) { return ''; }
+}
+// The workout still open on a day (see L.openWorkout): its sets, the new ones, and the card it carries on.
+const workoutOn = (day = today()) => L.openWorkout(workingOn(day), myCards(day), localFinish(day));
+// A workout in numbers. sets: that workout's sets (default: the one open today).
+function sessionSummary(day = today(), sets = workoutOn(day).sets) {
   if (!sets.length) return null;
   const lb = L.lbEquivalent(L.volumeByUnit(sets));
   const times = sets.map(x => Date.parse(x.logged_at)).filter(Number.isFinite);
   const minutes = times.length > 1 ? Math.round((Math.max(...times) - Math.min(...times)) / 60000) : 0;
   const exIds = [...new Set(sets.map(x => x.exercise_id))];
-  const prs = S.bestRows.filter(r => r.first_lifted_on === day);
+  // PRs set in this workout: its sets that wear the crown on the Log tab (worked out from your bests
+  // as they stand now, so a PR logged a minute ago counts before the database is asked again).
+  const prs = sets.filter(prOf).map(x => ({ exercise_id: x.exercise_id, unit: x.unit, reps: x.reps, heaviest: x.weight }));
   const byEx = new Map();
   for (const r of prs) if (!byEx.has(r.exercise_id) || Number(r.heaviest) > Number(byEx.get(r.exercise_id).heaviest)) byEx.set(r.exercise_id, r);
   const f = day === today() ? following() : null;
   const prev = S.days.find(x => x.performed_on < day && x.sets > 0);
-  return { day, title: f ? f.template.name : nameFrom(exIds), lb, sets: sets.length, minutes: minutes >= 5 ? minutes : 0, exIds, prs: [...byEx.values()], prev };
+  return { day, list: sets, title: f ? f.template.name : nameFrom(exIds), lb, sets: sets.length, minutes: minutes >= 5 ? minutes : 0, exIds, prs: [...byEx.values()], prev,
+    from: sets[0].logged_at, to: sets[sets.length - 1].logged_at };
+}
+// Post a workout's card: a new one, or an update of the card it carries on. A second card on the
+// same day can't share a title with the first (one line per title), so it gets "· 2".
+async function postSession(r, extend, more) {
+  const summary = { ...sessionPost(r), ...more };
+  if (extend) return postWin('session', extend.title, summary, r.day, extend.id);
+  const taken = new Set(myCards(r.day).map(w => w.title));
+  let title = r.title.slice(0, 74), k = 1;
+  while (taken.has(title + (k > 1 ? ' · ' + k : ''))) k++;
+  return postWin('session', title + (k > 1 ? ' · ' + k : ''), summary, r.day);
 }
 // What a finished session puts in the feed: totals, every lift's top set, and a little context.
 // Names travel with it so the crew sees them without a lookup. Kept well under the 4 KB a post allows.
 function sessionPost(r) {
-  const sets = daySets(r.day).filter(x => x.is_warmup !== true && x._sync !== 'gone');
+  const sets = r.list;
   const prEx = new Set(r.prs.map(p => p.exercise_id)), by = new Map();
   for (const x of sets) {
     const g = by.get(x.exercise_id) || { n: 0, top: x };
@@ -5493,20 +5563,12 @@ function sessionPost(r) {
   const where = sn ? sn.name + ' · week ' + (Math.floor((Date.parse(t) - Date.parse(sn.starts_on)) / 864e5 / 7) + 1) : '';
   const nth = S.days.filter(d => d.performed_on >= weekOf(t) && d.performed_on <= t && d.sets > 0).length;
   return { lb: Math.round(r.lb), sets: r.sets, minutes: r.minutes, lifts: r.exIds.length, prs: r.prs.length,
-    items, streak: streakWeeks() || 0, nth, where: where.slice(0, 60) };
+    items, streak: streakWeeks() || 0, nth, where: where.slice(0, 60), from: r.from, to: r.to };
 }
-// Finished? Today's working sets are all covered by your last Finish: the session posted to the
-// feed (any device) says how many sets it had, and this phone remembers the same for private finishes.
-// Log more after finishing and Finish comes back to update it.
-const workingToday = () => todaySets().filter(x => x.is_warmup !== true && x._sync !== 'gone').length;
-function finishedSets() {
-  const t = today();
-  const w = (S.wins || []).find(x => x.created_by === S.myId && x.kind === 'session' && x.performed_on === t);
-  let local = 0;
-  try { const [d, n] = (localStorage.getItem('lift.finished') || '').split('|'); if (d === t && n) local = Number(n) || 0; } catch (e) {}
-  return Math.max((w && w.summary && Number(w.summary.sets)) || 0, local);
-}
-const unfinished = () => workingToday() > finishedSets();
+// Finished? Every working set today is in a card (any device) or a private finish on this phone.
+// Log more after finishing and Finish comes back: to update that card if you carried on, or for a
+// new card if it's a second workout.
+const unfinished = () => workoutOn().fresh.length > 0;
 // A workout nobody tapped Finish on finishes itself 12 hours after its last set, so the crew sees the
 // whole session instead of a scatter of PRs. Your last 3 days, once the feed has loaded (so it knows
 // what's already posted); a day finished by hand, here or on another phone, is left alone. Posts only
@@ -5514,12 +5576,11 @@ const unfinished = () => workingToday() > finishedSets();
 const AUTO_FINISH_H = 12;
 async function autoFinish() {
   if (!S.myId || !S.wins || !shareOn()) return;
-  const posted = new Set(S.wins.filter(w => w.created_by === S.myId && w.kind === 'session').map(w => w.performed_on));
-  let local = ''; try { local = (localStorage.getItem('lift.finished') || '').split('|')[0]; } catch (e) {}
-  const days = L.daysToFinish({ today: today(), now: Date.now(), setsOn: daySets, posted, finishedHere: local, hours: AUTO_FINISH_H });
+  // Only the sets no card covers yet: a second workout nobody finished gets its own card.
+  const days = L.daysToFinish({ today: today(), now: Date.now(), setsOn: d => workoutOn(d).fresh, posted: new Set(), finishedHere: '', hours: AUTO_FINISH_H });
   for (const day of days) {
-    const r = sessionSummary(day);
-    if (r) await postWin('session', r.title, { ...sessionPost(r), auto: 1 }, day);
+    const o = workoutOn(day), r = sessionSummary(day, o.sets);
+    if (r) await postSession(r, o.extend, { auto: 1 });
   }
   const any = days.length > 0;
   if (any && currentTab === 'log') render();
@@ -5529,13 +5590,13 @@ function openRecap() {
   if (!r) return toast('Log a set first.');
   LG.mode = 'recap';
   const diff = r.prev ? Math.round((r.lb - lbOf(r.prev)) / Math.max(1, lbOf(r.prev)) * 100) : null;
-  const posted = (S.wins || []).some(w => w.created_by === S.myId && w.kind === 'session' && w.performed_on === today());
-  inner.innerHTML = '<div class="sheet-head"><div><small class="muted">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + '</small><h2 id="sheetTitle">' + esc(r.title) + '</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
+  const posted = !!workoutOn().extend, nth = myCards(today()).length + (posted ? 0 : 1);   // carrying on a posted card, or the day's nth workout
+  inner.innerHTML = '<div class="sheet-head"><div><small class="muted">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + (nth > 1 ? ' · ' + ordinal(nth) + ' workout' : '') + '</small><h2 id="sheetTitle">' + esc(r.title) + '</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
     '<div class="sheet-body">' +
       '<div class="recap-grid"><div><b>' + C.compact(r.lb) + '</b><small>lb moved</small></div><div><b>' + r.sets + '</b><small>set' + (r.sets === 1 ? '' : 's') + '</small></div>' +
         '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div><div><b>' + (r.minutes || '–') + '</b><small>minutes</small></div></div>' +
       (diff != null ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' than your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>' : '') +
-      (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + ' × ' + p.reps) + '</div>').join('') + '</div>' : '') +
+      (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + (p.reps != null ? ' × ' + p.reps : '')) + '</div>').join('') + '</div>' : '') +
       '<div class="chips" style="margin-top:14px">' + r.exIds.map(id => '<span class="chip">' + esc(exName(id)) + '</span>').join('') + '</div>' +
       widgetRecaps() +
       '<button class="btn primary block big" id="recapFinish" style="margin-top:18px">' + esc(shareOn() ? (posted ? T.updateFeed : T.finishFeed) : T.finishPrivate) + '</button>' +
@@ -5552,11 +5613,12 @@ async function recapClick(b) {
     return shareWorkout({ title: r.title, performed_on: t, created_by: S.myId, summary: sessionPost(r) }, extras, b);
   }
   if (b.id !== 'recapFinish') return;
-  const r = sessionSummary();
+  const o = workoutOn(), r = sessionSummary(today(), o.sets);
   b.disabled = true;
-  if (r && shareOn()) await postWin('session', r.title, sessionPost(r));
+  if (r && shareOn()) await postSession(r, o.extend);
+  // Remembered here too, so a private finish (or a post that didn't go) still counts as finished.
+  try { if (r) localStorage.setItem('lift.finished', today() + '|' + r.sets + '|' + r.to); } catch (e) {}
   stopRest(); sheet.close(); render();
-  try { localStorage.setItem('lift.finished', today() + '|' + (r ? r.sets : 0)); } catch (e) {}
   toast(shareOn() ? T.endedFeed : T.ended);
 }
 

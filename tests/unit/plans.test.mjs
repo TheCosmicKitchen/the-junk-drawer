@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as PL from '../../lift/plans.js';
+import * as PL from '../../lift/core/plans.js';
 
 const run = { starts_on: '2026-11-16' };   // a Monday
 

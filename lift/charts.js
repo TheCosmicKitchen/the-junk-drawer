@@ -2,7 +2,7 @@
 // Colors come from CSS tokens (--s1..--s3 for people/series, --seq-1..--seq-5 for magnitude,
 // --grid and --axis for chrome), so light and dark both work. Every chart has a hover/tap layer:
 // any element with data-tip shows a tooltip, and line charts get a crosshair per x position.
-import { fmtDate } from './logic.js';
+import { fmtDate } from './core/logic.js';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const SERIES = ['var(--s1)', 'var(--s2)', 'var(--s3)'];

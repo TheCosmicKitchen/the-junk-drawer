@@ -39,3 +39,29 @@ test('"See themes" opens the theme list, and picking one changes the look', asyn
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'king');
   await expect(page.locator('.brand-name').first()).toHaveText('The Iron King');
 });
+
+// The config blocks service workers (tests read the files on disk); this one needs it for offline.
+test.describe('offline', () => {
+  test.use({ serviceWorkers: 'allow' });
+
+  test('the vendored UI stack renders a component and redraws it from a signal, with no network', async ({ page, context }) => {
+    const errors = await openDemo(page, { query: 'sw' });   // ?sw: the service worker runs on the test server too
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await context.setOffline(true);   // from here, only what the service worker cached
+    const text = await page.evaluate(async () => {
+      const { html, render, signal } = await import('./vendor/index.js');
+      const n = signal(1);
+      const box = document.createElement('div');
+      document.body.append(box);
+      render(html`<button id="vendorProbe" onClick=${() => n.value++}>${n}</button>`, box);
+      document.getElementById('vendorProbe').click();
+      await new Promise(r => setTimeout(r, 0));
+      const t = box.textContent;
+      box.remove();
+      return t;
+    });
+    await context.setOffline(false);
+    expect(text).toBe('2');
+    expect(errors).toEqual([]);
+  });
+});

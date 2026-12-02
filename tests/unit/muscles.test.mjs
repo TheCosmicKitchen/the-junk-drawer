@@ -2,8 +2,8 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as LIB from '../../lift/library.js';
-import * as L from '../../lift/logic.js';
+import * as LIB from '../../lift/core/library.js';
+import * as L from '../../lift/core/logic.js';
 
 const bench = { id: 'b', name: 'Bench Press', muscles: ['chest'], muscles_also: ['shoulders', 'triceps'], equipment: ['barbell', 'bench'] };
 const row = { id: 'r', name: 'Seated Cable Row', muscles: ['middle back'], muscles_also: ['biceps', 'lats', 'shoulders'], equipment: ['cable'] };

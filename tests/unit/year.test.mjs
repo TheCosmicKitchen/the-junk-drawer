@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { yearPoints, yearSummary, levelOf, levelCost, pointsFor, levelName, pastYears, remember, fromLog, longestStreak, bestMonth,
-  chaptersOf, wrappedYear, wrappedFresh, POINTS, PRS_PER_DAY, yearCardHtml, chaptersHtml, yearWrappedHtml } from '../../lift/year.js';
+  chaptersOf, wrappedYear, wrappedFresh, POINTS, PRS_PER_DAY, yearCardHtml, chaptersHtml, yearWrappedHtml } from '../../lift/core/year.js';
 import { THEMES, ORDER } from '../../lift/themes.js';
-import { addDays } from '../../lift/logic.js';
+import { addDays } from '../../lift/core/logic.js';
 
 const none = { days: [], prs: [], workouts: [], challenges: [], stamps: [], goals: [], seasons: [] };
 const facts = f => ({ ...none, ...f });

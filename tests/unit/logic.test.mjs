@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as L from '../../lift/logic.js';
+import * as L from '../../lift/core/logic.js';
 
 test('dates follow the local calendar, across month ends and daylight saving', () => {
   assert.equal(L.addDays('2026-01-31', 1), '2026-02-01');
@@ -52,14 +52,50 @@ test('milestones: the Elephant Club at 10,000 lb, then every 50K', () => {
   assert.equal(L.milestoneProgress(9e6).next, null);
 });
 
-test('a PR beats your best at that rep count; a first-ever lift counts, a new rep count does not', () => {
+test('a PR beats your best at that many reps or more; a first-ever lift counts', () => {
   const bests = L.bestsMap([{ exercise_id: 'bench', unit: 'lb', reps: 5, heaviest: 185 }]);
   const set = o => ({ exercise_id: 'bench', unit: 'lb', reps: 5, weight: 185, ...o });
   assert.equal(L.isPr(set({ weight: 190 }), bests), true);
   assert.equal(L.isPr(set({ weight: 185 }), bests), false);    // a tie is not a PR
   assert.equal(L.isPr(set({ weight: 190, is_warmup: true }), bests), false);
-  assert.equal(L.isPr(set({ reps: 3, weight: 200 }), bests), false);   // a lift you've done, a new rep count
+  assert.equal(L.isPr(set({ reps: 3, weight: 200 }), bests), true);    // heavier than anything for 3+ reps
+  assert.equal(L.isPr(set({ reps: 3, weight: 180 }), bests), false);   // you've done more for more reps
+  assert.equal(L.isPr(set({ reps: 8, weight: 185 }), bests), true);    // more reps than ever, as heavy
+  assert.equal(L.isPr(set({ reps: 8, weight: 100 }), bests), false);   // more reps, much lighter: not a PR
   assert.equal(L.isPr(set({ exercise_id: 'squat' }), bests), true);    // never done squats
+  assert.equal(L.isPr(set({ unit: 'kg', weight: 100 }), bests), false);   // a unit switch is not a first time
+});
+
+test('a curl at a new rep count, heavier than ever, is a PR (70 × 6 after 60 × 10)', () => {
+  const bests = L.bestsMap([{ exercise_id: 'curl', unit: 'lb', reps: 10, heaviest: 60 }, { exercise_id: 'curl', unit: 'lb', reps: 12, heaviest: 50 }]);
+  assert.equal(L.isPr({ exercise_id: 'curl', unit: 'lb', reps: 6, weight: 70 }, bests), true);
+});
+
+test('a likely typo is flagged against your own bests; a fair jump is not', () => {
+  const bests = L.bestsMap([{ exercise_id: 'curl', unit: 'lb', reps: 12, heaviest: 60 }, { exercise_id: 'curl', unit: 'lb', reps: 8, heaviest: 70 }]);
+  const s = o => ({ exercise_id: 'curl', unit: 'lb', reps: 12, weight: 60, ...o });
+  assert.match(L.oddSet(s({ weight: 160 }), bests), /far above your best/);   // 160 for 60
+  assert.equal(L.oddSet(s({ weight: 75 }), bests), null);                    // a real PR
+  const light = L.bestsMap([{ exercise_id: 'fly', unit: 'lb', reps: 12, heaviest: 20 }]);
+  assert.equal(L.oddSet({ exercise_id: 'fly', unit: 'lb', reps: 12, weight: 30 }, light), null);   // 20 → 30 on light dumbbells is real
+  assert.equal(L.oddSet(s({ reps: 6, weight: 85 }), bests), null);           // heavier, fewer reps: plausible
+  assert.match(L.oddSet(s({ reps: 100, weight: 20 }), bests), /100 reps/);
+  assert.equal(L.oddSet(s({ exercise_id: 'new' , weight: 500 }), bests), null);   // nothing to judge
+  assert.equal(L.oddSet(s({ weight: 160, is_warmup: true }), bests), null);
+});
+
+test('a set stands as its day’s PR only while it holds the best and beat what came before', () => {
+  const rows = [
+    { exercise_id: 'fly', unit: 'lb', reps: 12, heaviest: 30, first_lifted_on: '2026-11-27' },
+    { exercise_id: 'row', unit: 'lb', reps: 10, heaviest: 180, first_lifted_on: '2026-11-20' },
+    { exercise_id: 'row', unit: 'lb', reps: 8, heaviest: 170, first_lifted_on: '2026-11-27' },
+  ];
+  const bests = L.bestsMap(rows), on = L.bestDaysMap(rows);
+  const s = o => ({ unit: 'lb', performed_on: '2026-11-27', ...o });
+  assert.equal(L.standsAsPr(s({ exercise_id: 'fly', reps: 12, weight: 30 }), bests, on), true);    // first time on the lift
+  assert.equal(L.standsAsPr(s({ exercise_id: 'fly', reps: 12, weight: 20 }), bests, on), false);   // edited past: no longer the best
+  assert.equal(L.standsAsPr(s({ exercise_id: 'row', reps: 8, weight: 170 }), bests, on), false);   // 180 × 10 came first
+  assert.equal(L.standsAsPr(s({ exercise_id: 'row', reps: 10, weight: 180, performed_on: '2026-11-20' }), bests, on), true);
 });
 
 test('PRs in a window count against everything before it, in the order lifted', () => {
@@ -100,6 +136,28 @@ test('plates: fewest per side, never over the target', () => {
   assert.deepEqual(L.plateLoadout(100, L.BAR.kg, L.PLATES.kg).perSide, [25, 15]);
 });
 
+test('exercise search forgives a letter wrong, missing, extra or swapped, below exact matches', () => {
+  const ex = [
+    { id: 'sq', name: 'Barbell Squat' }, { id: 'lp', name: 'Lat Pulldown' }, { id: 'dc', name: 'Dumbbell Curl' },
+    { id: 'rdf', name: 'Cable Rear Delt Fly' }, { id: 'row', name: 'Seated Row' }, { id: 'bow', name: 'Bow Pose' },
+    { id: 'bp', name: 'Bench Press' }, { id: 'dl', name: 'Deadlift' },
+  ];
+  const ids = q => L.searchExercises(q, ex, new Map()).map(e => e.id);
+  assert.deepEqual(ids('sqaut'), ['sq']);            // swapped letters
+  assert.deepEqual(ids('lat puldown'), ['lp']);      // a letter missing
+  assert.deepEqual(ids('latpulldown'), ['lp']);      // no space
+  assert.deepEqual(ids('dumbell curl'), ['dc']);     // the classic
+  assert.deepEqual(ids('rear delt fly'), ['rdf']);
+  assert.deepEqual(ids('reer delt'), ['rdf']);
+  assert.deepEqual(ids('deadlfit'), ['dl']);
+  assert.deepEqual(ids('bench pres'), ['bp']);       // still typing
+  assert.deepEqual(ids('row'), ['row']);             // short words stay exact: not Bow Pose
+  assert.deepEqual(ids('zzzz'), []);
+  // An exact match always comes first.
+  const two = [{ id: 'curl', name: 'Curl' }, { id: 'cur', name: 'Cure' }];
+  assert.deepEqual(L.searchExercises('curl', two, new Map()).map(e => e.id), ['curl', 'cur']);
+});
+
 test('exercise search: exact, then starts-with, then a word; aliases count; deleted lifts never show', () => {
   const ex = [
     { id: 'b', name: 'Bench Press' }, { id: 'ib', name: 'Incline Bench Press' }, { id: 'db', name: 'Dumbbell Bench Press' },
@@ -124,4 +182,52 @@ test('a near-match warning catches typos but not opposite movements', () => {
   assert.equal(L.suggestMatch('Bench Press', names), null);   // already there
   assert.equal(L.suggestMatch('Hip Adduction', names), null);
   assert.equal(L.suggestMatch('Overhead Squat', names), null);
+});
+
+test('a second workout on the same day is its own card; a few more sets carry on the last one', () => {
+  const set = t => ({ logged_at: '2026-11-27T' + t + ':00Z' });
+  const morning = ['08:00', '08:10', '08:40'].map(set), evening = ['18:00', '18:20'].map(set);
+  const card = (to, created = to) => ({ id: 'c' + to, created_at: '2026-11-27T' + created + ':30Z', summary: { to: '2026-11-27T' + to + ':00Z' } });
+  // Nothing finished yet: the whole day is the open workout.
+  assert.equal(L.openWorkout(morning, []).sets.length, 3);
+  // Finished the morning, then nothing new: nothing open.
+  assert.equal(L.openWorkout(morning, [card('08:40')]).fresh.length, 0);
+  // Back in the evening: a new workout of just the evening's sets.
+  let o = L.openWorkout([...morning, ...evening], [card('08:40')]);
+  assert.deepEqual([o.sets.length, o.extend], [2, null]);
+  // Two more sets 10 minutes after finishing: the same workout carrying on, so the card updates.
+  o = L.openWorkout([...morning, set('08:50')], [card('08:40')]);
+  assert.equal(o.extend.id, 'c08:40');
+  assert.equal(o.sets.length, 4);
+  assert.equal(o.fresh.length, 1);
+  // A card from before cards kept `to`: everything logged before it was posted.
+  o = L.openWorkout([...morning, ...evening], [{ id: 'old', created_at: '2026-11-27T09:00:00Z', summary: {} }]);
+  assert.deepEqual([o.sets.length, o.extend], [2, null]);
+  // A private finish on this phone counts as finished too.
+  assert.equal(L.openWorkout(morning, [], '2026-11-27T08:40:00Z').fresh.length, 0);
+});
+
+test('Nov 27: a push workout 35 minutes after finishing a pull workout is its own card', () => {
+  const s = t => ({ logged_at: '2026-11-27T' + t + 'Z' });
+  const pull = ['18:09:05', '18:47:50'].map(s), push = ['19:22:55', '19:52:43'].map(s);
+  const card = { id: 'pull', created_at: '2026-11-27T18:48:06Z', summary: {} };
+  const o = L.openWorkout([...pull, ...push], [card]);
+  assert.equal(o.extend, null);
+  assert.equal(o.sets.length, 2);
+});
+
+test('0 lb on a lift you always load is asked about; a bodyweight move is not', () => {
+  const bests = L.bestsMap([{ exercise_id: 'idb', unit: 'lb', reps: 6, heaviest: 110 }]);
+  const s = { exercise_id: 'idb', unit: 'lb', reps: 6, weight: 0 };
+  assert.match(L.oddSet(s, bests), /^0 lb\? You’ve done 110 lb × 6/);
+  assert.equal(L.oddSet(s, bests, { bodyweight: true }), null);
+  assert.equal(L.oddSet({ ...s, count_bodyweight: true }, bests), null);
+  assert.equal(L.oddSet({ ...s, exercise_id: 'new' }, bests), null);   // nothing to judge yet
+});
+
+test('one tap on a routine step types the weight first when it would save 0 on a weighted lift', () => {
+  assert.equal(L.typeWeightFirst(0), true);           // Nov 6: a step saved with weight 0
+  assert.equal(L.typeWeightFirst('0.00'), true);
+  assert.equal(L.typeWeightFirst(135), false);
+  assert.equal(L.typeWeightFirst(0, { bodyweight: true }), false);   // dips, pull-ups: 0 added is right
 });
