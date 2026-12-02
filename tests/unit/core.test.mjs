@@ -17,7 +17,7 @@ test('core modules import nothing outside core/', () => {
 
 test('each old path is only a forward to core/, with the same exports', async () => {
   for (const f of core) {
-    const shim = readFileSync(new URL(f, lift), 'utf8').split('\n').filter(l => l.trim() && !l.startsWith('//'));
+    const shim = readFileSync(new URL(f, lift), 'utf8').split(/\r?\n/).filter(l => l.trim() && !l.startsWith('//'));
     assert.deepEqual(shim, [`export * from './core/${f}';`], `lift/${f} should only forward`);
     const [a, b] = await Promise.all([import(new URL(f, lift)), import(new URL('core/' + f, lift))]);
     assert.deepEqual(Object.keys(a).sort(), Object.keys(b).sort(), `lift/${f} exports differ`);
