@@ -99,16 +99,32 @@ The service worker caches the shell and `foods.json` (versioned by `v`). The app
 - A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
   otherwise the ZXing browser library (Apache-2.0, vendored, loaded only when needed). There is always a "type the
   number" box.
-- Lookup: `GET https://world.openfoodfacts.org/api/v2/product/<code>.json?fields=product_name,brands,nutriments,serving_size,serving_quantity`.
-  Use `nutriments["energy-kcal_100g"]` (fall back to `energy_100g` / 4.184), plus `proteins_100g`, `fat_100g`,
-  `carbohydrates_100g`.
+- Lookup (API **v3**, current; v2 is deprecated):
+  `GET https://world.openfoodfacts.org/api/v3/product/<code>?fields=product_name,brands,nutriments,serving_size,serving_quantity`.
+  The response is `{code, errors, product}`. Use `nutriments["energy-kcal_100g"]` (fall back to `energy_100g`, which is **kJ**, / 4.184), plus
+  `proteins_100g`, `fat_100g`, `carbohydrates_100g`.
+- Send the header `X-User-Agent: CalorieGallery/<version> (<repo URL>)`. A browser can't set `User-Agent`, but their
+  CORS rules allow `X-User-Agent`. Use the repo URL as the contact, not a personal email.
+- Point development and tests at **staging**, `https://world.openfoodfacts.net`, which needs HTTP basic auth `off`/`off`. Use
+  production only in the released app. Playwright tests mock the response and never hit either server.
 - Cache each result in a new `scans` store (key = barcode), so a repeat scan works offline and doesn't call the API.
   Raise the database to version 2.
 - Not found or no kcal: offer quick add with the barcode attached. Your entry is saved to `foods` with `barcode` set,
   and that wins next time.
-- Show "from Open Food Facts" on the entry, with a link to the product page. Add an Open Food Facts (ODbL) credit in Settings.
-- Be polite to the API: one request per scan, no bulk fetching.
-- **Check before building:** Open Food Facts' current rate limits and attribution wording.
+- **Attribution** (their terms ask for it in the UI, with links): on each scanned entry, "from Open Food Facts" linking to
+  the product page. In Settings → Credits: "Contains data from Open Food Facts, available under the Open Database
+  License", linking to https://openfoodfacts.org and the ODbL. Don't show their product images in v1, which avoids
+  CC BY-SA image credits.
+- **Rate limits** (checked 2026-12-01): 15 product reads a minute per IP, and 10 searches a minute. Going over gets a 503, and
+  abuse can get an IP banned. Their rule is "1 API call = 1 real scan by a user". So:
+  - one request per scan, only after a barcode is read, never while typing
+  - no search API calls at all (it's slow, and they say not to use it for search-as-you-type), so the search
+    box stays local only
+  - a cache hit means no call
+  - on a 503 or 429, show "try again in a minute", with no automatic retry loop
+- **Share-alike:** the ODbL applies to a *public* adapted database. The cache on the device isn't public, and we
+  don't publish scanned data, so nothing more is needed. If crew sync ever shares scanned foods, or we ship a
+  bundled Open Food Facts extract, that data has to be offered under the ODbL. Ask reuse@openfoodfacts.org before doing either.
 
 ### v1 done when
 
