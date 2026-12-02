@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { daysToFinish } from '../../lift/logic.js';
+import { daysToFinish } from '../../lift/core/logic.js';
 
 const at = (day, hm) => new Date(day + 'T' + hm + ':00').toISOString();
 const sets = {

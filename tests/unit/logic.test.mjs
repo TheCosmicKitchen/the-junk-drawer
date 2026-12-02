@@ -2,7 +2,7 @@
 // Run: npm run test:unit
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as L from '../../lift/logic.js';
+import * as L from '../../lift/core/logic.js';
 
 test('dates follow the local calendar, across month ends and daylight saving', () => {
   assert.equal(L.addDays('2026-01-31', 1), '2026-02-01');
