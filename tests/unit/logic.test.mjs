@@ -183,3 +183,35 @@ test('a near-match warning catches typos but not opposite movements', () => {
   assert.equal(L.suggestMatch('Hip Adduction', names), null);
   assert.equal(L.suggestMatch('Overhead Squat', names), null);
 });
+
+test('a second workout on the same day is its own card; a few more sets carry on the last one', () => {
+  const set = t => ({ logged_at: '2026-11-27T' + t + ':00Z' });
+  const morning = ['08:00', '08:10', '08:40'].map(set), evening = ['18:00', '18:20'].map(set);
+  const card = (to, created = to) => ({ id: 'c' + to, created_at: '2026-11-27T' + created + ':30Z', summary: { to: '2026-11-27T' + to + ':00Z' } });
+  // Nothing finished yet: the whole day is the open workout.
+  assert.equal(L.openWorkout(morning, []).sets.length, 3);
+  // Finished the morning, then nothing new: nothing open.
+  assert.equal(L.openWorkout(morning, [card('08:40')]).fresh.length, 0);
+  // Back in the evening: a new workout of just the evening's sets.
+  let o = L.openWorkout([...morning, ...evening], [card('08:40')]);
+  assert.deepEqual([o.sets.length, o.extend], [2, null]);
+  // Two more sets 10 minutes after finishing: the same workout carrying on, so the card updates.
+  o = L.openWorkout([...morning, set('08:50')], [card('08:40')]);
+  assert.equal(o.extend.id, 'c08:40');
+  assert.equal(o.sets.length, 4);
+  assert.equal(o.fresh.length, 1);
+  // A card from before cards kept `to`: everything logged before it was posted.
+  o = L.openWorkout([...morning, ...evening], [{ id: 'old', created_at: '2026-11-27T09:00:00Z', summary: {} }]);
+  assert.deepEqual([o.sets.length, o.extend], [2, null]);
+  // A private finish on this phone counts as finished too.
+  assert.equal(L.openWorkout(morning, [], '2026-11-27T08:40:00Z').fresh.length, 0);
+});
+
+test('Nov 27: a push workout 35 minutes after finishing a pull workout is its own card', () => {
+  const s = t => ({ logged_at: '2026-11-27T' + t + 'Z' });
+  const pull = ['18:09:05', '18:47:50'].map(s), push = ['19:22:55', '19:52:43'].map(s);
+  const card = { id: 'pull', created_at: '2026-11-27T18:48:06Z', summary: {} };
+  const o = L.openWorkout([...pull, ...push], [card]);
+  assert.equal(o.extend, null);
+  assert.equal(o.sets.length, 2);
+});
