@@ -191,7 +191,7 @@ and `private.run_lift_tests()` — see `tests/README.md`.
 - [x] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
   app.js into `data/outbox.js`, `data/snapshot.js` with unit tests (the outbox is the riskiest
   code: write tests for ordering, retry, undo, delete-while-in-flight before moving it).
-- [ ] Create `state/` signals and have the **old** app.js write to them after `applyData` and after
+- [x] Create `state/` signals and have the **old** app.js write to them after `applyData` and after
   each write, so new components can read live state while old screens still render.
 - [ ] Split CSS out of `index.html` into `styles/` with tokens; no visual change (compare to the
   Phase 0 screenshots).
@@ -317,3 +317,13 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   **Not done here:** "screens call actions, not `store.*`": app.js still makes 135 direct calls to
   85 store methods. Move them per screen in Phase 2 (each screen's PR adds its actions), rather
   than one big rewrite of every call site now.
+- 2026-12-01 — #61 on branch `lift-rw-state`, stacked on `lift-rw-data` (#116) with `lift-rw-vendor`
+  (#114) merged in (it needs Preact). `lift/state/index.js`: signals per slice (catalogue, sets,
+  days, bests, feats, routines, seasons, wins, plans, people, prefs, ui, today) and computed
+  todaySets, recentByExercise, bestsMap, weeklyCoverage. app.js calls `shareState()` at the end of
+  applyData, in the outbox's onChange and at the top of render(); it coalesces to one
+  `ST.publish(S, …)` per tick (a microtask), copying each slice so signals see a new value even
+  though the old code mutates S in place. `following` and `planToday` are still worked out by
+  app.js and published as plain signals; make them `computed` when the routines and plans screens
+  move (Phase 2). Tests: tests/unit/state.test.mjs, tests/e2e/state.spec.mjs (every signal after
+  demo load and after logging a set; an effect re-runs on a change). sw.js v43. Speed tests green.
