@@ -2,8 +2,9 @@
 import * as L from './core/logic.js';
 import * as TR from './core/tracking.js';
 import * as PL from './core/plans.js';
-import { connect } from './data.js';
+import { connect } from './data/index.js';
 import { createOutbox, msgOf } from './data/outbox.js';
+import * as SNAP from './data/snapshot.js';
 import { SESSIONS, SPLIT_IDS, PROGRAMS, TIPS } from './starters.js';
 import * as G from './core/generate.js';
 import * as C from './charts.js';
@@ -267,36 +268,13 @@ async function afterSignIn() {
   }
 }
 
-// ---------------------------------------------------------------------------
-// The snapshot: what you last saw, kept on this phone so the app opens instantly. Your own and the
-// crew's lifting data, the same things the app already holds in memory. Written after a refresh
-// and whenever the app goes to the background; wiped when you sign out.
-// ---------------------------------------------------------------------------
-const SNAP = 'lift.snap';
+// The snapshot (data/snapshot.js): what you last saw, kept on this phone so the app opens instantly.
 const snapOff = () => store.demo && !new URLSearchParams(location.search).has('snap');   // ?demo&snap tries it in the demo
-function readSnap(userId) {
-  if (!userId || snapOff()) return null;
-  try { const o = JSON.parse(localStorage.getItem(SNAP) || 'null'); return o && o.v === 1 && o.user === userId && o.data ? o : null; } catch (e) { return null; }
-}
-function clearSnap() { try { localStorage.removeItem(SNAP); } catch (e) {} }
+const readSnap = userId => (snapOff() ? null : SNAP.readSnap(localStorage, userId));
+const clearSnap = () => SNAP.clearSnap(localStorage);
 function writeSnap() {
   if (snapOff() || !S.myId || !S.recent) return;
-  // Sets still waiting in the outbox aren't part of it: they come back from the outbox itself.
-  const waitingSets = S.recent.filter(x => x._sync === 'waiting');
-  const days = S.days.map(d => ({ ...d }));
-  for (const x of waitingSets) {
-    const d = days.find(y => y.performed_on === x.performed_on);
-    if (d && x.is_warmup !== true) { d.sets = Number(d.sets) - 1; d['volume_' + x.unit] = Number(d['volume_' + x.unit]) - L.setVolume(x); }
-  }
-  const data = {
-    cat: { exercises: S.exercises.concat(S.activities || []), aliases: [...S.aliases].flatMap(([exercise_id, list]) => list.map(alias => ({ exercise_id, alias }))) },
-    recent: S.recent.filter(x => x._sync !== 'waiting').map(x => { const { _sync, ...rest } = x; return rest; }), days: days.filter(d => d.sets > 0), bests: S.bestRows,
-    routines: { templates: S.templates, items: S.items, subs: S.subs },
-    seasons: { seasons: S.seasons, goals: S.goals, subs: S.seasonSubs, plan: S.plan },
-    names: [...S.names].map(([user_id, display_name]) => ({ user_id, display_name })), myId: S.myId, wdays: S.wdays, bw: S.bw, runs: S.runs, stamps: S.stampRows, programs: S.programs, cardio: S.cardio,
-  };
-  try { localStorage.setItem(SNAP, JSON.stringify({ v: 1, user: S.myId, at: Date.now(), me, data, wins: S.wins, records: S.records, lastOld: [...S.lastOld], standings: S.standings })); }
-  catch (e) { clearSnap(); }   // full: better none than a half-written one
+  SNAP.writeSnap(localStorage, SNAP.snapshotOf(S, me));
 }
 // Coming back to the app after a real break (15 minutes; not the phone sleeping between sets, since
 // your own sets come from this phone anyway): refresh everything quietly. Going away: save the snapshot.

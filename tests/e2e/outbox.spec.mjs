@@ -59,3 +59,18 @@ test('deleting a set before it has saved takes it straight back out', async ({ p
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lift.outbox.demo')).box.length)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('opening again draws from the snapshot at once, with a set still waiting laid back on top', async ({ page }) => {
+  const errors = await openDemo(page, { query: 'snap&slow&offline' });   // &snap: the demo keeps a snapshot too
+  await logBench(page);
+  await expect(syncLine(page)).toContainText('No signal', { timeout: 5000 });
+  // Going to the background writes the snapshot.
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  const snap = await page.evaluate(() => JSON.parse(localStorage.getItem('lift.snap')));
+  expect(snap.v).toBe(1);
+  expect(snap.data.recent.some(x => x._sync === 'waiting')).toBe(false);
+  await page.reload();
+  await expect(page.locator('#view .ex-card', { hasText: 'Bench Press' })).toBeVisible();
+  await expect(syncLine(page)).toContainText('1 set waiting to save');
+  expect(errors).toEqual([]);
+});
