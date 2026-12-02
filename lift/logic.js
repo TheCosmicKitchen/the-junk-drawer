@@ -165,7 +165,8 @@ export function isPr(set, bests) {
 // your best estimated 1-rep max (a slipped digit: 160 for 60), or far more reps than you've ever done.
 // Returns a short reason, or null. Nothing to judge on a lift you've never done. The app asks once
 // and logs it anyway on the second tap: a real jump in strength is allowed, just double-checked.
-export function oddSet(set, bests) {
+// Also 0 on a lift you always load (not a bodyweight move: o.bodyweight), which is an empty box.
+export function oddSet(set, bests, o = {}) {
   if (set.reps == null || set.is_warmup === true) return null;
   const unit = set.exercise_id + '|' + set.unit + '|', w = Number(set.weight);
   let top = null, topE = 0, most = 0;
@@ -175,6 +176,9 @@ export function oddSet(set, bests) {
     most = Math.max(most, r);
     if (e > topE) { topE = e; top = { weight: v, reps: r }; }
   }
+  if (w === 0 && top && top.weight > 0 && !o.bodyweight && !set.count_bodyweight) {
+    return '0 ' + set.unit + '? You’ve done ' + fmtLoad(top.weight) + ' ' + set.unit + ' × ' + top.reps + ' on this. A typo?';
+  }
   const e = e1rm(w, set.reps) || (set.reps > 12 && w > 0 ? w * (1 + 12 / 30) : 0);
   // 1.6× and 15 lb (7 kg) over: light dumbbells jump 20 → 30 for real; typos look like 160 for 60.
   if (top && e > topE * 1.6 && w - top.weight >= (set.unit === 'kg' ? 7 : 15)) {
@@ -183,6 +187,9 @@ export function oddSet(set, bests) {
   if (most && set.reps >= 25 && set.reps >= most * 2.5) return set.reps + ' reps is a lot more than you’ve done before (' + most + '). A typo?';
   return null;
 }
+// One tap logs a routine step at its suggested weight. A 0 there on a lift that takes weight is
+// a set weight of 0 or a 0 that "your last" keeps repeating: open the logger to type it instead.
+export const typeWeightFirst = (weight, o = {}) => !(Number(weight) > 0) && !o.bodyweight;
 // Whether a logged set still stands as its day's PR: it holds the best at its rep count, that best
 // was first lifted that day, and it beat what stood before that day. (A later, heavier best hides
 // what came before, so an older day's PR that has since been beaten no longer shows.)

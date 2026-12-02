@@ -1,6 +1,6 @@
 // Logging a set: the picker, last time, the log button, and the set showing up on the Log tab.
 import { test, expect } from '@playwright/test';
-import { openDemo, openPicker } from './helpers.mjs';
+import { openDemo, openPicker, tab } from './helpers.mjs';
 
 test('the picker lists results right under the filters, with cardio behind a switch', async ({ page }) => {
   await openDemo(page);
@@ -142,5 +142,44 @@ test('an exercise card shows your PR next to its name', async ({ page }) => {
   await expect(page.locator('#saveBtn')).toHaveText('Log it anyway');
   await page.locator('#saveBtn').click();
   await expect(card.locator('.ex-pr')).toContainText('New PR');
+  expect(errors).toEqual([]);
+});
+
+test('a PR logged a moment ago shows in the recap and on its line of the card', async ({ page }) => {
+  const errors = await openDemo(page);
+  await openPicker(page);
+  await page.locator('#exSearch').fill('lateral raise');
+  await page.waitForTimeout(250);
+  await page.locator('#exResults [data-pick]', { hasText: 'Lateral Raise' }).first().click();
+  await page.locator('#wIn').fill('25');
+  await page.locator('#aIn').fill('12');
+  await page.locator('#saveBtn').click();
+  // Once you're lifting, the day's numbers are one line.
+  await expect(page.locator('#view .hero.compact')).toBeVisible();
+  await page.locator('#view [data-recap]').first().click();
+  await expect(page.locator('#sheet .recap-prs')).toContainText('Lateral Raise');
+  await page.locator('#recapFinish').click();
+  await tab(page, 'history').click();
+  await expect(page.locator('.cal-cards .ws-lifts li.pr')).toContainText('Lateral Raise');
+  expect(errors).toEqual([]);
+});
+
+test('one tap on a routine step logs a set, weighted or bodyweight', async ({ page }) => {
+  const errors = await openDemo(page);
+  await page.locator('#view [data-start]').first().click();
+  const quick = page.locator('#view [data-quick-item]');
+  await expect(quick.first()).toBeVisible();
+  // The first ✓ on the page: a weighted step with history, logged at its suggested weight.
+  const label = await quick.first().getAttribute('aria-label');
+  expect(label).toMatch(/ at \d/);
+  await quick.first().click();
+  await expect(page.locator('#sheet')).not.toHaveClass(/open/);
+  await expect(page.locator('#view .ex-card')).toHaveCount(1);
+  // A bodyweight step (0 added is right): logs straight away too.
+  const bw = page.locator('#view [data-quick-item][aria-label$="bodyweight"]').first();
+  if (await bw.count()) {
+    await bw.click();
+    await expect(page.locator('#view .ex-card')).toHaveCount(2);
+  }
   expect(errors).toEqual([]);
 });

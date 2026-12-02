@@ -215,3 +215,19 @@ test('Nov 27: a push workout 35 minutes after finishing a pull workout is its ow
   assert.equal(o.extend, null);
   assert.equal(o.sets.length, 2);
 });
+
+test('0 lb on a lift you always load is asked about; a bodyweight move is not', () => {
+  const bests = L.bestsMap([{ exercise_id: 'idb', unit: 'lb', reps: 6, heaviest: 110 }]);
+  const s = { exercise_id: 'idb', unit: 'lb', reps: 6, weight: 0 };
+  assert.match(L.oddSet(s, bests), /^0 lb\? You’ve done 110 lb × 6/);
+  assert.equal(L.oddSet(s, bests, { bodyweight: true }), null);
+  assert.equal(L.oddSet({ ...s, count_bodyweight: true }, bests), null);
+  assert.equal(L.oddSet({ ...s, exercise_id: 'new' }, bests), null);   // nothing to judge yet
+});
+
+test('one tap on a routine step types the weight first when it would save 0 on a weighted lift', () => {
+  assert.equal(L.typeWeightFirst(0), true);           // Nov 6: a step saved with weight 0
+  assert.equal(L.typeWeightFirst('0.00'), true);
+  assert.equal(L.typeWeightFirst(135), false);
+  assert.equal(L.typeWeightFirst(0, { bodyweight: true }), false);   // dips, pull-ups: 0 added is right
+});
