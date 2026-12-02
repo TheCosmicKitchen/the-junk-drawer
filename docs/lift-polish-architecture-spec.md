@@ -186,7 +186,7 @@ and `private.run_lift_tests()` — see `tests/README.md`.
   every tab and the main sheet of each tab.
 
 ### Phase 1 — foundations (old UI still running)
-- [ ] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
+- [x] Vendor Preact, signals, htm (pinned, licences recorded); add to `sw.js`; bump cache.
 - [x] Move pure modules into `lift/core/` with re-export shims at the old paths (so nothing breaks).
 - [x] Split `data.js` into `data/store.js`, `data/demo.js`; extract the outbox and snapshot from
   app.js into `data/outbox.js`, `data/snapshot.js` with unit tests (the outbox is the riskiest
@@ -294,6 +294,12 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   after the picker is gone) — fix under #85; (2) `openWizard` is never called (dead code, or a
   lost entry point) — decide in Phase 2 (#73). The plan designer shot is a new plan: the demo has
   no plan of its own to edit.
+- 2026-12-01 — Owner confirmed Preact + signals + htm (no build). #58 on branch `lift-rw-vendor`:
+  preact 10.29.8, @preact/signals 2.11.4 (+ signals-core 1.14.5), htm 3.1.1 in `lift/vendor/`, bare
+  imports rewritten to relative paths (no import map needed). Import everything from
+  `lift/vendor/index.js`. Cached by sw.js as v37 (v34–36 are taken by open PRs #105/#110/#111;
+  whichever merges last must end up highest). Tests: `tests/unit/vendor.test.mjs`, plus an offline
+  browser test in smoke.spec.mjs (the config blocks service workers; that test allows them).
 - 2026-12-01 — #59 on branch `lift-rw-core`, stacked on #111 (which holds #105 and #110) so the
   open app.js work doesn't conflict; merge after #111. logic, tracking, plans, library, generate and
   seasons now live in `lift/core/`; the old paths are one-line forwards (kept for #101's year.js and
