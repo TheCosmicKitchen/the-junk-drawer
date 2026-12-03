@@ -6,7 +6,8 @@
     "test:unit": "node tests/run-unit.mjs",
     "test:e2e": "playwright test",
     "serve": "node tests/serve.mjs",
-    "shots": "node tests/shots.mjs"
+    "shots": "node tests/shots.mjs",
+    "perf": "node tests/perf.mjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1"
