@@ -12,7 +12,7 @@ import * as C from './charts.js';
 import { shareCard } from './share.js';
 import * as LIB from './core/library.js';
 import { THEMES, ORDER, swatch, applyTheme } from './themes.js';
-import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates } from './core/seasons.js';
+import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates, joinable } from './core/seasons.js';
 import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
 
@@ -259,7 +259,7 @@ async function afterSignIn() {
     if (!who) { clearSnap(); return showNotMember(); }
     me = who;
     if (me.mfa_required && !me.mfa_ok) { clearSnap(); return showEnroll(); }
-    applyData(await fetchAll());
+    applyData(await fetchAll()); S.fresh = true;
     checkStamps(); rolloverCore();
     if (snap) { replay(); S.winsAt = 0; S.recordsAt = 0; render(); }
     else { restoreOutbox(); showApp(); }
@@ -286,7 +286,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); writeSnap(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < 15 * 60000 || refreshing || store.demo) return;
   refreshing = true;
-  try { applyData(await fetchAll()); replay(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); } catch (x) { /* keep what's on screen */ }
+  try { applyData(await fetchAll()); S.fresh = true; replay(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); } catch (x) { /* keep what's on screen */ }
   refreshing = false;
 });
 window.addEventListener('pagehide', () => { if (store && S.myId) writeSnap(); });
@@ -394,6 +394,7 @@ function route() {
   render();
 }
 function render() {
+  festiveSync();
   shareState();
   if (currentTab === 'history') renderHistory();
   else if (currentTab === 'progress') renderProgress();
@@ -435,10 +436,11 @@ function renderLog() {
   clearTimeout(LOG_LATER); LOG_LATER = null;
   const sets = todaySets();
   const groups = groupByExercise(sets);
-  view.innerHTML = themeHint() + heroHtml(sets, groups) +
+  view.innerHTML = themeHint() + liftsmasCard('top') + heroHtml(sets, groups) +
     widgetCards('log') +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
     (todaysDays().length ? dayCard() : planCard()) +
     followCard() +
+    liftsmasCard('day') +
     cardioCard() +
     (groups.length ? groups.map(exCard).join('') + (following() ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
@@ -642,6 +644,10 @@ view.addEventListener('click', async e => {
   else if (b.dataset.quickItem) quickStep(b.dataset.quickItem, b);
   else if (b.dataset.followItem) { const it = S.itemsById.get(b.dataset.followItem); if (it) openEntry(it.exercise_id, null, it); }
   else if (b.dataset.start) startFollowing(b.dataset.start);
+  else if (b.hasAttribute('data-lx-open')) openLiftsmas();
+  else if (b.dataset.lxToggle) lxToggle(b.dataset.lxToggle);
+  else if (b.hasAttribute('data-lx-no')) { prefs.lxNo = lxYear(); savePrefs(); render(); }
+  else if (b.hasAttribute('data-lx-page')) { S.packOpen = b.dataset.pack; if (currentTab === 'seasons') renderSeasons(); else location.hash = '#seasons'; window.scrollTo(0, 0); }
   else if (b.dataset.pack) { S.packOpen = b.dataset.pack; renderSeasons(); window.scrollTo(0, 0); }
   else if (b.dataset.packBack != null) { S.packOpen = null; renderSeasons(); }
   else if (b.dataset.packJoin) joinPack(b.dataset.packJoin, b);
@@ -1539,6 +1545,7 @@ inner.addEventListener('click', async e => {
   }
   if (LG.mode === 'exinfo' || LG.mode === 'libaddto' || LG.mode === 'newex' || LG.mode === 'libmerge') return libSheetClick(b);
   if (LG.mode === 'widget') return widgetSheetClick(b);
+  if (LG.mode === 'liftsmas') return lxSheetClick(b);
   if (b.dataset.pick && LG.multi) {
     const id = b.dataset.pick, i = LG.multi.indexOf(id);
     if (i >= 0) LG.multi.splice(i, 1); else LG.multi.push(id);
@@ -4320,12 +4327,13 @@ async function earnStamps() {
   if (currentTab === 'seasons') renderSeasons();
 }
 
-async function joinPack(key, btn) {
+// festive: Liftsmas's switches from its sheet ({ skin, snow, hat }). Says whether it joined.
+async function joinPack(key, btn, festive) {
   const pack = PACKS[key];
-  if (liveRun(pack)) return;
+  if (liveRun(pack)) return false;
   btn.disabled = true;
   try {
-    const starts_on = pack.kind === 'event' ? eventDates(pack, today()).from : today();
+    const starts_on = pack.kind === 'event' && !pack.runDays ? eventDates(pack, today()).from : today();
     const run = await store.addRun({ season_key: key, starts_on });
     S.runs = (S.runs || []).concat(run);
     // Its workouts become your routines (weights follow your last time), so they work with Start and the logger.
@@ -4341,20 +4349,144 @@ async function joinPack(key, btn) {
       }
       await putItems(rows);
     }));
+    if (festive) festiveStart(pack, run, festive);
     toast('Joined ' + pack.name + '. Its workouts are in your routines.', T.id !== pack.theme && THEMES[pack.theme] ? { label: 'Try its look', run: () => trySkin(pack.theme) } : null);
-    renderSeasons(); checkStamps();
-  } catch (x) { fail(x); btn.disabled = false; }
+    if (currentTab === 'seasons') renderSeasons(); else render();
+    checkStamps();
+    return true;
+  } catch (x) { fail(x); btn.disabled = false; return false; }
 }
 async function leavePack(key, btn) {
   const run = liveRun(PACKS[key]); if (!run) return;
   btn.disabled = true;
-  try { await store.endRun(run.id); S.runs = S.runs.filter(r => r.id !== run.id); toast('Left ' + PACKS[key].name + '. Your stamps stay.'); renderSeasons(); }
+  try { await store.endRun(run.id); S.runs = S.runs.filter(r => r.id !== run.id); if (prefs.festive && prefs.festive.run === run.id) { festiveEnd(); festiveSync(); } toast('Left ' + PACKS[key].name + '. Your stamps stay.'); renderSeasons(); }
   catch (x) { fail(x); btn.disabled = false; }
 }
 function trySkin(id) {
   prefs.theme = id; savePrefs(); T = applyTheme(id);
   if (currentTab) $('pageTitle').textContent = T.titles[currentTab];
   render();
+}
+
+// ===========================================================================
+// The 12 Days of Liftsmas (seasons.js `liftsmas`): twelve days of your own, started any day in
+// December, on top of whatever you're training. The first time you open the app in December it
+// invites you (once a year; "Not this year" puts it away). Joining can turn the app festive for the
+// twelve days: Christmas colours (the Iron Claus theme), snow and lights, a Santa hat on Kintoremon.
+// What it changed is noted in prefs.festive and put back when your twelve days end or you leave.
+// ===========================================================================
+const LX = 'liftsmas';
+const lxYear = () => today().slice(0, 4);
+// Its lettering, fetched only once Liftsmas shows up (Iron Claus loads it too).
+function lxFont() {
+  if ($('lxFont') || document.querySelector('link[href*="Mountains+of+Christmas"]')) return;
+  document.head.insertAdjacentHTML('beforeend', '<link id="lxFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap">');
+}
+const lxWhen = pack => { const d = eventDates(pack, today()); return 'Start any day ' + fmtDay(d.from, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(d.to, { month: 'short', day: 'numeric' }) + ' · ' + pack.runDays + ' days · back every year'; };
+const lxInvite = () => today().slice(5, 7) === '12' && S.myId && prefs.lxNo !== lxYear() && joinable(PACKS[LX], myRuns(LX), today(), L.addDays);
+// slot 'top': the invite, above everything. slot 'day': today's gift, under what you're following.
+function liftsmasCard(slot) {
+  const pack = PACKS[LX], run = liveRun(pack);
+  if (slot === 'day') return run && run.starts_on <= today() ? (lxFont(), lxDayCard(pack, run)) : '';
+  if (!run && lxInvite()) lxFont();
+  if (!run && lxInvite()) return '<section class="card lx-invite">' + lxLights() + '<div class="lx-in"><p class="lx-kick">It’s December</p>' +
+    '<h2 class="lx-title">The 12 Days<br>of Liftsmas</h2><p>Twelve wrapped workouts, one a day, on top of your own plan. About ten minutes each. Start any day this month.</p>' +
+    lxGifts(null, -1) + '<div class="row"><button class="btn lx-go" data-lx-open>Unwrap it 🎁</button><button class="btn ghost" data-lx-no>Not this year</button></div></div></section>';
+  return '';
+}
+// Twelve gift boxes: done ones ticked, the one to do next bobbing, the rest still wrapped.
+function lxGifts(p, next) {
+  return '<div class="lx-gifts" role="img" aria-label="' + (p ? p.doorsOpen + ' of 12 days unwrapped' : 'Twelve wrapped gifts') + '">' + Array.from({ length: 12 }, (_, i) =>
+    p && p.doorDone[i] != null ? '<span class="lx-gift done">✓</span>' : '<span class="lx-gift w' + (i % 3) + (i === next ? ' next' : '') + '"><b>' + (i + 1) + '</b></span>').join('') + '</div>';
+}
+const lxLights = () => '<div class="lx-lights" aria-hidden="true">' + '<i></i>'.repeat(14) + '</div>';
+function lxDayCard(pack, run) {
+  const p = packProgress(pack, run), n = Math.min(12, L.daysBetween(run.starts_on, today()) + 1);
+  if (p.doorsOpen === 12) return '<section class="card lx-day lx-done"><p class="lx-kick">The 12 Days of Liftsmas</p><h2 class="lx-title">All twelve unwrapped</h2>' + lxTree() +
+    '<p class="muted">The star is lit. ' + (pack.theme && prefs.festive && prefs.festive.skin !== undefined ? 'Your own theme comes back after ' + esc(fmtDay(runWindow(pack, run, L.addDays).to, { month: 'long', day: 'numeric' })) + '.' : 'Merry Liftsmas.') + '</p></section>';
+  // Today's gift, or once it's done, the earliest day you missed.
+  let i = n - 1;
+  if (p.doorDone[i] != null) { const miss = pack.doors.findIndex((d, k) => k < n && p.doorDone[k] == null); i = miss; }
+  const w = i >= 0 ? pack.workouts.find(x => x.key === pack.doors[i].workout) : null, t = w && packRoutine(pack, w);
+  const head = i < 0 ? 'Day ' + n + ' unwrapped' : (i === n - 1 ? 'Day ' + n : 'Catching up · day ' + (i + 1)) + ' of 12';
+  return '<section class="card lx-day"><p class="lx-kick">🎁 The 12 Days of Liftsmas · ' + esc(head) + '</p>' +
+    (w ? '<h2 class="lx-title">' + esc(w.name) + '</h2><p class="muted lx-steps">' + esc(w.steps.map(([names, sets, reps]) => stepName(names) + ' ' + (reps > 1 ? sets + '×' + reps : sets + (sets === 1 ? ' set' : ' sets'))).join(' · ')) + '</p>'
+      : '<h2 class="lx-title">See you tomorrow</h2><p class="muted lx-steps">' + (n < 12 ? 'Day ' + (n + 1) + ' is still wrapped.' : '') + '</p>') +
+    lxGifts(p, i) +
+    (t ? '<div class="row"><button class="btn primary" data-start="' + esc(t.id) + '">Unwrap day ' + (i + 1) + '</button><button class="btn ghost" data-pack="' + LX + '" data-lx-page>The twelve days</button></div>' : '') + '</section>';
+}
+// The tree from the day-twelve card: an ornament for each day, the star on top.
+function lxTree() {
+  const spots = [[100, 44], [86, 52], [114, 52], [78, 72], [100, 76], [122, 70], [68, 100], [88, 104], [112, 102], [132, 98], [58, 122], [142, 120]];
+  return '<svg class="lx-tree" viewBox="0 0 200 150" width="190" height="142" aria-hidden="true"><rect x="92" y="128" width="16" height="16" rx="2" fill="#7a4b2a"/>' +
+    '<path d="M100 50 L40 130 H160 Z" fill="#1f6b45"/><path d="M100 30 L56 92 H144 Z" fill="#26804f"/><path d="M100 14 L72 58 H128 Z" fill="#2e9459"/>' +
+    spots.map(([x, y], i) => '<circle cx="' + x + '" cy="' + y + '" r="5.5" fill="' + ['#b3261e', '#d9a520', '#2a5fd3', '#fffdf8'][i % 4] + '" stroke="#fff" stroke-width="1"/>').join('') +
+    '<path class="lx-star" d="M100 0 l3.5 7.5 8.3 .9 -6.2 5.6 1.8 8.2 -7.4 -4.3 -7.4 4.3 1.8 -8.2 -6.2 -5.6 8.3 -.9z" fill="#f0c04a" stroke="#c8960c" stroke-width="1.4"/></svg>';
+}
+// Joining: a sheet with the festive switches, on unless you turn them off.
+function openLiftsmas() {
+  const pack = PACKS[LX], petOn = widgetOn('pet');
+  const sw = (id, label, on) => '<label class="lx-switch"><span>' + label + '</span><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '></label>';
+  LG.mode = 'liftsmas';
+  lxFont();
+  inner.innerHTML = '<div class="sheet-head"><h2>' + esc(pack.name) + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
+    '<div class="sheet-body lx-sheet">' + lxLights() + '<p class="lx-hoho">Ho ho hoist!</p>' +
+    '<p class="muted" style="text-align:center">Day 1 is today. Day 12 is ' + esc(fmtDay(L.addDays(today(), 11), { month: 'long', day: 'numeric' })) + '.<br>Miss one and it waits under the tree.</p>' +
+    (T.id !== pack.theme ? sw('lxSkin', '🎅 Christmas colours', true) : '') +
+    sw('lxSnow', '❄ Snow and twinkly lights', true) +
+    (petOn ? sw('lxHat', '🎩 Santa hat for Kintoremon', true) : '') +
+    '<p class="hint-line">' + esc(T.stamps) + ' to earn: ' + esc(pack.stamps.map(s => s.name).join(' · ')) + '. Your own look comes back after day 12.</p>' +
+    '<button class="btn primary block" data-lx-join>Start day 1 🎁</button></div>';
+  openSheet();
+}
+function lxSheetClick(b) {
+  if (b.hasAttribute('data-close')) return closeSheet();
+  if (!b.hasAttribute('data-lx-join')) return;
+  const on = id => { const el = $(id); return !!(el && el.checked); };
+  joinPack(LX, b, { skin: on('lxSkin'), snow: on('lxSnow'), hat: on('lxHat') }).then(ok => { if (ok) closeSheet(); });
+}
+// Turn the festive extras on for a run, noting what to put back.
+function festiveStart(pack, run, o) {
+  const pet = (prefs.widgetData || {}).pet || {};
+  prefs.festive = { key: pack.key, run: run.id, to: runWindow(pack, run, L.addDays).to, snow: !!o.snow };
+  if (o.skin && T.id !== pack.theme) { prefs.festive.skin = prefs.theme || null; prefs.theme = pack.theme; T = applyTheme(pack.theme); if (currentTab) $('pageTitle').textContent = T.titles[currentTab]; }
+  if (o.hat && widgetOn('pet')) { prefs.festive.hat = pet.hat || null; widgetCtx(widgetById('pet')).save({ hat: 'santa' }); }
+  savePrefs();
+}
+// Every draw: keep the snow up while the run is on, and put things back once it's over (or left).
+function festiveSync() {
+  const f = prefs.festive, root = document.documentElement;
+  // Over once its last day has passed, or once the database (not the copy on the phone) no longer has the run.
+  const on = !!(f && f.to >= today() && (!S.fresh || !S.runs || S.runs.some(r => r.id === f.run)));
+  if (f && !on && (f.to < today() || S.fresh)) festiveEnd();
+  const snow = on && f.snow;
+  if (snow !== (root.dataset.festive === 'snow')) {
+    if (snow) { root.dataset.festive = 'snow'; if (!$('lxSnowfall')) document.body.insertAdjacentHTML('beforeend', '<div id="lxSnowfall" aria-hidden="true">' + lxLights() + '<div class="lx-flakes">' + '<i>❄</i>'.repeat(18) + '</div></div>'); }
+    else { delete root.dataset.festive; const el = $('lxSnowfall'); if (el) el.remove(); }
+  }
+}
+// The switches on the twelve days' page, while your run is on: colours and snow, each on or off.
+function lxSwitches(pack, run) {
+  const f = prefs.festive && prefs.festive.run === run.id ? prefs.festive : null, skin = T.id === pack.theme, snow = !!(f && f.snow);
+  const b = (k, label, on) => '<button class="toggle" data-lx-toggle="' + k + '" aria-pressed="' + on + '">' + label + '</button>';
+  return '<section class="card"><h3 class="card-title">Festive extras</h3><div class="toggles">' + b('skin', '🎅 Christmas colours', skin) + b('snow', '❄ Snow and lights', snow) + '</div>' +
+    '<p class="hint-line">Both go back to how you had them after day ' + pack.runDays + '.</p></section>';
+}
+function lxToggle(k) {
+  const pack = PACKS[LX], run = liveRun(pack); if (!run) return;
+  const f = prefs.festive && prefs.festive.run === run.id ? prefs.festive : (prefs.festive = { key: LX, run: run.id, to: runWindow(pack, run, L.addDays).to, snow: false });
+  if (k === 'snow') f.snow = !f.snow;
+  else if (T.id === pack.theme) { prefs.theme = f.skin || undefined; delete f.skin; T = applyTheme(prefs.theme); }
+  else { f.skin = prefs.theme || null; prefs.theme = pack.theme; T = applyTheme(pack.theme); }
+  if (currentTab) $('pageTitle').textContent = T.titles[currentTab];
+  savePrefs(); render();
+}
+function festiveEnd() {
+  const f = prefs.festive; if (!f) return;
+  delete prefs.festive;
+  if (f.skin !== undefined && prefs.theme === PACKS[f.key].theme) { prefs.theme = f.skin || undefined; T = applyTheme(prefs.theme); if (currentTab) $('pageTitle').textContent = T.titles[currentTab]; }
+  if (f.hat !== undefined && ((prefs.widgetData || {}).pet || {}).hat === 'santa') widgetCtx(widgetById('pet')).save({ hat: f.hat });
+  savePrefs();
 }
 
 function stampHtml(pack, st, small) {
@@ -4366,7 +4498,7 @@ function stampHtml(pack, st, small) {
 }
 function packCard(pack) {
   const run = liveRun(pack), n = stampsEarned(pack.key);
-  const when = pack.kind === 'event' ? (() => { const d = eventDates(pack, today()); return fmtDay(d.from, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(d.to, { month: 'short', day: 'numeric' }) + ' · back every year'; })() : pack.weeks + ' weeks · start any time';
+  const when = pack.runDays ? lxWhen(pack) : pack.kind === 'event' ? (() => { const d = eventDates(pack, today()); return fmtDay(d.from, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(d.to, { month: 'short', day: 'numeric' }) + ' · back every year'; })() : pack.weeks + ' weeks · start any time';
   let status = '';
   if (run) { const p = packProgress(pack, run); status = run.starts_on > today() ? 'Joined · starts ' + fmtDay(run.starts_on, { month: 'short', day: 'numeric' }) : 'Joined · ' + p.days + (p.days === 1 ? ' session' : ' sessions') + ' so far'; }
   return '<section class="card pack-card"><div class="date">' + esc(when) + '</div><h2>' + esc(pack.name) + '</h2>' +
@@ -4378,12 +4510,14 @@ function packCard(pack) {
 function renderPackPage(pack) {
   const run = liveRun(pack), p = run ? packProgress(pack, run) : null, live = run && run.starts_on <= today();
   const holiday = pack.kind === 'event' ? eventDates(pack, today()) : null;
-  const canJoin = !run && (!holiday || L.daysBetween(today(), holiday.from) <= 50);
+  const canJoin = joinable(pack, myRuns(pack.key), today(), L.addDays);
   let html = '<div class="row page-actions"><button class="btn ghost" data-pack-back>‹ Seasons</button></div>' +
-    '<section class="card pack-hero"><div class="date">' + esc(pack.kind === 'event' ? fmtDay(holiday.from, { month: 'long', day: 'numeric' }) + ' – ' + fmtDay(holiday.to, { month: 'long', day: 'numeric' }) + ' · back every year' : pack.weeks + ' weeks · start any time') + '</div>' +
+    '<section class="card pack-hero"><div class="date">' + esc(pack.runDays ? lxWhen(pack) : pack.kind === 'event' ? fmtDay(holiday.from, { month: 'long', day: 'numeric' }) + ' – ' + fmtDay(holiday.to, { month: 'long', day: 'numeric' }) + ' · back every year' : pack.weeks + ' weeks · start any time') + '</div>' +
     '<h1>' + esc(pack.name) + '</h1><p>' + esc(pack.blurb) + '</p>' +
     (THEMES[pack.theme] && T.id !== pack.theme ? '<p class="hint-line">Pairs with the ' + esc(THEMES[pack.theme].name) + ' look; works in any theme. <button class="linkish" data-try-skin="' + esc(pack.theme) + '">Try it</button></p>' : '') +
-    '<div class="actions">' + (run ? '<button class="btn ghost" data-pack-leave="' + esc(pack.key) + '">Leave</button>' : canJoin ? '<button class="btn primary" data-pack-join="' + esc(pack.key) + '">Join</button>' : '<p class="muted" style="margin:0">Opens again ' + esc(fmtDay(holiday.from, { month: 'long', day: 'numeric' })) + '.</p>') + '</div></section>';
+    '<div class="actions">' + (run ? '<button class="btn ghost" data-pack-leave="' + esc(pack.key) + '">Leave</button>' : canJoin ? '<button class="btn primary" ' + (pack.key === LX ? 'data-lx-open' : 'data-pack-join="' + esc(pack.key) + '"') + '>Join</button>' : '<p class="muted" style="margin:0">' + (pack.runDays && today() >= holiday.from ? 'Your twelve days are done for this year. Back next December.' : 'Opens again ' + esc(fmtDay(holiday.from, { month: 'long', day: 'numeric' })) + '.') + '</p>') + '</div></section>';
+
+  if (pack.key === LX && run && live) html += lxSwitches(pack, run);
 
   // Its world.
   if (pack.stations) {
@@ -4401,7 +4535,8 @@ function renderPackPage(pack) {
       return '<span class="door' + (done ? ' got' : due ? ' due' : '') + (i === n - 1 ? ' today' : '') + '" title="' + esc(d.name) + '">' + (i + 1) + '</span>';
     }).join('') + '</div>' +
       (todayDoor ? '<p class="door-today"><b>' + esc(cal.one) + ' ' + n + ': ' + esc(todayDoor.name) + '.</b> ' + esc(todayDoor.workout ? 'Finish the ' + pack.workouts.find(w => w.key === todayDoor.workout).name + ' workout.' : todayDoor.sets + ' sets of ' + (todayDoor.reps > 1 ? todayDoor.reps + '+ ' : '') + stepName(todayDoor.lifts) + '.') + '</p>'
-        : '<p class="hint-line">The first ' + esc(cal.one.toLowerCase()) + ' opens ' + esc(fmtDay(from, { month: 'long', day: 'numeric' })) + '. ' + esc(cal.many) + ' you miss stay open until ' + esc(last) + '.</p>') + '</section>';
+        : '<p class="hint-line">' + (pack.runDays && !p ? 'Day 1 is the day you join; one ' + esc(cal.one.toLowerCase()) + ' opens each day after. ' + esc(cal.many) + ' you miss stay open until day ' + pack.doors.length + '.'
+          : 'The first ' + esc(cal.one.toLowerCase()) + ' opens ' + esc(fmtDay(from, { month: 'long', day: 'numeric' })) + '. ' + esc(cal.many) + ' you miss stay open until ' + esc(last) + '.') + '</p>') + '</section>';
   }
   if (pack.letters) {
     const wk = live ? Math.min(pack.weeks, Math.floor(L.daysBetween(run.starts_on, today()) / 7) + 1) : 1;
@@ -4515,7 +4650,7 @@ function renderSeasons() {
   const packs = '<section class="card packs-fold"><button class="packs-head" data-packs-toggle aria-expanded="' + packsOpen + '">' +
       '<span><b>' + esc(T.eventsWord) + ' and ' + esc(T.seasonsWord.toLowerCase()) + '</b><small>' + esc(T.stampBook.replace(/^The /, '')) + ': ' + got + ' of ' + allStamps + ' ' + esc(T.stamps.toLowerCase()) + ' · extras, join one or skip them all</small></span>' +
       '<span class="sf-chev" aria-hidden="true">›</span></button></section>' +
-    (packsOpen ? '<h3 class="section-title">' + esc(T.eventsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Same dates every year, for everyone at once.</p><div class="season-grid">' + kinds('event') + '</div>' +
+    (packsOpen ? '<h3 class="section-title">' + esc(T.eventsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Back at the same time every year.</p><div class="season-grid">' + kinds('event') + '</div>' +
       '<h3 class="section-title">' + esc(T.seasonsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Start any time, at your own pace.</p><div class="season-grid">' + kinds('season') + '</div>' : '');
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2><span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span></div>' +
@@ -5351,7 +5486,7 @@ async function doMerge(from, to, btn) {
   try {
     const n = await store.moveSets(from, to);
     S.dayCache.clear(); S.lastOld.delete(from); S.lastOld.delete(to); if (S.hist) S.hist.clear(); LIBSTATS = null;
-    applyData(await fetchAll()); replay(); render(); writeSnap();
+    applyData(await fetchAll()); S.fresh = true; replay(); render(); writeSnap();
     toast('Moved ' + n + ' set' + (n === 1 ? '' : 's') + ' to ' + exName(to));
     openExInfo(to);
   } catch (x) { fail(x); btn.disabled = false; }
