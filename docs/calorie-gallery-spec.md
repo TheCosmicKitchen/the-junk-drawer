@@ -67,7 +67,10 @@ Soft delete only (`deleted: true`), plus an Undo toast. Photos are never uploade
    - **Quick add**: a name (optional) and kcal.
    - **Photo**: optional on any entry (camera or file picker). Shrunk in the browser with a canvas.
    - "Save as my food" checkbox.
-3. **History**: a month calendar with each day's total, and a 7-day average. Tap a day to open it in Today.
+3. **History**: the last 30 days as a list (total, item count, small thumbnails), and a 7-day average. Tap a day to
+   open it in Today. **The log keeps a rolling 30 days**: entries and photos older than that are removed when the
+   app opens, and Settings says so. (Decided 2026-12-02: people rarely look back more than a week, and it keeps
+   photos from piling up on the phone.)
 4. **Settings**: optional daily target, show macros, Export/Import, credits (USDA, later Open Food Facts), and a
    backup reminder that shows if `lastBackup` is more than 14 days ago.
 
