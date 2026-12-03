@@ -22,6 +22,9 @@ async function start() {
   if (!S.store) { S.store = memoryStore(); toast('This browser can’t save. Nothing will be kept.'); }
   $('#demoPill').hidden = !demo;
   for (const k of ['target', 'macros', 'lastBackup']) S.prefs[k] = await S.store.getPref(k, S.prefs[k]);
+  // The backup reminder counts from your last backup, or from the day you started.
+  S.prefs.since = await S.store.getPref('since', 0);
+  if (!S.prefs.since) { S.prefs.since = Date.now(); await S.store.setPref('since', S.prefs.since); }
   await S.store.pruneBefore(oldestKept(S.today));
   S.mine = await S.store.allFoods();
   await loadDay();
@@ -63,7 +66,7 @@ function dayLabel(day) {
 function todayHtml() {
   const t = dayTotals(S.entries);
   const target = +S.prefs.target || 0;
-  const backupDue = S.store.kind === 'device' && t.count && Date.now() - (S.prefs.lastBackup || 0) > 14 * 864e5;
+  const backupDue = S.store.kind === 'device' && t.count && Date.now() - Math.max(S.prefs.lastBackup || 0, S.prefs.since || 0) > 14 * 864e5;
   return `
     <div class="daynav">
       <button class="iconbtn" data-act="prev" aria-label="Previous day" ${S.day <= oldestKept(S.today) ? 'disabled' : ''}>‹</button>
