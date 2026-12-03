@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#15110d">
+<title>Dice Factory · frontier mockup</title>
+<style>
+html,body{margin:0;background:#15110d;color:#fff6e6;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:8px 12px}
+canvas{display:block;width:min(100%, calc((100svh - 24px) * 2));aspect-ratio:2/1;height:auto;margin:0 auto;border-radius:14px;background:#1b1611;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+body.phone{position:fixed;inset:0;overflow:hidden}
+body.phone .wrap{padding:0;max-width:none}
+body.phone canvas{position:fixed;margin:0;border-radius:0;box-shadow:none;aspect-ratio:auto;max-width:none;transform-origin:50% 50%}
+</style>
+</head>
+<body>
+<div class="wrap"><canvas id="c" width="1280" height="640" aria-label="Mockup: a factory that grows across a territory of enemy machines, with machine sockets for workers and components"></canvas></div>
+<script type="module" src="frontier/scene.js"></script>
+</body>
+</html>
