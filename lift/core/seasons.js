@@ -8,14 +8,16 @@
 //   'program'  workouts on a schedule and nothing else; start any time (no stamps, world or theme)
 //   'season'   a long arc at your own pace: a program plus a world and stamps; start any time
 //   'event'    a short, shared happening on the same dates every year for everyone (from/to as
-//              'MM-DD'); comes back every year, so missing one is never final
+//              'MM-DD'); comes back every year, so missing one is never final. With runDays, the
+//              dates are when you can start, and your run is that many days from the day you join
+//              (12 Days of Liftsmas: start any day in December)
 // A pack:
 //   key, name, blurb, theme (suggested look), kind, weeks (programs and seasons),
 //   workouts: [{ key, name, unlock (week, optional), steps: [[exercise names (first one found
 //     in your catalogue), sets, reps, flavour name]] }],
 //   stamps: [{ key, name, mark, color, hint, rule }],
-//   plus its own world: stations (pilgrimage), doors (a calendar of daily tasks: sets of reps of a
-//   lift, or a workout; named by
+//   plus its own world: stations (pilgrimage), doors (a calendar of daily tasks, one opening each
+//   day of the run: sets of reps of a lift, or a workout done that day; named by
 //   calendar: { title, one, many }), letters (one line a week).
 //
 // Rules (all counted inside the run's dates, working sets only):
@@ -40,6 +42,11 @@ const PUSHUP = ['Push-ups', 'Incline Push-Up'];
 const SWING = ['Kettlebell Swing', 'Cable Pull Through'];
 const CORE = ['Hanging Leg Raise', 'Ab Wheel Rollout', 'Cable Crunch'];
 const OHP = ['Standing Overhead Press', 'Push Press', 'Seated Dumbbell Shoulder Press', 'Arnold Press', 'Machine Shoulder Press'];
+const STEP = ['Step-Up', 'Dumbbell Step Ups', 'Weighted Step Up', 'Barbell Step Ups', ...LUNGE];
+const JUMP = ['Freehand Jump Squat', 'Weighted Jump Squat', ...SQUAT];
+const RAISE = ['Front Plate Raise', 'Front Raise', 'Dumbbell Front Raise', 'Lateral Raise', 'Dumbbell Lateral Raise'];
+const HANG = ['Dead Hang', 'Hanging Leg Raise', 'Plank'];
+const HALO = ['Plate Halos', 'Overhead Plate March', ...CORE];
 
 export const PACKS = {
   pilgrimage: {
@@ -110,6 +117,41 @@ export const PACKS = {
         art: '<path d="M2 21l10-9 10 9"/><path d="M15.5 15V10h3v8"/><path d="M14.5 10h5"/><path d="M7 2.8a3.6 3.6 0 1 0 4 4.6 2.8 2.8 0 0 1-4-4.6z"/><path d="M19 4.5l.4.9.9.4-.9.4-.4.9-.4-.9-.9-.4.9-.4z"/>' },
       { key: 'eve', name: 'Christmas Eve', mark: '★', color: '#a97a06', hint: 'Finish the Christmas Eve workout', rule: { workout: 'eve' },
         art: '<path d="M12 1.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2L8.8 4.1l2.2-.3z"/><path d="M12 8.2L7 14h3l-4.5 5.5h13L14 14h3z"/><path d="M12 19.5V22"/><circle cx="10.5" cy="16" r=".7"/><circle cx="14" cy="12.2" r=".7"/>' },
+    ],
+  },
+
+  // Twelve days of your own, started any day in December, on top of whatever you're training. Each
+  // day unwraps one small workout after a gift from the carol; day twelve is one round of them all.
+  liftsmas: {
+    key: 'liftsmas', name: 'The 12 Days of Liftsmas', short: 'Liftsmas', theme: 'claus', kind: 'event', from: '12-01', to: '12-31', runDays: 12,
+    blurb: 'Twelve wrapped workouts, one a day, on top of your own plan. About ten minutes each, after the gifts in the carol. Start any day in December; a day you miss waits for you until day twelve.',
+    calendar: { title: 'The twelve days', one: 'Day', many: 'Days' },
+    // doors: one per workout, in order (set below the packs)
+    workouts: [
+      { key: 'g1', name: 'A Partridge in a Pear Tree', steps: [[PULL, 3, 5, 'Climb the pear tree · or pulldowns'], [HANG, 1, 1, 'Hang in the branches · as long as you can']] },
+      { key: 'g2', name: 'Two Turtle Doves', steps: [[ROW, 2, 10, 'One dove'], [PUSHUP, 2, 10, 'The other dove']] },
+      { key: 'g3', name: 'Three French Hens', steps: [[SQUAT, 3, 8, 'Hen squats'], [CARRY, 3, 1, 'Carry the hens · 30 m']] },
+      { key: 'g4', name: 'Four Calling Birds', steps: [[PUSHUP, 4, 8, 'Calling birds'], [HALO, 2, 8, 'Birds circling']] },
+      { key: 'g5', name: 'Five Gold Plates', steps: [[DEAD, 5, 5, 'Five gold plates'], [RAISE, 2, 10, 'Hold up the gold']] },
+      { key: 'g6', name: 'Six Geese a-Lunging', steps: [[LUNGE, 3, 6, 'Geese a-lunging · each leg'], [ROW, 3, 6, 'Gather the eggs']] },
+      { key: 'g7', name: 'Seven Swans a-Swinging', steps: [[SWING, 7, 7, 'Seven swan swings']] },
+      { key: 'g8', name: 'Eight Maids a-Milking', steps: [[CARRY, 4, 1, 'Milk-pail carries · 40 m'], [SQUAT, 2, 8, 'Milking-stool squats']] },
+      { key: 'g9', name: 'Nine Ladies Dancing', steps: [[STEP, 3, 9, 'Dancing step-ups · each leg'], [CORE, 2, 9, 'The twirl']] },
+      { key: 'g10', name: 'Ten Lords a-Leaping', steps: [[JUMP, 3, 10, 'Leaping lords · or squats'], [PULL, 2, 5, 'Leap for the bar']] },
+      { key: 'g11', name: 'Eleven Pipers Piping', steps: [[OHP, 3, 11, 'Piper presses · go light'], [ROW, 2, 11, 'Piper rows']] },
+      { key: 'g12', name: 'Twelve Drummers Drumming', steps: [[SWING, 1, 12, 'Twelve drummers'], [OHP, 1, 11, 'Eleven pipers'], [JUMP, 1, 10, 'Ten lords'], [STEP, 1, 9, 'Nine ladies'],
+        [CARRY, 1, 1, 'Eight maids'], [SWING, 1, 7, 'Seven swans'], [LUNGE, 1, 6, 'Six geese'], [DEAD, 1, 5, 'Five gold plates'], [PUSHUP, 1, 4, 'Four birds'],
+        [SQUAT, 1, 3, 'Three hens'], [ROW, 1, 2, 'Two doves'], [PULL, 1, 1, 'And a partridge in a pear tree']] },
+    ],
+    stamps: [
+      { key: 'first-gift', name: 'First gift', mark: '1', color: '#b3261e', hint: 'Unwrap day one', rule: { doors: 1 },
+        art: '<rect x="4" y="10" width="16" height="11" rx="1"/><path d="M3 7h18v3H3zM12 7v14"/><path d="M12 7c-1.8-3.4-6-3.8-5.2-1 .5 1.3 3.5 1 5.2 1zM12 7c1.8-3.4 6-3.8 5.2-1-.5 1.3-3.5 1-5.2 1z"/>' },
+      { key: 'gold-plates', name: 'Five gold plates', mark: '5', color: '#a97a06', hint: 'Finish Five Gold Plates', rule: { workout: 'g5' },
+        art: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/>' },
+      { key: 'halfway', name: 'Halfway', mark: '6', color: '#1f6b45', hint: 'Unwrap six days', rule: { doors: 6 },
+        art: '<path d="M12 2l5 7h-3l4 6h-3l3 5H6l3-5H6l4-6H7z"/><path d="M12 20v2"/>' },
+      { key: 'all-twelve', name: 'All twelve', mark: '12', color: '#b3261e', hint: 'Unwrap all twelve days', rule: { doors: 12 },
+        art: '<path d="M12 1.8l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2L8.8 4.1l2.2-.3z"/><path d="M12 8.2L7 14h3l-4.5 5.5h13L14 14h3z"/><circle cx="10" cy="15.5" r=".7"/><circle cx="14" cy="12" r=".7"/><circle cx="13.5" cy="17" r=".7"/>' },
     ],
   },
 
@@ -196,10 +238,13 @@ export const PACKS = {
     ],
   },
 };
-export const PACK_ORDER = ['pilgrimage', 'hoist', 'strongman', 'apprenticeship'];
+// Liftsmas: each day's door is that day's workout.
+PACKS.liftsmas.doors = PACKS.liftsmas.workouts.map(w => ({ name: w.name, workout: w.key }));
+export const PACK_ORDER = ['pilgrimage', 'hoist', 'liftsmas', 'strongman', 'apprenticeship'];
 
 // The dates a run covers: a season from the day you joined; an event this year's dates.
 export function runWindow(pack, run, addDays) {
+  if (pack.runDays) return { from: run.starts_on, to: addDays(run.starts_on, pack.runDays - 1) };
   if (pack.kind === 'event') { const y = run.starts_on.slice(0, 4); return { from: y + '-' + pack.from, to: y + '-' + pack.to }; }
   return { from: run.starts_on, to: addDays(run.starts_on, pack.weeks * 7 - 1) };
 }
@@ -208,6 +253,16 @@ export function eventDates(pack, day) {
   let y = Number(day.slice(0, 4));
   if (day > y + '-' + pack.to) y++;
   return { from: y + '-' + pack.from, to: y + '-' + pack.to };
+}
+// Can you start a run of this pack on this day, given your runs of it? Seasons: once the last one
+// is over. Events: up to 50 days ahead of this year's dates. Personal events (runDays): on a day
+// inside the dates, once a year.
+export function joinable(pack, runs, day, addDays) {
+  if (runs.some(r => runWindow(pack, r, addDays).to >= day)) return false;
+  if (pack.kind !== 'event') return true;
+  const { from, to } = eventDates(pack, day);
+  if (pack.runDays) return day >= from && day <= to && !runs.some(r => r.starts_on >= from && r.starts_on <= to);
+  return (Date.parse(from) - Date.parse(day)) / 864e5 <= 50;
 }
 
 // Everything a run has done, from your sets: which stamps are earned and when, which doors and
@@ -220,18 +275,19 @@ export function progress(pack, run, sets, h) {
   for (const s of mine) { if (!byDay.has(s.performed_on)) byDay.set(s.performed_on, []); byDay.get(s.performed_on).push(s); }
   const days = [...byDay.keys()].sort();
   const count = (list, names, reps) => { const ids = h.ids(names); return list.filter(s => ids.has(s.exercise_id) && (reps == null || s.reps >= reps)).length; };
+  const stepsMet = (w, list) => !!w && w.steps.every(([names, n]) => count(list, names) >= n);
   // Workouts: the first day every step was done (its number of sets of one of its lifts).
   const workoutDone = {};
   for (const w of pack.workouts || []) {
-    const day = days.find(d => w.steps.every(([names, n]) => count(byDay.get(d), names) >= n));
+    const day = days.find(d => stepsMet(w, byDay.get(d)));
     if (day) workoutDone[w.key] = day;
   }
   // Advent doors: each day opens every door already due whose task that day's sets meet.
   const doorDone = {};
   if (pack.doors) for (const d of days) pack.doors.forEach((door, i) => {
-    const due = from.slice(0, 8) + String(i + 1).padStart(2, '0');
+    const due = h.addDays(from, i);
     if (doorDone[i] || d < due) return;
-    if (door.workout ? workoutDone[door.workout] && workoutDone[door.workout] <= d : count(byDay.get(d), door.lifts, door.reps) >= door.sets) doorDone[i] = d;
+    if (door.workout ? stepsMet(pack.workouts.find(w => w.key === door.workout), byDay.get(d)) : count(byDay.get(d), door.lifts, door.reps) >= door.sets) doorDone[i] = d;
   });
   const doorDays = Object.values(doorDone).sort();
   const week = d => Math.floor(h.daysBetween(from, d) / 7) + 1;

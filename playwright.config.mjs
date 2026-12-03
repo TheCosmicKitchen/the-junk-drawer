@@ -3,6 +3,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const channel = process.env.CI ? undefined : process.env.PW_CHANNEL || 'msedge';
+// PORT=8824 npm run test:e2e: a port of its own, for a second checkout (git worktree) running tests alongside.
+const PORT = process.env.PORT || 8799;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -12,7 +14,7 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
-    baseURL: 'http://127.0.0.1:8799',
+    baseURL: 'http://127.0.0.1:' + PORT,
     timezoneId: 'America/Los_Angeles',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
@@ -22,5 +24,5 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'], channel } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, channel } },
   ],
-  webServer: { command: 'node tests/serve.mjs', url: 'http://127.0.0.1:8799/lift/', reuseExistingServer: !process.env.CI },
+  webServer: { command: 'node tests/serve.mjs', url: 'http://127.0.0.1:' + PORT + '/lift/', reuseExistingServer: !process.env.CI },
 });
