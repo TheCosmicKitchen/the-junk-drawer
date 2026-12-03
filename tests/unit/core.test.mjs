@@ -2,7 +2,7 @@
 // and the service worker caches both, so the app still opens offline.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 
 const lift = new URL('../../lift/', import.meta.url);
 const core = readdirSync(new URL('core/', lift)).filter(f => f.endsWith('.js'));
@@ -15,8 +15,9 @@ test('core modules import nothing outside core/', () => {
   }
 });
 
+// Files that started in core/ (like year.js) have no old path to keep.
 test('each old path is only a forward to core/, with the same exports', async () => {
-  for (const f of core) {
+  for (const f of core.filter(f => existsSync(new URL(f, lift)))) {
     const shim = readFileSync(new URL(f, lift), 'utf8').split(/\r?\n/).filter(l => l.trim() && !l.startsWith('//'));
     assert.deepEqual(shim, [`export * from './core/${f}';`], `lift/${f} should only forward`);
     const [a, b] = await Promise.all([import(new URL(f, lift)), import(new URL('core/' + f, lift))]);
