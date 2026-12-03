@@ -175,7 +175,7 @@ and `private.run_lift_tests()` — see `tests/README.md`.
 - [x] Create `docs/lift-baseline/`: phone (375×812) and desktop (1440×900) screenshots of every tab
   and every sheet in the demo, light and dark, Plain theme + 2 others. Script it (Playwright) so it
   can be re-run: `npm run shots`. Commit the script, not necessarily the PNGs (keep under 5 MB).
-- [ ] Record performance baselines on `?demo&big=3` into §9: app open to first paint, picker open,
+- [x] Record performance baselines on `?demo&big=3` into §9: app open to first paint, picker open,
   lift open, each tab switch, logging a set → card updated (use `performance.now` in-page, as
   `tests/e2e/speed.spec.mjs` does).
 - [ ] Add `data-testid` to the elements the tests use (keep the ids too) so tests stop depending on
@@ -327,3 +327,28 @@ Order is by use and risk; each new screen mounts in place of the old `render*` f
   app.js and published as plain signals; make them `computed` when the routines and plans screens
   move (Phase 2). Tests: tests/unit/state.test.mjs, tests/e2e/state.spec.mjs (every signal after
   demo load and after logging a set; an effect re-runs on a change). sw.js v43. Speed tests green.
+- 2026-12-03 — #55 performance baseline, branch `lift-rw-perf`, on main `2c8200f` (Liftsmas in,
+  CSS split not yet). `npm run perf` (tests/perf.mjs) opens `?demo&big=3&snap` 5 times per setup
+  in Edge and prints medians. Each number is in-page `performance.now()` from the action to the
+  frame after the screen shows it; opening is from navigation start to the Log tab's hero (local
+  server, so the network is ~0). "Phone" is 375×812, touch, CPU slowed 4× through DevTools.
+
+  | ms (median of 5) | desktop | phone (4× CPU) |
+  |---|---:|---:|
+  | open, first time (no snapshot) | 271 | 825 |
+  | open again (from the snapshot) | 165 | 639 |
+  | picker opens | 15 | 73 |
+  | a lift opens | 14 | 60 |
+  | log a set → its card shows it | 41 | 188 |
+  | tab: routines | 21 | 97 |
+  | tab: library | 11 | 45 |
+  | tab: history | 23 | 97 |
+  | tab: seasons | 37 | 134 |
+  | tab: progress | 45 | 161 |
+  | tab: log | 12 | 56 |
+
+  JS shipped: 30 of our files load (846 KB, **258 KB gzipped**), counting the vendored
+  Preact/signals/htm and the one-line forwards; the Supabase client isn't loaded in the demo.
+  Desktop already meets the Phase 4 budgets. The phone is what to beat: opening from the snapshot
+  (639), logging a set (188) and the Seasons/Progress tabs (134/161). Runs vary by ~10%; compare
+  medians from the same machine.
