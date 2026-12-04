@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#04070d">
+<title>The Diceon Sphere · play</title>
+<style>
+:root{--ink:#dff6ff;--mute:#8fb3cc}
+html,body{margin:0;background:#04070d;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1280px;margin:0 auto;padding:8px 12px}
+canvas{display:block;width:min(100%, calc((100svh - 24px) * 2));aspect-ratio:2/1;height:auto;margin:0 auto;border-radius:14px;background:#0a1222;box-shadow:0 10px 40px rgba(0,0,0,.35);touch-action:none;user-select:none}
+.help{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 24px;margin:14px 4px 4px;color:var(--mute);font-size:14px}
+.help b{color:var(--ink)}
+kbd{background:#2a221a;border:1px solid #5a4a3a;border-bottom-width:2px;border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace;color:var(--ink)}
+body.phone{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+body.phone .wrap{padding:0;max-width:none}
+body.phone .help{display:none}
+body.phone canvas{position:fixed;margin:0;border-radius:0;box-shadow:none;aspect-ratio:auto;max-width:none;transform-origin:50% 50%}
+.start{display:none;position:fixed;inset:0;z-index:5;background:rgba(12,9,6,.94);color:var(--ink);align-items:center;justify-content:center;flex-direction:column;gap:14px;text-align:center;padding:24px}
+body.phone .start.show{display:flex}
+.start h1{margin:0;font:900 30px system-ui,sans-serif;color:#ffd25e}
+.start p{margin:0;max-width:420px;color:var(--mute);font-size:15px}
+.start button{min-width:220px;min-height:56px;border-radius:16px;border:2px solid #7fe0c6;background:#2fae92;color:#06201a;font:900 19px system-ui,sans-serif;touch-action:manipulation}
+.start a{color:var(--mute);font-size:13px}
+</style>
+</head>
+<body>
+<div class="start" id="start">
+  <h1>THE DICEON SPHERE</h1>
+  <p>Build a dice factory on a station deck inside the sphere. Turn your phone sideways.</p>
+  <button id="start-btn" type="button">Tap to play</button>
+  <a href="?desktop">Use the desktop layout instead</a>
+</div>
+<div class="wrap">
+<canvas id="c" width="1280" height="640" aria-label="The Diceon Sphere: a deck-building dice factory"></canvas>
+<div class="help">
+  <div><b>The run.</b> Pick what comes out of the void. Each shift you draw 5 cards and get 3 energy ⚡. Play machines onto the deck and one-shots for an effect, then <b>RUN SHIFT</b> (<kbd>Space</kbd>) and watch the dice flow. The enemy acts, you pick a new card for your deck, and the next shift starts.</div>
+  <div><b>Machines</b> install onto a slot on one of three lines. The card leaves your deck while the machine stands; replace it or right-click to scrap it, and the card goes to your discard. Dice from the void ride each line left to right through your machines; weapons fire at the ship and its drones.</div>
+  <div><b>Lines.</b> Dice that reach the end of a line do its action: the <b>Fire line</b> fires them at the ship, the <b>Flux line</b> turns them into flux ◇, the <b>Shield line</b> into block. Each machine on a line makes its end action 10% stronger.</div>
+  <div><b>One-shots</b> work once: Void Tap pulls 4 extra dice into a line, Overclock doubles a line's speed, Loaded Roll and Reforge change this shift's dice, Orbital Strike and Drone Purge hit the enemy. <b>Burn 8 flux</b> for 1 extra energy. Keys <kbd>1</kbd>–<kbd>5</kbd> pick cards, <kbd>Esc</kbd> drops, <kbd>P</kbd> pauses.</div>
+</div>
+</div>
+<script type="module" src="sphere/view.js"></script>
+</body>
+</html>

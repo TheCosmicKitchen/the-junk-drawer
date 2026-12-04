@@ -1,0 +1,19 @@
+Placeholder art for the Dice Factory mockups.
+
+All files in this folder are by Kenney (www.kenney.nl), licensed CC0 1.0
+(public domain): free to use in personal, educational and commercial projects.
+Credit is not required, but given gladly: thank you, Kenney.
+
+  ui-scifi/       UI Pack: Sci-fi 2.0          (kenney.nl/assets/ui-pack-sci-fi)
+  board-icons/    Board Game Icons 1.1 (128px) (kenney.nl/assets/board-game-icons)
+  playing-cards/  Playing Cards Pack           (kenney.nl/assets/playing-cards-pack)
+  scifi-rts/      RTS Pack: Sci-Fi             (kenney.nl/assets/sci-fi-rts)
+  space-ext/      Space Shooter Extension      (kenney.nl/assets/space-shooter-extension)
+  space-redux/    Space Shooter Redux          (kenney.nl/assets/space-shooter-redux)
+  particles/      Particle Pack                (kenney.nl/assets/particle-pack)
+
+Downloaded 2026-12-03 from Kenney's own OpenGameArt uploads (user "Kenney").
+Only PNG images and each pack's License.txt were kept. Everything else in the
+downloads (Flash .swf vector sources, a Unity package, web shortcuts, SVGs,
+fonts, sounds) was left out, and the downloaded zips were deleted. Every PNG
+here was checked to be a genuine PNG image.
