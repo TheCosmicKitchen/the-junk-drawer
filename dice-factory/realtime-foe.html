@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dice Factory · real-time foe mockup</title>
+<title>The Diceon Sphere · real-time foe mockup</title>
 <style>
 :root{--bg:#0b222a;--ink:#eaf3f5;--mute:#9fb8bf;--atk:#e2533d;--def:#3d8be0;--gold:#e0a214;--util:#2fae92}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -16,7 +16,7 @@ kbd{background:#16394a;border:1px solid #2b5566;border-bottom-width:2px;border-r
 </head>
 <body>
 <div class="wrap">
-<canvas id="c" width="1280" height="720" aria-label="Dice factory game board"></canvas>
+<canvas id="c" width="1280" height="720" aria-label="Diceon Sphere game board"></canvas>
 <div class="help">
   <div><b>Goal.</b> The Rust Colossus is walking toward your factory. Fling dice at it until it falls. Hits knock it back; knock it out of reach while it winds up and its attack is cancelled.</div>
   <div><b>Build.</b> Click a card, then a floor tile. <kbd>R</kbd> or the mouse wheel rotates it first. Drag across empty floor to lay belts. Right-click removes a part (dice on it are lost).</div>
@@ -1236,7 +1236,7 @@ function bar(x, y, w, h, frac, col, back = 'rgba(0,0,0,.4)') {
 }
 
 function drawHud() {
-  txt('DICE FACTORY', 24, 26, 22, '#ffd25e', 'left', 800);
+  txt('THE DICEON SPHERE', 24, 26, 22, '#ffd25e', 'left', 800);
   txt('real-time foe mockup', 192, 27, 13, 'rgba(255,255,255,.5)', 'left', 600);
   // factory health
   txt('Factory', 24, 60, 13, 'rgba(255,255,255,.65)', 'left', 600);

@@ -1,4 +1,4 @@
-// Dice Factory: the simulation.
+// The Diceon Sphere: the simulation.
 // Every rule of the game lives here, with no drawing and no DOM, so the same
 // code runs in the browser (view.js draws it and handles input) and in Node
 // (sim/run.mjs plays games headless, sim/climb.mjs hill-climbs builds).

@@ -1,4 +1,4 @@
-// Dice Factory · Rows: the view. Draws sim.js on a canvas as three habitat
+// The Diceon Sphere · Rows: the view. Draws sim.js on a canvas as three habitat
 // rows of card slots with a belt running through them, and the foe as an
 // opponent card. Turns mouse, touch and keys into sim actions.
 import {
@@ -951,7 +951,7 @@ const menu = [];
 function menuButton(x, y, w, h, label, on, fn, col, size) { menu.push({x, y, w, h, fn}); const n = buttons.length; button(x, y, w, h, label, on, fn, col, size); buttons.length = n; }
 function drawPicker() {
   ctx.fillStyle = 'rgba(12,9,6,.88)'; ctx.fillRect(0, 0, W, H);
-  txt('DICE FACTORY · ROWS', W / 2, 52, 30, COL.gold, 'center', 900);
+  txt('THE DICEON SPHERE · ROWS', W / 2, 52, 30, COL.gold, 'center', 900);
   txt('Three habitat rows of card slots. Dice ride each row through your cards; leftovers do the row’s action.', W / 2, 86, 14, '#d9c8b0', 'center', 600);
   const ids = ['colossus', 'swarm', 'shell', 'lock', 'dummy'];
   const cw = 228, gap = 14, x0 = (W - ids.length * cw - (ids.length - 1) * gap) / 2;

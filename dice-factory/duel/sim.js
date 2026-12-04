@@ -1,4 +1,4 @@
-// Dice Factory · Duel: the rules. Two factories face each other across three
+// The Diceon Sphere · Duel: the rules. Two factories face each other across three
 // lanes. Each turn both sides draft dice from a shared feeder, then both
 // machines run at once: dice ride toward the middle, front cards fire across.
 // Straight shots crack the first working enemy card in the lane (or hit the
