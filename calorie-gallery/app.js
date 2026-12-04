@@ -1,6 +1,6 @@
 // CalorieGallery: screens and events. All numbers come from logic.js; all saving goes through store.js.
 import { dayKey, addDays, dayTotals, scaleFood, searchFoods, weekAverage, tileHue, mergeById, cleanEntry, newId,
-  KEEP_DAYS, oldestKept, keptDays, emojiFor,
+  KEEP_DAYS, oldestKept, keptDays, emojiFor, SCAN_DAYS, scanFresh,
   copyEntry, mealName, mealFromEntries, entriesFromMeal, recentItems, cleanFood, ring, prepOf, variants, parseAmount, OZ } from './logic.js';
 import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
@@ -31,6 +31,7 @@ async function start() {
   S.prefs.since = await S.store.getPref('since', 0);
   if (!S.prefs.since) { S.prefs.since = Date.now(); await S.store.setPref('since', S.prefs.since); }
   await S.store.pruneBefore(oldestKept(S.today));
+  await S.store.pruneScans(Date.now() - SCAN_DAYS * 864e5);
   S.mine = await S.store.allFoods();
   await loadDay();
   render();
@@ -48,6 +49,7 @@ document.addEventListener('visibilitychange', async () => {
   S.today = dayKey();
   if (wasToday) S.day = S.today;
   await S.store.pruneBefore(oldestKept(S.today));
+  await S.store.pruneScans(Date.now() - SCAN_DAYS * 864e5);
   await loadDay(); render();
 });
 
@@ -451,7 +453,8 @@ async function findBarcode(code) {
   const mine = S.mine.find(f => f.barcode === code);
   if (mine) return showFood(mine, true);
   const cached = await S.store.getScan(code);
-  if (cached) return cached.food ? showFood(cached.food, false) : openQuick(code);
+  const useCached = () => cached.food ? showFood(cached.food, false) : openQuick(code);
+  if (scanFresh(cached)) return useCached();
   const msg = $('#scanMsg');
   if (msg) msg.textContent = `Looking up ${code}\u2026`;
   try {
@@ -460,9 +463,10 @@ async function findBarcode(code) {
     if (draft?.mode !== 'scan') return;   // closed while looking up
     food ? showFood(food, false) : openQuick(code);
   } catch (err) {
+    if (cached && draft?.mode === 'scan') return useCached();   // a week-old answer beats none
     if (!$('#scanMsg')) return;
     $('#scanMsg').textContent = err.busy ? 'Open Food Facts is busy. Try again in a minute.'
-      : navigator.onLine === false ? 'You\u2019re offline. Scanning needs a connection the first time.' : 'The lookup didn\u2019t work. Try again, or use Quick add.';
+      : navigator.onLine === false ? 'You\u2019re offline. Scanning needs a connection for anything you haven\u2019t scanned this week.' : 'The lookup didn\u2019t work. Try again, or use Quick add.';
     $('#code').value = code;
   }
 }

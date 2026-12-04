@@ -14,6 +14,10 @@ const r1 = n => Math.round(n * 10) / 10;
 
 // The log keeps a rolling month: today and the 29 days before it. Older days are removed.
 export const KEEP_DAYS = 30;
+
+// A barcode lookup is reused for a week, then looked up again: recipes change and missing products get added.
+export const SCAN_DAYS = 7;
+export const scanFresh = (cached, now = Date.now()) => !!cached && now - (cached.at || 0) < SCAN_DAYS * 864e5;
 export const oldestKept = today => addDays(today, -(KEEP_DAYS - 1));
 
 // The days History lists, newest first.

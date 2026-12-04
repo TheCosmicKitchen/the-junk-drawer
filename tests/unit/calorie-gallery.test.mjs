@@ -197,3 +197,14 @@ test('search puts cooked beans and grains before the dry weight', () => {
   assert.equal(searchFoods('lentils', { usda })[0].food.id, '2');
   assert.equal(searchFoods('brown rice', { usda })[0].food.id, '4');
 });
+
+import { scanFresh, SCAN_DAYS } from '../../calorie-gallery/logic.js';
+
+test('a cached barcode lookup is reused for a week, then looked up again', () => {
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(SCAN_DAYS, 7);
+  assert.equal(scanFresh({ food: null, at: now - 6.9 * 864e5 }, now), true);
+  assert.equal(scanFresh({ food: {}, at: now - 7 * 864e5 }, now), false);
+  assert.equal(scanFresh({ food: {} }, now), false);   // saved before scans had a date
+  assert.equal(scanFresh(undefined, now), false);
+});

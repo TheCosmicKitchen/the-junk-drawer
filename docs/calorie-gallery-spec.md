@@ -141,6 +141,8 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
 - Point development and tests at **staging**, `https://world.openfoodfacts.net`, which needs HTTP basic auth `off`/`off`. Use
   production only in the released app. Playwright tests mock the response and never hit either server.
 - Cache each result in a new `scans` store (key = barcode), so a repeat scan works offline and doesn't call the API.
+  Each cached result is kept for **7 days** (decided 2026-12-03), then looked up again, so recipe changes and newly
+  added products show up. Older ones are cleared when the app opens. If the lookup fails, a week-old answer is used.
   Raise the database to version 2.
 - Not found or no kcal: offer quick add with the barcode attached. Your entry is saved to `foods` with `barcode` set,
   and that wins next time.
