@@ -1,4 +1,4 @@
-// Dice Factory · Frontier: a mockup (helpers shared with the duel mockup).
+// The Diceon Sphere · Frontier: a mockup (helpers shared with the duel mockup).
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -443,7 +443,7 @@ function drawIcon(m) {
   }
 }
 
-// ============================================================ Dice Factory · Frontier: a mockup (no rules)
+// ============================================================ The Diceon Sphere · Frontier: a mockup (no rules)
 // Your factory grows across a map held by enemy machines; clear them to claim room (Factorio).
 // Machines are chassis with sockets; each socket holds a component (permanent, leaves your deck)
 // or a worker (temporary, cycles back through your deck) — Monster Train-style deckbuilding.

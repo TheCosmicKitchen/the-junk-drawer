@@ -1,4 +1,4 @@
-// Dice Factory · Rows: the simulation.
+// The Diceon Sphere · Rows: the simulation.
 // The board is three habitat rows of card slots (after Wingspan's habitats).
 // Each turn your roll goes into the rows; dice ride each row left to right
 // through the cards. Modifier cards change a die and pass it on, router cards

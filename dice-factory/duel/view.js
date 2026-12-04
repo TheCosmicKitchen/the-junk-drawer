@@ -1,4 +1,4 @@
-// Dice Factory · Duel: the view. Draws sim.js in the game's art and turns
+// The Diceon Sphere · Duel: the view. Draws sim.js in the game's art and turns
 // taps, clicks and keys into sim actions. No rules live here.
 import {
   S, opts, W, H, LY, BELT_DY, SIDE, px, slotX, NLANES, lerp, clamp, easeOut, ri, KINDS, PALETTE, TABS,

@@ -1,4 +1,4 @@
-// Dice Factory · The Rift: a mockup (helpers shared with the duel mockup).
+// The Diceon Sphere · The Rift: a mockup (helpers shared with the duel mockup).
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -93,7 +93,7 @@ function miniDie(x, y, v, s = 10, fill = '#fff') {
   if (PIPS[v]) for (const [px, py] of PIPS[v]) circle(x + px * s * .26, y + py * s * .26, s * .09, COL.ink);
 }
 
-// ============================================================ Dice Factory · The Rift: a mockup (no rules)
+// ============================================================ The Diceon Sphere · The Rift: a mockup (no rules)
 // A sci-fi station built around a rift into the dice dimension. The rift spills raw dice into the
 // Roller; Tethers pull more out; a feed-back chute returns dice to shape what comes out. Pulling
 // raises instability, and past the line, things come through.

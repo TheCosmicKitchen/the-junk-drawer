@@ -1,4 +1,4 @@
-// Dice Factory: the view. Draws the simulation (sim.js) on a canvas and turns
+// The Diceon Sphere: the view. Draws the simulation (sim.js) on a canvas and turns
 // mouse, touch and keys into sim actions. No game rules live here.
 import {
   S, applyLayout, encodeLayout, decodeLayout, layoutCost, playFight, dirChar,
@@ -1367,7 +1367,7 @@ function toolbarItems() {
 function drawHud() {
   S.buttons = [];
   if (PHONE) { drawHudPhone(); return; }
-  txt('DICE FACTORY', 24, 22, 20, COL.gold, 'left', 800);
+  txt('THE DICEON SPHERE', 24, 22, 20, COL.gold, 'left', 800);
   txt('ashcan sandbox', 176, 23, 12, 'rgba(255,255,255,.5)', 'left', 600);
   // toolbar
   let bx = 330;

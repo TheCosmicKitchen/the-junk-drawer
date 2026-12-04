@@ -1,4 +1,4 @@
-// Dice Factory · Lines: a mockup (helpers shared with the duel mockup).
+// The Diceon Sphere · Lines: a mockup (helpers shared with the duel mockup).
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -443,7 +443,7 @@ function drawIcon(m) {
   }
 }
 
-// ============================================================ Dice Factory · Lines: machines are cards played onto cards
+// ============================================================ The Diceon Sphere · Lines: machines are cards played onto cards
 // A mockup (no rules). Belts are drawn automatically between connected cards; space is the limit
 // (slots per line). Upgrades socket into machines (Monster Train-style) and two machines merge into one.
 function wrapText(s, x, y, w, size, col, lh = 1.3, weight = 600, maxLines = 9) {

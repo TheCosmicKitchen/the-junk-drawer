@@ -1,4 +1,4 @@
-// Dice Factory · Duel: a still (lightly animated) mockup of two factories
+// The Diceon Sphere · Duel: a still (lightly animated) mockup of two factories
 // facing off across three lanes. No game rules: positions are hand-placed.
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;

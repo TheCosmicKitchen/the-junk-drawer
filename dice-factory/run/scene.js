@@ -1,4 +1,4 @@
-// Dice Factory · Run: a mockup of one roguelike run (helpers shared with the duel mockup).
+// The Diceon Sphere · Run: a mockup of one roguelike run (helpers shared with the duel mockup).
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;
 const cv = document.getElementById('c'), ctx = cv.getContext('2d');
@@ -443,7 +443,7 @@ function drawIcon(m) {
   }
 }
 
-// ============================================================ Dice Factory · Run: one map, one run, from a trickle to millions
+// ============================================================ The Diceon Sphere · Run: one map, one run, from a trickle to millions
 // A mockup (no rules): the same random map at shift 1, shift 5 and shift 10, plus the payday draft between shifts.
 // Machines are cards: you draw a hand each shift and spend gears to play them onto the map.
 function wrapText(s, x, y, w, size, col, lh = 1.3, weight = 600, maxLines = 9) {

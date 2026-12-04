@@ -1,4 +1,4 @@
-// Dice Factory · Scale: a mockup of three zoom levels (helpers shared with the duel mockup).
+// The Diceon Sphere · Scale: a mockup of three zoom levels (helpers shared with the duel mockup).
 // The drawing helpers and machine art are the game's own (rows/view.js).
 const W = 1280, H = 640;
 const cv = document.getElementById('c');
@@ -444,7 +444,7 @@ function drawIcon(m) {
   }
 }
 
-// ============================================================ Dice Factory · Scale: a mockup of three zoom levels
+// ============================================================ The Diceon Sphere · Scale: a mockup of three zoom levels
 // Act 1 the Workshop (single dice) → Act 2 the Plant (workshops become cards, crates of dice)
 // → Act 3 the Industry (plants become cards, rivers of dice shaped as distributions).
 // A batch of dice is six face counts, so the same cards work at every size.
