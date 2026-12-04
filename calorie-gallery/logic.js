@@ -113,3 +113,77 @@ export function cleanEntry(e) {
 }
 
 export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+// ---------- emoji for a meal card with no photo ----------
+// Split the name into words and match each to a food emoji ("Oatmeal with banana" → 🥣🍌).
+// Two-word foods are checked first so "peanut butter" isn't peanuts and butter.
+const PHRASES = [['sweet potato', '🍠'], ['ice cream', '🍨'], ['peanut butter', '🥜'], ['hot dog', '🌭'], ['french fries', '🍟'],
+  ['hash brown', '🥔'], ['green beans', '🫛'], ['corn dog', '🌭'], ['fried rice', '🍚'], ['mac and cheese', '🧀']];
+const EMOJI = [
+  ['🍌', 'banana'], ['🍎', 'apple'], ['🍊', 'orange clementine mandarin tangerine'], ['🍋', 'lemon lime'], ['🍓', 'strawberry'],
+  ['🫐', 'blueberry berry raspberry blackberry'], ['🍇', 'grape raisin'], ['🍉', 'watermelon melon cantaloupe'], ['🍍', 'pineapple'],
+  ['🥭', 'mango'], ['🍑', 'peach nectarine'], ['🍒', 'cherry'], ['🍐', 'pear'], ['🥝', 'kiwi'], ['🥑', 'avocado guacamole'],
+  ['🍅', 'tomato salsa marinara'], ['🥕', 'carrot'], ['🥦', 'broccoli'], ['🥗', 'salad'], ['🥬', 'lettuce spinach kale greens romaine cabbage'],
+  ['🥒', 'cucumber pickle zucchini'], ['🌽', 'corn'], ['🥔', 'potato'], ['🧅', 'onion'], ['🧄', 'garlic'], ['🍄', 'mushroom'],
+  ['🫑', 'pepper'], ['🌶️', 'jalapeno chile'], ['🫘', 'bean lentil chickpea hummus edamame'], ['🥜', 'peanut nut almond walnut cashew pecan pistachio'],
+  ['🍞', 'bread toast'], ['🥖', 'baguette'], ['🥯', 'bagel'], ['🥐', 'croissant'], ['🥞', 'pancake'], ['🧇', 'waffle'], ['🫓', 'pita flatbread naan'],
+  ['🍚', 'rice'], ['🍝', 'pasta spaghetti macaroni lasagna penne'], ['🍜', 'noodle ramen pho udon'], ['🥣', 'oatmeal oat cereal granola porridge muesli'],
+  ['🍕', 'pizza'], ['🍔', 'burger hamburger cheeseburger'], ['🌮', 'taco tortilla quesadilla'], ['🌯', 'burrito wrap'], ['🥪', 'sandwich sub hoagie'],
+  ['🍲', 'soup stew chili'], ['🍣', 'sushi'], ['🍛', 'curry'], ['🥟', 'dumpling'], ['🍗', 'chicken turkey wing'], ['🥩', 'beef steak pork meat lamb ham'],
+  ['🥓', 'bacon'], ['🌭', 'sausage hotdog'], ['🐟', 'fish salmon tuna cod tilapia trout'], ['🍤', 'shrimp prawn'], ['🥚', 'egg omelet omelette'],
+  ['🧀', 'cheese cheddar mozzarella parmesan'], ['🥛', 'milk yogurt kefir'], ['🧈', 'butter'], ['🫒', 'olive oil'], ['🍯', 'honey syrup'],
+  ['🍫', 'chocolate'], ['🍪', 'cookie biscuit'], ['🍰', 'cake'], ['🍩', 'donut doughnut'], ['🍿', 'popcorn'], ['🥨', 'pretzel'],
+  ['🍟', 'fries chip crisp'], ['🍬', 'candy sugar sweet'], ['☕', 'coffee latte espresso cappuccino'], ['🍵', 'tea matcha'], ['🧃', 'juice'],
+  ['🥤', 'soda cola coke smoothie shake'], ['🍺', 'beer'], ['🍷', 'wine'], ['🥃', 'whiskey bourbon'], ['💧', 'water'], ['🧋', 'boba'],
+];
+const WORD_EMOJI = new Map();
+for (const [e, ws] of EMOJI) for (const w of ws.split(' ')) if (!WORD_EMOJI.has(w)) WORD_EMOJI.set(w, e);
+
+// "berries" → "berry", "potatoes" → "potato", "eggs" → "egg".
+const singular = w => w.endsWith('ies') ? w.slice(0, -3) + 'y' : w.endsWith('oes') ? w.slice(0, -2) : w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w;
+
+export function emojiFor(name, max = 3) {
+  let text = ' ' + words(name || '').join(' ') + ' ';
+  const out = [];
+  const add = e => { if (!out.includes(e) && out.length < max) out.push(e); };
+  // Phrases first, by where they appear; then the words left over, in order.
+  const found = [];
+  for (const [p, e] of PHRASES) { const i = text.indexOf(' ' + p + ' '); if (i >= 0) { found.push([i, e]); text = text.replace(' ' + p + ' ', ' ' + '\u0000'.repeat(p.length) + ' '); } }
+  let pos = 0;
+  for (const w of text.split(' ')) {
+    if (w && !w.includes('\u0000')) { const e = WORD_EMOJI.get(w) || WORD_EMOJI.get(singular(w)); if (e) found.push([pos, e]); }
+    pos += w.length + 1;
+  }
+  found.sort((a, b) => a[0] - b[0]).forEach(([, e]) => add(e));
+  return out.length ? out : ['🍽️'];
+}
+
+// ---------- barcodes ----------
+
+// EAN-13, EAN-8, UPC-A (12) and UPC-E (8): digits only, with a correct check digit.
+export function validBarcode(code) {
+  const s = String(code || '').trim();
+  if (!/^(\d{8}|\d{12}|\d{13})$/.test(s)) return false;
+  const d = s.split('').map(Number), check = d.pop();
+  const sum = d.reverse().reduce((t, n, i) => t + n * (i % 2 === 0 ? 3 : 1), 0);
+  return (10 - (sum % 10)) % 10 === check;
+}
+
+// An Open Food Facts v3 product response → a food (numbers per 100 g), or null if it has no calories.
+export function foodFromOff(json, code) {
+  const p = json?.product;
+  if (!p) return null;
+  const n = p.nutriments || {};
+  const num = v => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
+  let kcal = num(n['energy-kcal_100g']);
+  if (kcal == null && num(n.energy_100g) != null) kcal = num(n.energy_100g) / 4.184;   // energy_100g is kJ
+  if (kcal == null) return null;
+  const brand = String(p.brands || '').split(',')[0].trim();
+  const base = String(p.product_name || '').trim() || 'Scanned product';
+  const name = base + (brand && !base.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : '');
+  const grams = num(p.serving_quantity);
+  const portions = grams > 0 ? [{ label: String(p.serving_size || '1 serving').slice(0, 40), grams }] : [];
+  return { id: 'off:' + code, barcode: code, name: name.slice(0, 120), kcal: Math.round(kcal),
+    p: r1(num(n.proteins_100g) ?? 0), f: r1(num(n.fat_100g) ?? 0), c: r1(num(n.carbohydrates_100g) ?? 0), portions,
+    url: `https://world.openfoodfacts.org/product/${code}` };
+}

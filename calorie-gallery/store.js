@@ -7,14 +7,18 @@ const STORES = ['entries', 'foods', 'photos', 'prefs'];
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
 function open() {
-  const r = indexedDB.open(DB, 1);
-  r.onupgradeneeded = () => {
+  const r = indexedDB.open(DB, 2);
+  r.onupgradeneeded = ev => {
     const db = r.result;
-    const entries = db.createObjectStore('entries', { keyPath: 'id' });
-    entries.createIndex('day', 'day');
-    db.createObjectStore('foods', { keyPath: 'id' });
-    db.createObjectStore('photos');
-    db.createObjectStore('prefs');
+    if (ev.oldVersion < 1) {
+      const entries = db.createObjectStore('entries', { keyPath: 'id' });
+      entries.createIndex('day', 'day');
+      db.createObjectStore('foods', { keyPath: 'id' });
+      db.createObjectStore('photos');
+      db.createObjectStore('prefs');
+    }
+    // v2: what each scanned barcode turned out to be (a food, or `null` for "not found"), so a repeat scan needs no network.
+    if (ev.oldVersion < 2) db.createObjectStore('scans');
   };
   return req(r);
 }
@@ -45,6 +49,8 @@ export async function idbStore() {
       };
       t.oncomplete = () => ok(n); t.onerror = () => no(t.error);
     }),
+    getScan: code => req(tx('scans').get(code)),
+    putScan: (code, food) => req(tx('scans', 'readwrite').put({ food, at: Date.now() }, code)),
     getPref: async (k, dflt) => (await req(tx('prefs').get(k))) ?? dflt,
     setPref: (k, v) => req(tx('prefs', 'readwrite').put(v, k)),
   };
@@ -52,7 +58,7 @@ export async function idbStore() {
 
 export function memoryStore({ entries = [], foods = [] } = {}) {
   const E = new Map(entries.map(e => [e.id, e])), F = new Map(foods.map(f => [f.id, f]));
-  const P = new Map(), PR = new Map();
+  const P = new Map(), PR = new Map(), SC = new Map();
   return {
     kind: 'demo',
     entriesOn: async day => [...E.values()].filter(e => e.day === day),
@@ -63,6 +69,8 @@ export function memoryStore({ entries = [], foods = [] } = {}) {
     getPhoto: async id => P.get(id),
     putPhoto: async (id, b) => { P.set(id, b); },
     pruneBefore: async day => { let n = 0; for (const [id, e] of E) if (e.day < day) { E.delete(id); P.delete(e.photoId); n++; } return n; },
+    getScan: async code => SC.get(code),
+    putScan: async (code, food) => { SC.set(code, { food, at: Date.now() }); },
     getPref: async (k, d) => (PR.has(k) ? PR.get(k) : d),
     setPref: async (k, v) => { PR.set(k, v); },
   };
