@@ -339,3 +339,25 @@ export function ring(value, target) {
   const v = Math.max(0, value || 0);
   return { frac: Math.min(1, v / target), over: v > target, left: Math.round(Math.abs(target - v)) };
 }
+
+// ---------- what you see ----------
+// Every number the app shows can be switched off, so you can log by name and picture alone.
+// Nothing is hidden until you choose: a missing setting means shown.
+export const SHOW = [['showKcal', 'Calories'], ['showP', 'Protein'], ['showC', 'Carbs'], ['showF', 'Fat'],
+  ['showRings', 'Rings toward your targets'], ['showHistory', 'Daily totals in History']];
+export const shown = (prefs, key) => prefs?.[key] !== false;
+
+// A food's or a day's numbers as one line, with only what's shown: "310 kcal · P 9 · C 58 · F 5". '' when none are.
+export function numbersLine(n, prefs, { long = false } = {}) {
+  const out = [];
+  if (shown(prefs, 'showKcal') && n.kcal != null) out.push(`${Math.round(n.kcal).toLocaleString()} kcal`);
+  for (const [k, key, name] of [['p', 'showP', 'Protein'], ['c', 'showC', 'Carbs'], ['f', 'showF', 'Fat']])
+    if (shown(prefs, key) && n[k] != null) out.push(long ? `${name} ${r1(n[k])} g` : `${name[0]} ${r1(n[k])}`);
+  return out.join(' \u00b7 ');
+}
+
+// Older versions had one "macros" switch for protein, carbs and fat together.
+export function migrateShow(prefs) {
+  if (prefs.macros === false) for (const k of ['showP', 'showC', 'showF']) if (prefs[k] == null) prefs[k] = false;
+  return prefs;
+}

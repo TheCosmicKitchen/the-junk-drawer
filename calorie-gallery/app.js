@@ -1,7 +1,7 @@
 // CalorieGallery: screens and events. All numbers come from logic.js; all saving goes through store.js.
 import { dayKey, addDays, dayTotals, scaleFood, searchFoods, weekAverage, tileHue, mergeById, cleanEntry, newId,
   KEEP_DAYS, oldestKept, keptDays, emojiFor, SCAN_DAYS, scanFresh,
-  copyEntry, mealName, mealFromEntries, entriesFromMeal, recentItems, cleanFood, ring, prepOf, variants, parseAmount, OZ } from './logic.js';
+  copyEntry, mealName, mealFromEntries, entriesFromMeal, recentItems, cleanFood, ring, SHOW, shown, numbersLine, migrateShow, prepOf, variants, parseAmount, OZ } from './logic.js';
 import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
 import { startScanner, lookupBarcode } from './scan.js';
@@ -25,7 +25,8 @@ async function start() {
   S.store = demo ? memoryStore(demoData()) : await idbStore().catch(() => null);
   if (!S.store) { S.store = memoryStore(); toast('This browser can’t save. Nothing will be kept.'); }
   $('#demoPill').hidden = !demo;
-  for (const k of ['target', 'tP', 'tC', 'tF', 'macros', 'lastBackup']) S.prefs[k] = await S.store.getPref(k, S.prefs[k]);
+  for (const k of ['target', 'tP', 'tC', 'tF', 'macros', 'lastBackup', ...SHOW.map(([k]) => k)]) S.prefs[k] = await S.store.getPref(k, S.prefs[k]);
+  migrateShow(S.prefs);
   // The backup reminder counts from your last backup, or from the day you started.
   if (demo) Object.assign(S.prefs, { target: 2000, tP: 140, tC: 220, tF: 70 });   // so the demo shows the rings
   S.prefs.since = await S.store.getPref('since', 0);
@@ -110,33 +111,39 @@ function todayHtml() {
       : `<div class="empty"><b>Nothing on the wall yet</b>Tap + to add what you ate.</div>`}`;
 }
 
-// The day's totals. With targets set, a ring for each (calories big, then protein, carbs, fat);
-// without, the plain total and a macros line.
-const RINGS = [['kcal', 'target', 'Calories', ''], ['p', 'tP', 'Protein', ' g'], ['c', 'tC', 'Carbs', ' g'], ['f', 'tF', 'Fat', ' g']];
+// What you see: every number can be switched off in Settings (eating-disorder friendly).
+const shows = key => shown(S.prefs, key);
+const nums = (n, opts) => numbersLine(n, S.prefs, opts);
+
+// The day's totals, with only what's shown. A ring for each shown number that has a target (when rings are on);
+// the rest as plain numbers. With every number off, nothing but how many things are on the wall.
+const RINGS = [['kcal', 'target', 'Calories', '', 'showKcal'], ['p', 'tP', 'Protein', ' g', 'showP'], ['c', 'tC', 'Carbs', ' g', 'showC'], ['f', 'tF', 'Fat', ' g', 'showF']];
 function totalsHtml(t) {
-  const set = RINGS.filter(([, k]) => +S.prefs[k] > 0 && (k === 'target' || S.prefs.macros));
-  if (!set.length) return `<div class="total">
-      <span class="big" data-testid="total">${fmt(t.kcal)}</span><span class="unit">kcal</span>
-      ${S.prefs.macros ? `<div class="macros">Protein ${t.p} g · Carbs ${t.c} g · Fat ${t.f} g</div>` : ''}
-    </div>`;
-  const shown = new Set(set.map(([v]) => v));
-  const rest = S.prefs.macros ? RINGS.slice(1).filter(([v]) => !shown.has(v)).map(([v, , label]) => `${label} ${t[v]} g`) : [];
-  return `<div class="total rings">
-      ${!shown.has('kcal') ? `<div class="plain"><span class="big" data-testid="total">${fmt(t.kcal)}</span><span class="unit">kcal</span></div>` : ''}
-      ${set.map(([v, k, label, unit]) => ringHtml(v, label, t[v], +S.prefs[k], unit)).join('')}
-      ${rest.length ? `<div class="macros">${rest.join(' · ')}</div>` : ''}
+  const vis = RINGS.filter(r => shows(r[4]));
+  if (!vis.length) return t.count ? `<div class="total quiet">${t.count} on the wall</div>` : '';
+  const ringed = shows('showRings') ? vis.filter(([, k]) => +S.prefs[k] > 0) : [];
+  const plain = vis.filter(r => !ringed.includes(r));
+  const kcalPlain = plain.some(([v]) => v === 'kcal');
+  const macrosPlain = plain.filter(([v]) => v !== 'kcal').map(([v, , label]) => `${label} ${Math.round(t[v] * 10) / 10} g`);
+  return `<div class="total${ringed.length ? ' rings' : ''}">
+      ${ringed.length ? `<div class="ringrow">${ringed.map(r => ringHtml(t, r)).join('')}</div>` : ''}
+      ${kcalPlain ? `<div class="plain"><span class="big" data-testid="total">${fmt(t.kcal)}</span><span class="unit">kcal</span></div>` : ''}
+      ${macrosPlain.length ? `<div class="macros">${macrosPlain.join(' · ')}</div>` : ''}
     </div>`;
 }
 
-function ringHtml(v, label, value, target, unit) {
-  const r = ring(value, target), C = 2 * Math.PI * 42;
-  const big = v === 'kcal';
-  const shown = big ? fmt(value) : (Math.round(value * 10) / 10).toString();
-  return `<figure class="ring r-${v}${big ? ' big' : ''}" aria-label="${label}: ${shown}${unit} of ${fmt(target)}${unit}">
-      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="42"/>
-        <circle class="fill" cx="50" cy="50" r="42" stroke-dasharray="${(r.frac * C).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 50 50)"/></svg>
-      <div class="in">${big ? `<b data-testid="total">${shown}</b>` : `<b>${shown}</b>`}<small>of ${fmt(target)}${unit}</small></div>
-      <figcaption>${label}<small>${r.left === 0 ? 'at target' : r.over ? `${fmt(r.left)}${unit} past target` : `${fmt(r.left)}${unit} to target`}</small></figcaption>
+// One ring: a soft track in the number's own colour, the day's amount drawn round it from the top. Past the
+// target the ring is full and a thinner second lap shows how far past, in a deeper shade of the same colour.
+// Never red, never a warning: the same look under or over.
+function ringHtml(t, [v, k, label, unit]) {
+  const value = t[v], target = +S.prefs[k], r = ring(value, target), C = 2 * Math.PI * 40;
+  const big = v === 'kcal', more = r.over ? Math.min(1, (value - target) / target) : 0;
+  const shownValue = big ? fmt(value) : String(Math.round(value * 10) / 10);
+  const arc = (cls, frac) => frac > 0 ? `<circle class="${cls}" cx="50" cy="50" r="40" style="--off:${(C * (1 - frac)).toFixed(1)}"/>` : '';
+  return `<figure class="ring r-${v}${big ? ' big' : ''}" style="--C:${C.toFixed(1)}" aria-label="${label}: ${shownValue}${unit} of ${fmt(target)}${unit}">
+      <div class="dial"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="40"/>${arc('fill', r.frac)}${arc('more', more)}</svg>
+        <div class="in">${big ? `<b data-testid="total">${shownValue}</b>` : `<b>${shownValue}<i>${unit.trim()}</i></b>`}<small>of ${fmt(target)}${unit}</small></div></div>
+      <figcaption>${label}<small>${r.left === 0 ? 'at target' : r.over ? `${fmt(r.left)}${unit} past` : `${fmt(r.left)}${unit} to go`}</small></figcaption>
     </figure>`;
 }
 
@@ -157,9 +164,10 @@ function emojiTile(name) {
 function cardHtml(e) {
   const time = new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const sel = S.select ? ` aria-pressed="${S.select.has(e.id)}"` : '';
-  return `<button class="card" data-edit="${esc(e.id)}"${sel} aria-label="${esc(e.name || 'Food')}, ${fmt(e.kcal)} kcal, ${time}">
+  const kc = shows('showKcal') ? `${fmt(e.kcal)} kcal` : '';
+  return `<button class="card" data-edit="${esc(e.id)}"${sel} aria-label="${esc(e.name || 'Food')}${kc ? `, ${kc}` : ''}, ${time}">
     <div class="pic" ${e.photoId ? `data-photo="${esc(e.photoId)}"` : ''}>${emojiTile(e.name)}</div>
-    <div class="plaque">${e.photoId ? `<span class="name">${esc(e.name || 'Food')}</span>` : ''}<span class="kc">${fmt(e.kcal)} kcal</span><span class="time">${time}</span></div>
+    <div class="plaque">${e.photoId ? `<span class="name">${esc(e.name || 'Food')}</span>` : ''}${kc ? `<span class="kc">${kc}</span>` : ''}<span class="time">${time}</span></div>
   </button>`;
 }
 
@@ -185,9 +193,10 @@ async function historyHtml() {
   const totals = Object.fromEntries(Object.entries(byDay).map(([d, es]) => [d, dayTotals(es)]));
   const avg = weekAverage(totals, S.today);
   const logged = Object.keys(totals).length;
+  const totalsOn = shows('showHistory') && shows('showKcal');
   return `
     <div class="stat">
-      <div><b>${avg == null ? '—' : fmt(avg)}</b><span>7-day average (kcal)</span></div>
+      ${totalsOn ? `<div><b>${avg == null ? '—' : fmt(avg)}</b><span>7-day average (kcal)</span></div>` : ''}
       <div><b>${logged}</b><span>days logged of the last ${KEEP_DAYS}</span></div>
     </div>
     <ul class="days">${keptDays(S.today).map(d => {
@@ -195,7 +204,7 @@ async function historyHtml() {
       return `<li><button data-day="${d}">
         <span class="when">${esc(dayLabel(d))}<small>${t ? `${t.count} item${t.count === 1 ? '' : 's'}` : 'Nothing logged'}</small></span>
         <span class="thumbs">${es.slice(0, 4).map(e => { const x = emojiFor(e.name, 1)[0]; return `<i style="--h:${tileHue(x)}" ${e.photoId ? `data-thumb="${esc(e.photoId)}"` : ''}>${x}</i>`; }).join('')}</span>
-        <span class="v ${t ? '' : 'none'}">${t ? fmt(t.kcal) : '—'}</span>
+        ${totalsOn ? `<span class="v ${t ? '' : 'none'}">${t ? fmt(t.kcal) : '—'}</span>` : ''}
       </button></li>`;
     }).join('')}</ul>
     <p class="hint">CalorieGallery keeps the last ${KEEP_DAYS} days. Older days are cleared automatically.</p>`;
@@ -213,18 +222,24 @@ function settingsHtml() {
   const last = S.prefs.lastBackup ? new Date(S.prefs.lastBackup).toLocaleDateString() : 'never';
   return `
     <div class="panel">
+      <h2>What you see</h2>
+      <p>Switch off any number you’d rather not see. You can log by name and picture alone, and everything still works.
+        Anything you switch off is hidden everywhere: Today, History, search and while adding food.</p>
+      <div class="toggles">${SHOW.map(([k, label]) => `<label class="switch"><input type="checkbox" data-show="${k}" ${shows(k) ? 'checked' : ''}><span>${label}</span></label>`).join('')}</div>
+      <div class="btns"><button class="btn" data-act="showNone">Hide all numbers</button><button class="btn" data-act="showAll">Show everything</button></div>
+    </div>
+    <div class="panel">
       <h2>Daily targets</h2>
       <p>All optional. Each one you set gets a ring on Today. Leave a box empty to skip it.</p>
       <label class="field">Calories<input type="number" inputmode="numeric" min="0" max="20000" id="target" data-pref="target" value="${S.prefs.target || ''}" placeholder="No target"></label>
       <div class="row"><label class="field">Protein g<input type="number" inputmode="numeric" min="0" max="1000" data-pref="tP" value="${S.prefs.tP || ''}" placeholder="\u2014"></label>
         <label class="field">Carbs g<input type="number" inputmode="numeric" min="0" max="2000" data-pref="tC" value="${S.prefs.tC || ''}" placeholder="\u2014"></label>
         <label class="field">Fat g<input type="number" inputmode="numeric" min="0" max="1000" data-pref="tF" value="${S.prefs.tF || ''}" placeholder="\u2014"></label></div>
-      <label class="check"><input type="checkbox" id="macros" ${S.prefs.macros ? 'checked' : ''}> Show protein, carbs and fat</label>
     </div>
     <div class="panel">
       <h2>Your foods and meals</h2>
       ${S.mine.length ? `<ul class="mine">${[...S.mine].sort((a, b) => a.name.localeCompare(b.name)).map(f => `<li>
-        <span><b>${esc(f.name)}</b>${f.kind === 'meal' ? '<span class="tag">meal</span>' : ''}<small>${fmt(f.kcal)} kcal \u00b7 ${esc(f.serving)}</small></span>
+        <span><b>${esc(f.name)}</b>${f.kind === 'meal' ? '<span class="tag">meal</span>' : ''}<small>${[nums({ kcal: f.kcal }), esc(f.serving)].filter(Boolean).join(' · ')}</small></span>
         <button class="iconbtn" data-delfood="${esc(f.id)}" aria-label="Delete ${esc(f.name)}">\u00d7</button></li>`).join('')}</ul>`
         : '<p>Nothing saved yet. Tick \u201cSave to your foods\u201d when adding, or select cards on Today and tap Save as meal.</p>'}
     </div>
@@ -280,7 +295,7 @@ function showResults(q) {
     const recent = draft.recent || [];
     const parts = [];
     if (recent.length) parts.push(`<p class="hint">Recent \u00b7 tap to log again</p><ul class="results">${recent.map((e, i) =>
-      `<li><button data-relog="${i}"><span class="n">${emojiFor(e.name, 1)[0]} ${esc(e.name || 'Food')}</span><span class="k">${fmt(e.kcal)} kcal</span></button></li>`).join('')}</ul>`);
+      `<li><button data-relog="${i}"><span class="n">${emojiFor(e.name, 1)[0]} ${esc(e.name || 'Food')}</span><span class="k">${nums({ kcal: e.kcal })}</span></button></li>`).join('')}</ul>`);
     if (meals.length) parts.push(`<p class="hint">Your meals</p><ul class="results">${meals.map(f => resultHtml({ food: f, own: true })).join('')}</ul>`);
     if (foods.length) parts.push(`<p class="hint">Your foods</p><ul class="results">${foods.map(f => resultHtml({ food: f, own: true })).join('')}</ul>`);
     box.innerHTML = parts.join('') || `<p class="hint">Type to search ${S.usda.length ? S.usda.length.toLocaleString() + ' foods' : 'the food list'}. What you eat and save shows up here.</p>`;
@@ -292,7 +307,7 @@ function showResults(q) {
 }
 
 function resultHtml({ food, own }) {
-  const k = own ? `${fmt(food.kcal)} kcal / ${esc(food.serving)}` : food.portions[0]
+  const k = !shows('showKcal') ? '' : own ? `${fmt(food.kcal)} kcal / ${esc(food.serving)}` : food.portions[0]
     ? `${fmt(scaleFood(food, food.portions[0].grams).kcal)} kcal / ${esc(food.portions[0].label)}` : `${fmt(food.kcal)} kcal / 100 g`;
   const pr = own ? null : prepOf(food.name);
   return `<li><button data-pick="${esc(food.id)}"><span class="n">${esc(food.name)}${pr ? `<span class="tag prep-${pr.key}">${pr.label}</span>` : ''}${own ? `<span class="tag">${food.kind === 'meal' ? 'meal' : 'yours'}</span>` : ''}</span><span class="k">${k}</span></button></li>`;
@@ -311,7 +326,7 @@ function showMeal(meal) {
   openSheet(`${head(meal.name, true)}
     <div class="sheet-body">
       <ul class="results meal-items">${meal.items.map((it, i) => `<li><label class="check"><input type="checkbox" data-item="${i}" checked>
-        <span class="n">${emojiFor(it.name, 1)[0]} ${esc(it.name || 'Food')}</span><span class="k">${fmt(it.kcal)} kcal</span></label></li>`).join('')}</ul>
+        <span class="n">${emojiFor(it.name, 1)[0]} ${esc(it.name || 'Food')}</span><span class="k">${nums({ kcal: it.kcal })}</span></label></li>`).join('')}</ul>
       <div class="live" id="live"></div>
       <button class="btn primary" data-act="saveMeal">Add to ${esc(S.day === S.today ? 'today' : dayLabel(S.day))}</button>
     </div>`);
@@ -320,7 +335,7 @@ function showMeal(meal) {
 const mealChosen = () => draft.meal.items.filter((_, i) => sheet.querySelector(`[data-item="${i}"]`)?.checked);
 function updateMealLive() {
   const t = dayTotals(mealChosen());
-  $('#live').innerHTML = `${fmt(t.kcal)} <small>kcal${S.prefs.macros ? ` \u00b7 P ${t.p} \u00b7 C ${t.c} \u00b7 F ${t.f}` : ''} \u00b7 ${t.count} item${t.count === 1 ? '' : 's'}</small>`;
+  $('#live').innerHTML = liveHtml(t, `${t.count} item${t.count === 1 ? '' : 's'}`);
 }
 async function saveMeal() {
   const items = mealChosen();
@@ -330,7 +345,8 @@ async function saveMeal() {
   Object.assign(draft.meal, { uses: (draft.meal.uses || 0) + 1, lastUsed: Date.now() });
   await S.store.putFood(draft.meal);
   closeSheet(); await loadDay(); render();
-  toast(`Added ${draft?.meal?.name || 'meal'}: ${fmt(dayTotals(es).kcal)} kcal`, async () => { for (const e of es) await S.store.putEntry({ ...e, deleted: true }); await loadDay(); render(); });
+  const mk = nums({ kcal: dayTotals(es).kcal });
+  toast(`Added ${draft?.meal?.name || 'meal'}${mk ? `: ${mk}` : ''}`, async () => { for (const e of es) await S.store.putEntry({ ...e, deleted: true }); await loadDay(); render(); });
 }
 
 // The portion sheet for one food: built-in (per 100 g), scanned (per 100 g) or yours (per serving).
@@ -348,10 +364,10 @@ function showFood(food, own) {
   openSheet(`${head(food.name, true)}
     <div class="sheet-body">
       ${vs.length ? `<div class="variants" role="group" aria-label="How it was prepared">${vs.map(v =>
-        `<button data-variant="${esc(v.food.id)}" class="${v.food.id === food.id ? 'on' : ''}" aria-pressed="${v.food.id === food.id}">${v.label}<small>${fmt(v.food.kcal)} kcal / 100 g</small></button>`).join('')}</div>`
+        `<button data-variant="${esc(v.food.id)}" class="${v.food.id === food.id ? 'on' : ''}" aria-pressed="${v.food.id === food.id}">${v.label}${shows('showKcal') ? `<small>${fmt(v.food.kcal)} kcal / 100 g</small>` : ''}</button>`).join('')}</div>`
         : pr ? `<p class="hint"><span class="tag prep-${pr.key}">${pr.label}</span></p>` : ''}
       ${pr?.key === 'dry' ? `<p class="hint">Weighed dry, before cooking. Cooked, it weighs about 2 to 3 times as much.</p>` : ''}
-      ${own ? `<p class="hint">${fmt(food.kcal)} kcal per ${esc(food.serving)}</p>` : ''}
+      ${own && shows('showKcal') ? `<p class="hint">${fmt(food.kcal)} kcal per ${esc(food.serving)}</p>` : ''}
       <div class="field">Amount
         <div class="amount">
           <input type="text" inputmode="decimal" enterkeyhint="done" id="amount" value="${draft.amount}" aria-label="Amount" autocomplete="off">
@@ -383,7 +399,24 @@ function portionLabel() {
 
 function updateLive() {
   const n = portionNumbers();
-  $('#live').innerHTML = `${fmt(n.kcal)} <small>kcal${S.prefs.macros ? ` · P ${n.p} · C ${n.c} · F ${n.f}` : ''}${n.grams ? ` · ${fmt(n.grams)} g` : ''}</small>`;
+  $('#live').innerHTML = liveHtml(n, n.grams ? `${fmt(n.grams)} g` : '');
+}
+
+// The line under a food or meal while adding it: big calories, then the shown macros, then `extra`
+// (the weight, or how many items). With calories off, just the rest; with everything off, just `extra`.
+function liveHtml(n, extra = '') {
+  const macros = numbersLine(n, { ...S.prefs, showKcal: false });
+  const rest = [macros, extra].filter(Boolean).join(' · ');
+  return shows('showKcal') ? `${fmt(n.kcal)} <small>kcal${rest ? ` · ${rest}` : ''}</small>` : `<small>${rest}</small>`;
+}
+
+// The number boxes for Quick add and Edit: only the ones that are shown.
+function numFieldsHtml(e = {}) {
+  const box = (key, id, label, val, mode, extra = '') => shows(key)
+    ? `<label class="field">${label}<input type="number" inputmode="${mode}" min="0" id="${id}"${val != null ? ` value="${val}"` : ''}${extra}></label>` : '';
+  const kcal = box('showKcal', 'qKcal', 'Calories', e.kcal, 'numeric', e.kcal == null ? ' autofocus placeholder="About how many?"' : '');
+  const macros = [box('showP', 'qP', 'Protein g', e.p, 'decimal'), box('showC', 'qC', 'Carbs g', e.c, 'decimal'), box('showF', 'qF', 'Fat g', e.f, 'decimal')].filter(Boolean);
+  return kcal + (macros.length ? `<div class="row">${macros.join('')}</div>` : '');
 }
 
 // Switching unit keeps the same amount of food: 1 cup (200 g) becomes 200 g, or 7.1 oz.
@@ -399,11 +432,9 @@ function openQuick(barcode = '') {
   draft = { mode: 'quick', barcode };
   openSheet(`${head(barcode ? 'New product' : 'Quick add', true)}
     <div class="sheet-body">
-      ${barcode ? `<p class="hint">Open Food Facts doesn\u2019t have calories for ${esc(barcode)}. Add it once from the label and it\u2019s remembered for next time.</p>` : ''}
-      <label class="field">What was it? (optional)<input id="qName" autocomplete="off" placeholder="Lunch"></label>
-      <label class="field">Calories<input type="number" inputmode="numeric" min="0" id="qKcal" autofocus placeholder="About how many?"></label>
-      ${S.prefs.macros ? `<div class="row"><label class="field">Protein g<input type="number" inputmode="decimal" min="0" id="qP"></label>
-        <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF"></label></div>` : ''}
+      ${barcode ? `<p class="hint">Open Food Facts doesn’t know ${esc(barcode)} well enough. Add it once and it’s remembered for next time.</p>` : ''}
+      <label class="field">What was it?${shows('showKcal') ? ' (optional)' : ''}<input id="qName" autocomplete="off" placeholder="Lunch"${shows('showKcal') ? '' : ' autofocus'}></label>
+      ${numFieldsHtml()}
       <label class="check"><input type="checkbox" id="saveMine" ${barcode ? 'checked' : ''}> Save to your foods</label>
       <button class="btn primary" data-act="saveQuick">Add</button>
     </div>`);
@@ -416,9 +447,7 @@ async function openEdit(id) {
   openSheet(`${head('Edit')}
     <div class="sheet-body">
       <label class="field">Name<input id="qName" value="${esc(e.name)}" autocomplete="off"></label>
-      <label class="field">Calories<input type="number" inputmode="numeric" min="0" id="qKcal" value="${e.kcal}"></label>
-      ${S.prefs.macros ? `<div class="row"><label class="field">Protein g<input type="number" inputmode="decimal" min="0" id="qP" value="${e.p ?? ''}"></label>
-        <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC" value="${e.c ?? ''}"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF" value="${e.f ?? ''}"></label></div>` : ''}
+      ${numFieldsHtml({ kcal: e.kcal, p: e.p ?? '', c: e.c ?? '', f: e.f ?? '' })}
       ${e.source?.startsWith('off:') ? `<p class="hint">From <a href="https://world.openfoodfacts.org/product/${esc(e.source.slice(4))}" target="_blank" rel="noopener">Open Food Facts</a></p>` : ''}
       ${e.portion ? `<p class="hint">${esc(e.portion)}${e.grams ? ` · ${fmt(e.grams)} g` : ''}</p>` : ''}
       <div class="btns"><button class="btn" data-act="logAgain">${S.day === S.today ? 'Log again' : 'Copy to today'}</button>
@@ -497,7 +526,7 @@ async function addEntry(e, mine) {
   }
   closeSheet();
   await loadDay(); render();
-  toast(`Added ${fmt(e.kcal)} kcal`);
+  toast(shows('showKcal') ? `Added ${fmt(e.kcal)} kcal` : `Added ${e.name || 'it'}`);
 }
 
 async function savePortion() {
@@ -515,9 +544,10 @@ async function savePortion() {
 }
 
 async function saveQuick() {
-  const kcal = numOr('#qKcal', null);
-  if (kcal == null) { $('#qKcal').focus(); return; }
+  // With calories hidden there's no calories box: the entry is just its name (and any macros shown).
+  const kcal = $('#qKcal') ? numOr('#qKcal', null) : 0;
   const name = $('#qName').value.trim().slice(0, 120);
+  if (kcal == null || (!$('#qKcal') && !name)) { ($('#qKcal') || $('#qName')).focus(); return; }
   const e = { id: newId(), day: S.day, at: at(), name, kcal: Math.round(kcal), source: 'quick' };
   if (draft.barcode) e.barcode = draft.barcode;
   for (const [k, s] of [['p', '#qP'], ['c', '#qC'], ['f', '#qF']]) { const v = numOr(s, null); if (v != null) e[k] = v; }
@@ -561,7 +591,8 @@ async function relog(entries, msg) {
   const copies = await copyToToday(entries);
   S.select = null; S.day = S.today;
   closeSheet(); await loadDay(); render();
-  toast(msg || `Added ${fmt(dayTotals(copies).kcal)} kcal to today`, async () => { for (const c of copies) await S.store.putEntry({ ...c, deleted: true }); await loadDay(); render(); });
+  const ck = nums({ kcal: dayTotals(copies).kcal });
+  toast(msg || (ck ? `Added ${ck} to today` : `Added ${copies.length} to today`), async () => { for (const c of copies) await S.store.putEntry({ ...c, deleted: true }); await loadDay(); render(); });
 }
 
 async function saveEntryAsFood(e) {
@@ -576,7 +607,7 @@ function openSaveMeal(entries) {
   const t = dayTotals(entries);
   openSheet(`${head('Save as meal')}
     <div class="sheet-body">
-      <p class="hint">${entries.map(e => esc(e.name || 'Food')).join(', ')} \u00b7 ${fmt(t.kcal)} kcal</p>
+      <p class="hint">${[entries.map(e => esc(e.name || 'Food')).join(', '), nums({ kcal: t.kcal })].filter(Boolean).join(' · ')}</p>
       <label class="field">Name it<input id="mealName" autofocus autocomplete="off" value="${esc(mealName(entries[0].at))}"></label>
       <button class="btn primary" data-act="saveMealDef">Save meal</button>
     </div>`);
@@ -607,7 +638,7 @@ async function deleteFood(id) {
 
 async function exportBackup() {
   const data = { app: 'CalorieGallery', v: 1, exported: new Date().toISOString(),
-    entries: await S.store.allEntries(), foods: await S.store.allFoods(), prefs: { target: S.prefs.target, tP: S.prefs.tP, tC: S.prefs.tC, tF: S.prefs.tF, macros: S.prefs.macros } };
+    entries: await S.store.allEntries(), foods: await S.store.allFoods(), prefs: { target: S.prefs.target, tP: S.prefs.tP, tC: S.prefs.tC, tF: S.prefs.tF, ...Object.fromEntries(SHOW.map(([k]) => [k, shows(k)])) } };
   const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `calorie-gallery-${S.today}.json` });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -670,6 +701,11 @@ document.addEventListener('click', async ev => {
     case 'saveEdit': return saveEdit();
     case 'delete': return deleteEntry();
     case 'export': return exportBackup();
+    case 'showNone': case 'showAll': {
+      const on = b.dataset.act === 'showAll';
+      for (const [k] of SHOW) { S.prefs[k] = on; await S.store.setPref(k, on); }
+      return render();
+    }
   }
 });
 $('#fab').addEventListener('click', () => openAdd());
@@ -693,7 +729,7 @@ document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.id === 'unit') setUnit(+t.value);
   if (t.dataset.item != null && draft?.mode === 'meal') updateMealLive();
-  if (t.id === 'macros') { S.prefs.macros = t.checked; await S.store.setPref('macros', t.checked); }
+  if (t.dataset.show) { S.prefs[t.dataset.show] = t.checked; await S.store.setPref(t.dataset.show, t.checked); render(); }
   if (t.id === 'importFile' && t.files[0]) { await importBackup(t.files[0]); t.value = ''; }
 });
 
