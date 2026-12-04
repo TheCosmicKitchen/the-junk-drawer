@@ -1,8 +1,10 @@
 // CalorieGallery: screens and events. All numbers come from logic.js; all saving goes through store.js.
 import { dayKey, addDays, dayTotals, scaleFood, searchFoods, weekAverage, tileHue, mergeById, cleanEntry, newId,
-  KEEP_DAYS, oldestKept, keptDays } from './logic.js';
+  KEEP_DAYS, oldestKept, keptDays, emojiFor } from './logic.js';
 import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
+import { startScanner, lookupBarcode } from './scan.js';
+import { validBarcode } from './logic.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -83,11 +85,18 @@ function todayHtml() {
       : `<div class="empty"><b>Nothing on the wall yet</b>Tap + to add what you ate.</div>`}`;
 }
 
+// A card with no photo: the picture is split into one coloured band per matched emoji, with the name across the bottom.
+function emojiTile(name) {
+  const es = emojiFor(name);
+  return `<div class="split" aria-hidden="true">${es.map(x => `<span style="--h:${tileHue(x)}">${x}</span>`).join('')}</div>
+    <span class="label">${esc(name || 'Food')}</span>`;
+}
+
 function cardHtml(e) {
   const time = new Date(e.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return `<button class="card" data-edit="${esc(e.id)}" aria-label="${esc(e.name || 'Food')}, ${fmt(e.kcal)} kcal, ${time}">
-    <div class="pic" style="--h:${tileHue(e.name)}" ${e.photoId ? `data-photo="${esc(e.photoId)}"` : ''}>${esc(e.name || 'Food')}</div>
-    <div class="plaque"><span class="name">${esc(e.name || 'Food')}</span><span class="kc">${fmt(e.kcal)} kcal</span><span class="time">${time}</span></div>
+    <div class="pic" ${e.photoId ? `data-photo="${esc(e.photoId)}"` : ''}>${emojiTile(e.name)}</div>
+    <div class="plaque">${e.photoId ? `<span class="name">${esc(e.name || 'Food')}</span>` : ''}<span class="kc">${fmt(e.kcal)} kcal</span><span class="time">${time}</span></div>
   </button>`;
 }
 
@@ -122,7 +131,7 @@ async function historyHtml() {
       const es = (byDay[d] || []).sort((a, b) => a.at - b.at), t = totals[d];
       return `<li><button data-day="${d}">
         <span class="when">${esc(dayLabel(d))}<small>${t ? `${t.count} item${t.count === 1 ? '' : 's'}` : 'Nothing logged'}</small></span>
-        <span class="thumbs">${es.slice(0, 4).map(e => `<i style="--h:${tileHue(e.name)}" ${e.photoId ? `data-thumb="${esc(e.photoId)}"` : ''}></i>`).join('')}</span>
+        <span class="thumbs">${es.slice(0, 4).map(e => { const x = emojiFor(e.name, 1)[0]; return `<i style="--h:${tileHue(x)}" ${e.photoId ? `data-thumb="${esc(e.photoId)}"` : ''}>${x}</i>`; }).join('')}</span>
         <span class="v ${t ? '' : 'none'}">${t ? fmt(t.kcal) : '—'}</span>
       </button></li>`;
     }).join('')}</ul>
@@ -159,6 +168,7 @@ function settingsHtml() {
       <p>Calorie numbers are estimates. This isn’t medical or diet advice.</p>
       <p>Food data: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> (public domain)${m ? `, ${S.usda.length.toLocaleString()} foods, built ${esc(m.built)}` : ''}.
         ${m?.sample ? '<br><strong>Prototype:</strong> this is a small sample list with approximate values, until the full USDA list is generated.' : ''}</p>
+      <p>Scanned products: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. Contains data from Open Food Facts, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. Only the barcode number is sent, once per scan.</p>
       <p>Free and open source. <a href="https://github.com/TheCosmicKitchen/the-junk-drawer" target="_blank" rel="noopener">Source on GitHub</a>.</p>
     </div>`;
 }
@@ -169,8 +179,8 @@ const sheet = $('#sheet');
 let draft = null;   // what the sheet is working on
 
 function openSheet(html) { sheet.innerHTML = html; if (!sheet.open) sheet.showModal(); sheet.querySelector('[autofocus]')?.focus(); }
-function closeSheet() { sheet.close(); draft = null; }
-sheet.addEventListener('close', () => { draft = null; });
+function closeSheet() { sheet.close(); }
+sheet.addEventListener('close', () => { stopCamera(); draft = null; });
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 
 const head = (title, back) => `<div class="sheet-head">${back ? `<button class="iconbtn" data-act="back" aria-label="Back">‹</button>` : ''}<h2 id="sheetTitle">${esc(title)}</h2><button class="iconbtn" data-act="close" aria-label="Close">×</button></div>`;
@@ -180,7 +190,7 @@ function openAdd(q = '') {
   openSheet(`${head('Add food')}
     <div class="sheet-body">
       <label class="field search">Search foods<input type="search" id="q" autofocus autocomplete="off" placeholder="banana, rice, chicken breast…" value="${esc(q)}"></label>
-      <div class="btns"><button class="btn grow" data-act="quick">Quick add calories</button></div>
+      <div class="btns"><button class="btn grow" data-act="scan">Scan barcode</button><button class="btn grow" data-act="quick">Quick add calories</button></div>
       <div id="results"></div>
     </div>`);
   showResults(q);
@@ -210,8 +220,12 @@ function resultHtml({ food, own }) {
 function pickFood(id) {
   const own = S.mine.find(f => f.id === id);
   const food = own || S.usda.find(f => f.id === id);
-  if (!food) return;
-  draft = { mode: 'portion', food, own: !!own, qty: 1, grams: own ? 0 : (food.portions[0]?.grams || 100), portion: own ? food.serving : (food.portions[0]?.label || '100 g'), photo: null };
+  if (food) showFood(food, !!own);
+}
+
+// The portion sheet for one food: built-in (per 100 g), scanned (per 100 g) or yours (per serving).
+function showFood(food, own) {
+  draft = { mode: 'portion', food, own, qty: 1, grams: own ? 0 : (food.portions[0]?.grams || 100), portion: own ? food.serving : (food.portions[0]?.label || '100 g'), photo: null };
   const opts = own ? '' : [...food.portions, { label: '100 g', grams: 100 }].map((p, i) =>
     `<option value="${i}">${esc(p.label)}${p.label === '100 g' ? '' : ` (${fmt(p.grams)} g)`}</option>`).join('') + `<option value="g">Grams…</option>`;
   openSheet(`${head(food.name, true)}
@@ -222,6 +236,7 @@ function pickFood(id) {
         <div class="stepper"><button data-act="minus" aria-label="Less">−</button><input type="number" inputmode="decimal" min="0" step="0.25" id="qty" value="1"><button data-act="plus" aria-label="More">+</button></div>
       </div>
       <div class="live" id="live"></div>
+      ${food.url ? `<p class="hint">From <a href="${esc(food.url)}" target="_blank" rel="noopener">Open Food Facts</a>. Numbers there are added by volunteers, so check they look right.</p>` : ''}
       ${photoPickHtml()}
       ${own ? '' : `<label class="check"><input type="checkbox" id="saveMine"> Save to your foods</label>`}
       <button class="btn primary" data-act="savePortion">Add to ${esc(dayLabel(S.day).toLowerCase() === 'today' ? 'today' : dayLabel(S.day))}</button>
@@ -245,16 +260,17 @@ const photoPickHtml = (has = '') => `<div class="photo-pick">
   <label class="btn">${has ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" capture="environment" id="photo" class="sr"></label>
   <span class="hint">Optional. Stays on this device.</span></div>`;
 
-function openQuick() {
-  draft = { mode: 'quick', photo: null };
-  openSheet(`${head('Quick add', true)}
+function openQuick(barcode = '') {
+  draft = { mode: 'quick', photo: null, barcode };
+  openSheet(`${head(barcode ? 'New product' : 'Quick add', true)}
     <div class="sheet-body">
+      ${barcode ? `<p class="hint">Open Food Facts doesn\u2019t have calories for ${esc(barcode)}. Add it once from the label and it\u2019s remembered for next time.</p>` : ''}
       <label class="field">What was it? (optional)<input id="qName" autocomplete="off" placeholder="Lunch"></label>
       <label class="field">Calories<input type="number" inputmode="numeric" min="0" id="qKcal" autofocus placeholder="About how many?"></label>
       ${S.prefs.macros ? `<div class="row"><label class="field">Protein g<input type="number" inputmode="decimal" min="0" id="qP"></label>
         <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF"></label></div>` : ''}
       ${photoPickHtml()}
-      <label class="check"><input type="checkbox" id="saveMine"> Save to your foods</label>
+      <label class="check"><input type="checkbox" id="saveMine" ${barcode ? 'checked' : ''}> Save to your foods</label>
       <button class="btn primary" data-act="saveQuick">Add</button>
     </div>`);
 }
@@ -270,10 +286,64 @@ async function openEdit(id) {
       <label class="field">Calories<input type="number" inputmode="numeric" min="0" id="qKcal" value="${e.kcal}"></label>
       ${S.prefs.macros ? `<div class="row"><label class="field">Protein g<input type="number" inputmode="decimal" min="0" id="qP" value="${e.p ?? ''}"></label>
         <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC" value="${e.c ?? ''}"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF" value="${e.f ?? ''}"></label></div>` : ''}
+      ${e.source?.startsWith('off:') ? `<p class="hint">From <a href="https://world.openfoodfacts.org/product/${esc(e.source.slice(4))}" target="_blank" rel="noopener">Open Food Facts</a></p>` : ''}
       ${e.portion ? `<p class="hint">${esc(e.portion)}${e.grams ? ` · ${fmt(e.grams)} g` : ''}</p>` : ''}
       ${photoPickHtml(url ? `<img src="${url}" alt="">` : '')}
       <div class="btns"><button class="btn danger" data-act="delete">Delete</button><button class="btn primary grow" data-act="saveEdit">Save</button></div>
     </div>`);
+}
+
+// ---------- barcode ----------
+
+let stopCam = null;
+function stopCamera() { if (stopCam) { stopCam(); stopCam = null; } }
+
+async function openScan() {
+  draft = { mode: 'scan' };
+  openSheet(`${head('Scan barcode', true)}
+    <div class="sheet-body">
+      <div class="viewfinder"><video id="cam" playsinline muted></video><i aria-hidden="true"></i></div>
+      <p class="hint" id="scanMsg">Point the camera at the barcode.</p>
+      <div class="row"><label class="field">Or type the number<input id="code" inputmode="numeric" autocomplete="off" placeholder="e.g. 0123456789012"></label>
+        <button class="btn" data-act="lookup" style="flex:none">Look up</button></div>
+    </div>`);
+  try {
+    stopCam = await startScanner($('#cam'), code => { stopCam = null; findBarcode(code); });
+    if (draft?.mode !== 'scan') stopCamera();   // the sheet closed while the camera was starting
+  } catch (err) {
+    const m = $('#scanMsg');
+    if (m) m.textContent = err?.name === 'NotAllowedError' ? 'Camera permission was refused. Type the number instead.'
+      : err?.name === 'NotFoundError' ? 'No camera found. Type the number instead.' : 'The camera couldn\u2019t start. Type the number instead.';
+    $('.viewfinder')?.setAttribute('hidden', '');
+  }
+}
+
+function lookupTyped() {
+  const code = $('#code').value.replace(/\D/g, '');
+  if (!validBarcode(code)) { $('#scanMsg').textContent = 'That doesn\u2019t look like a barcode. Check the digits under the bars.'; return; }
+  stopCamera();
+  findBarcode(code);
+}
+
+// Your own food with this barcode first, then what we saw last time, then one request to Open Food Facts.
+async function findBarcode(code) {
+  const mine = S.mine.find(f => f.barcode === code);
+  if (mine) return showFood(mine, true);
+  const cached = await S.store.getScan(code);
+  if (cached) return cached.food ? showFood(cached.food, false) : openQuick(code);
+  const msg = $('#scanMsg');
+  if (msg) msg.textContent = `Looking up ${code}\u2026`;
+  try {
+    const food = await lookupBarcode(code);
+    await S.store.putScan(code, food);
+    if (draft?.mode !== 'scan') return;   // closed while looking up
+    food ? showFood(food, false) : openQuick(code);
+  } catch (err) {
+    if (!$('#scanMsg')) return;
+    $('#scanMsg').textContent = err.busy ? 'Open Food Facts is busy. Try again in a minute.'
+      : navigator.onLine === false ? 'You\u2019re offline. Scanning needs a connection the first time.' : 'The lookup didn\u2019t work. Try again, or use Quick add.';
+    $('#code').value = code;
+  }
 }
 
 // Shrinks a picked photo to 512 px on its longest side, as WebP where the browser can make it.
@@ -320,7 +390,7 @@ async function savePortion() {
   if (!d.own) { e.grams = n.grams; e.portion = `${+d.qty === 1 ? '' : d.qty + ' × '}${d.portion}`; }
   let mine = null;
   if (d.own) mine = d.food;
-  else if ($('#saveMine')?.checked) mine = { id: 'mine:' + newId(), name: d.food.name, kcal: n.kcal, p: n.p, f: n.f, c: n.c, serving: e.portion || '1 serving', from: d.food.id };
+  else if ($('#saveMine')?.checked) mine = { id: 'mine:' + newId(), name: d.food.name, kcal: n.kcal, p: n.p, f: n.f, c: n.c, serving: e.portion || '1 serving', from: d.food.id, ...(d.food.barcode ? { barcode: d.food.barcode } : {}) };
   if (mine && !d.own) e.source = mine.id;
   await addEntry(e, mine);
 }
@@ -330,10 +400,12 @@ async function saveQuick() {
   if (kcal == null) { $('#qKcal').focus(); return; }
   const name = $('#qName').value.trim().slice(0, 120);
   const e = { id: newId(), day: S.day, at: at(), name, kcal: Math.round(kcal), source: 'quick' };
+  if (draft.barcode) e.barcode = draft.barcode;
   for (const [k, s] of [['p', '#qP'], ['c', '#qC'], ['f', '#qF']]) { const v = numOr(s, null); if (v != null) e[k] = v; }
   let mine = null;
   if ($('#saveMine').checked) {
     mine = { id: 'mine:' + newId(), name: name || 'My food', kcal: e.kcal, p: e.p || 0, f: e.f || 0, c: e.c || 0, serving: '1 serving' };
+    if (draft.barcode) mine.barcode = draft.barcode;
     e.source = mine.id;
   }
   await addEntry(e, mine);
@@ -399,8 +471,10 @@ document.addEventListener('click', async ev => {
     case 'prev': S.day = addDays(S.day, -1); await loadDay(); return render();
     case 'next': S.day = addDays(S.day, 1); await loadDay(); return render();
     case 'close': return closeSheet();
-    case 'back': return openAdd();
+    case 'back': stopCamera(); return openAdd();
     case 'quick': return openQuick();
+    case 'scan': return openScan();
+    case 'lookup': return lookupTyped();
     case 'minus': case 'plus': {
       // Whole steps above 1, quarter steps below it (half a banana, a quarter of a pizza).
       const q = $('#qty'), v = +q.value || 0, up = b.dataset.act === 'plus';
@@ -447,6 +521,7 @@ document.addEventListener('change', async ev => {
 document.addEventListener('keydown', ev => {
   if (ev.key !== 'Enter' || !sheet.open) return;
   if (ev.target.id === 'q') { sheet.querySelector('[data-pick]')?.click(); }
+  else if (ev.target.id === 'code') lookupTyped();
   else if (draft?.mode === 'quick' && ev.target.tagName === 'INPUT') saveQuick();
 });
 

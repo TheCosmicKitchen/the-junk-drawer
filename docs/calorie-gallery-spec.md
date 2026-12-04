@@ -59,7 +59,7 @@ Soft delete only (`deleted: true`), plus an Undo toast. Photos are never uploade
 
 ### Screens
 
-1. **Today**: date header with ‹ › arrows, the day's total (and protein if macros are on), and a grid of meal
+1. **Today**: date header with ‹ › arrows (cards with no photo show the name split into matched food emoji, one coloured band each, e.g. 🥣🍌 for "Oatmeal with banana"), the day's total (and protein if macros are on), and a grid of meal
    cards (photo, or a coloured tile with the name; kcal under it). Tap a card to edit or delete it. A big **+** button.
 2. **Add sheet**:
    - A search box. Your foods rank first, then recent items, then USDA. Match on name words. Show kcal per the default portion.
@@ -100,7 +100,7 @@ The service worker caches the shell and `foods.json` (versioned by `v`). The app
 ## v1: barcode scanning
 
 - A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
-  otherwise the ZXing browser library (Apache-2.0, vendored, loaded only when needed). There is always a "type the
+  otherwise the `barcode-detector` polyfill (MIT, ZXing in WebAssembly; 3.2.5 from jsDelivr, loaded only on the first scan). There is always a "type the
   number" box.
 - Lookup (API **v3**, current; v2 is deprecated):
   `GET https://world.openfoodfacts.org/api/v3/product/<code>?fields=product_name,brands,nutriments,serving_size,serving_quantity`.

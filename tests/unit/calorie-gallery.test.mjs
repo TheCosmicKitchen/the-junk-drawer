@@ -63,3 +63,39 @@ test('imported entries are checked: known fields only, sane numbers', () => {
   const e = cleanEntry({ id: 'x', day: '2026-12-01', kcal: '250', p: 'junk', c: 30, evil: '<script>', name: 'Toast' });
   assert.deepEqual(e, { id: 'x', day: '2026-12-01', at: 0, name: 'Toast', kcal: 250, source: 'quick', c: 30 });
 });
+
+test('a meal name splits into matched emoji, two-word foods first', async () => {
+  const { emojiFor } = await import('../../calorie-gallery/logic.js');
+  assert.deepEqual(emojiFor('Oatmeal with banana'), ['🥣', '🍌']);
+  assert.deepEqual(emojiFor('Peanut butter toast'), ['🥜', '🍞']);
+  assert.deepEqual(emojiFor('Salmon, potatoes, broccoli'), ['🐟', '🥔', '🥦']);
+  assert.deepEqual(emojiFor('Strawberries, raw'), ['🍓']);
+  assert.deepEqual(emojiFor('Lunch'), ['🍽️']);
+  assert.equal(emojiFor('Chicken rice bowl with egg and cheese', 3).length, 3);
+});
+
+test('barcodes need the right length and check digit', async () => {
+  const { validBarcode } = await import('../../calorie-gallery/logic.js');
+  assert.ok(validBarcode('3017620422003'));    // EAN-13 (Nutella)
+  assert.ok(validBarcode('036000291452'));     // UPC-A
+  assert.ok(validBarcode('96385074'));         // EAN-8
+  assert.ok(!validBarcode('3017620422004'));   // wrong check digit
+  assert.ok(!validBarcode('1234'));
+  assert.ok(!validBarcode('30176204220a3'));
+});
+
+test('an Open Food Facts product becomes a per-100 g food', async () => {
+  const { foodFromOff } = await import('../../calorie-gallery/logic.js');
+  const f = foodFromOff({ product: { product_name: 'Nutella', brands: 'Ferrero, Nutella', serving_size: '15 g', serving_quantity: 15,
+    nutriments: { 'energy-kcal_100g': 539, proteins_100g: 6.3, fat_100g: 30.9, carbohydrates_100g: 57.5 } } }, '3017620422003');
+  assert.equal(f.name, 'Nutella (Ferrero)');
+  assert.equal(f.id, 'off:3017620422003');
+  assert.deepEqual([f.kcal, f.p, f.f, f.c], [539, 6.3, 30.9, 57.5]);
+  assert.deepEqual(f.portions, [{ label: '15 g', grams: 15 }]);
+  // Brand already in the name isn't repeated; kJ is converted when kcal is missing.
+  const g = foodFromOff({ product: { product_name: 'Nutella spread', brands: 'Nutella', nutriments: { energy_100g: 2252 } } }, '1');
+  assert.equal(g.name, 'Nutella spread');
+  assert.equal(g.kcal, 538);
+  assert.equal(foodFromOff({ product: { product_name: 'Water', nutriments: {} } }, '2'), null);
+  assert.equal(foodFromOff({}, '3'), null);
+});
