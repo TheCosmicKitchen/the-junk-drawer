@@ -1,8 +1,8 @@
 // Keeps the app and the food list on the phone so it opens with no signal.
 // Stale-while-revalidate: answer from the cache, then refresh it in the background.
-const CACHE = 'calorie-gallery-v3';
+const CACHE = 'calorie-gallery-v4';
 const SCOPE = new URL('./', self.location).href;
-const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'foods.js', 'scan.js', 'data/foods.json', 'icon.svg', 'manifest.webmanifest']
+const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'foods.js', 'scan.js', 'data/foods.json', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'manifest.webmanifest']
   .map(p => new URL(p, SCOPE).href);
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));

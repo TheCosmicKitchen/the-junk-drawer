@@ -1,10 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>CalorieGallery: a drumstick hanging in a gallery frame</title>
+  <defs>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6a456"/><stop offset=".5" stop-color="#b07a32"/><stop offset="1" stop-color="#8a5a22"/>
+    </linearGradient>
+    <linearGradient id="bevel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7a4e1c"/><stop offset="1" stop-color="#e3b66a"/>
+    </linearGradient>
+    <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3d9c2"/><stop offset="1" stop-color="#e8c3a4"/>
+    </linearGradient>
+    <radialGradient id="meat" cx=".38" cy=".32" r=".8">
+      <stop offset="0" stop-color="#e9a04a"/><stop offset=".55" stop-color="#c4682a"/><stop offset="1" stop-color="#8f4419"/>
+    </radialGradient>
+  </defs>
+
+  <!-- the wall -->
   <rect width="512" height="512" rx="112" fill="#f6f1e8"/>
-  <rect x="96" y="96" width="320" height="320" rx="18" fill="#2f2a24"/>
-  <rect x="122" y="122" width="268" height="268" rx="8" fill="#efe6d4"/>
-  <circle cx="256" cy="262" r="96" fill="#fffdf8" stroke="#d9cdb6" stroke-width="10"/>
-  <circle cx="256" cy="262" r="58" fill="#e9b98f"/>
-  <circle cx="232" cy="246" r="16" fill="#b5532f"/>
-  <circle cx="276" cy="276" r="20" fill="#7a9a4e"/>
-  <circle cx="270" cy="238" r="10" fill="#e07a52"/>
+
+  <!-- nail and hanging wire -->
+  <path d="M256 58 L132 112 M256 58 L380 112" stroke="#6f675d" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <circle cx="256" cy="56" r="11" fill="#6f675d"/>
+  <circle cx="253" cy="53" r="4" fill="#a59c90"/>
+
+  <!-- shadow on the wall -->
+  <rect x="94" y="116" width="336" height="336" rx="10" fill="#2f2a24" opacity=".14"/>
+
+  <!-- the frame: wood, an inner bevel, the mat, the picture -->
+  <rect x="84" y="104" width="336" height="336" rx="10" fill="url(#wood)"/>
+  <rect x="84" y="104" width="336" height="336" rx="10" fill="none" stroke="#6e4524" stroke-width="4"/>
+  <rect x="116" y="136" width="272" height="272" rx="4" fill="url(#bevel)"/>
+  <rect x="122" y="142" width="260" height="260" rx="2" fill="#fffdf8"/>
+  <rect x="146" y="166" width="212" height="212" fill="url(#wall)"/>
+  <rect x="146" y="166" width="212" height="212" fill="none" stroke="#d9cdb6" stroke-width="3"/>
+
+  <!-- the drumstick, at a jaunty angle -->
+  <ellipse cx="246" cy="350" rx="70" ry="8" fill="#8f4419" opacity=".14"/>
+  <g transform="translate(250 276) rotate(-38)">
+    <!-- bone: shaft and two knobs -->
+    <rect x="46" y="-10" width="50" height="20" rx="9" fill="#fbf6ec" stroke="#d8ccb8" stroke-width="3"/>
+    <circle cx="98" cy="-13" r="14" fill="#fbf6ec" stroke="#d8ccb8" stroke-width="3"/>
+    <circle cx="98" cy="13" r="14" fill="#fbf6ec" stroke="#d8ccb8" stroke-width="3"/>
+    <rect x="86" y="-8" width="14" height="16" fill="#fbf6ec"/>
+    <!-- meat -->
+    <path d="M-74 0 C-74 -56 -22 -66 18 -38 C36 -25 46 -16 58 -12 L58 12 C46 16 36 25 18 38 C-22 66 -74 56 -74 0 Z"
+          fill="url(#meat)" stroke="#7a3a14" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-58 -18 C-50 -38 -26 -46 -6 -40" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".3"/>
+    <circle cx="-8" cy="14" r="3.5" fill="#8f4419" opacity=".45"/>
+    <circle cx="-30" cy="24" r="3" fill="#8f4419" opacity=".45"/>
+    <circle cx="10" cy="-6" r="2.5" fill="#8f4419" opacity=".4"/>
+  </g>
+
+  <!-- the little plaque under the picture -->
+  <rect x="216" y="416" width="72" height="14" rx="3" fill="#efe6d4" stroke="#b9a988" stroke-width="2"/>
 </svg>

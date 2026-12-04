@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
   :root {
     --wall: #f6f1e8; --paper: #fffdf8; --ink: #23201c; --muted: #6f675d; --line: #e4dccd;
@@ -36,6 +37,7 @@
   header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--wall) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
   header.top .wrap { display: flex; align-items: center; gap: 8px; height: 56px; }
   .brand { font-weight: 700; letter-spacing: .01em; margin-right: auto; font-family: Georgia, "Times New Roman", serif; font-size: 19px; }
+  .brand .logo { width: 28px; height: 28px; vertical-align: -7px; margin-right: 8px; }
   .brand em { color: var(--accent); font-style: normal; }
   .demo-pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
   .demo-pill.beta { background: none; color: var(--muted); border: 1px solid var(--line); }
@@ -206,7 +208,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><span class="brand">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span><span class="demo-pill beta" title="Still being tested: back up anything you want to keep">Beta</span></div></header>
+<header class="top"><div class="wrap"><span class="brand"><img src="icon.svg" alt="" class="logo">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span><span class="demo-pill beta" title="Still being tested: back up anything you want to keep">Beta</span></div></header>
 <main class="wrap" id="main" aria-live="polite"></main>
 <button class="fab" id="fab" aria-label="Add food">+</button>
 <div class="selbar" id="selbar" hidden></div>
