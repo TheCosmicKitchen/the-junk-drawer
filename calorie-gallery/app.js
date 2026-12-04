@@ -37,7 +37,26 @@ async function start() {
   render();
   loadFoods().then(f => { S.usda = f.foods; S.foodsMeta = f.meta; if (S.view === 'settings') render(); })
     .catch(() => toast('Couldn’t load the food list. Quick add still works.'));
-  if ('serviceWorker' in navigator && !demo) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !demo) watchForUpdates();
+  // Ask the browser to keep this app's data instead of clearing it when the phone runs low on space.
+  if (!demo) navigator.storage?.persist?.().catch(() => {});
+  if (sessionStorage.getItem('cg-updated')) { sessionStorage.removeItem('cg-updated'); toast('Updated to the latest version'); }
+}
+
+// Updates apply by themselves. A new version downloads in the background; when it takes over, the app reloads
+// once to run it. If a sheet is open (something half typed), it waits until the sheet closes. Phones often
+// resume the app instead of starting it, so it also checks for a new version each time it comes back on screen.
+function watchForUpdates() {
+  const sw = navigator.serviceWorker, hadOne = !!sw.controller;
+  let reg = null, waiting = false, done = false;
+  const reload = () => { if (done) return; done = true; sessionStorage.setItem('cg-updated', '1'); location.reload(); };
+  sw.register('sw.js').then(r => { reg = r; }).catch(() => {});
+  sw.addEventListener('controllerchange', () => {
+    if (!hadOne) return;   // the first install: this page already runs the newest code
+    if (sheet.open) waiting = true; else reload();
+  });
+  sheet.addEventListener('close', () => { if (waiting) reload(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
 }
 
 async function loadDay() { S.entries = (await S.store.entriesOn(S.day)).filter(e => !e.deleted).sort((a, b) => a.at - b.at); }
@@ -212,6 +231,7 @@ function settingsHtml() {
     <div class="panel">
       <h2>Your data</h2>
       <p>Everything stays on this device. Nothing is sent anywhere, and there is no account. The last ${KEEP_DAYS} days are kept; older days are cleared automatically.</p>
+      <p><strong>Removing CalorieGallery from your home screen deletes your log.</strong> Export a backup first, then Import it after adding the app again. You never need to reinstall to get updates: they arrive on their own.</p>
       <p>Last backup: ${esc(last)}. A backup has your entries and your foods, not photos.</p>
       <div class="btns"><button class="btn" data-act="export">Export backup</button>
         <label class="btn" style="text-align:center">Import backup<input type="file" accept="application/json,.json" id="importFile" class="sr"></label></div>
@@ -426,8 +446,10 @@ async function openScan() {
     if (draft?.mode !== 'scan') stopCamera();   // the sheet closed while the camera was starting
   } catch (err) {
     const m = $('#scanMsg');
-    if (m) m.textContent = err?.name === 'NotAllowedError' ? 'Camera permission was refused. Type the number instead.'
-      : err?.name === 'NotFoundError' ? 'No camera found. Type the number instead.' : 'The camera couldn\u2019t start. Type the number instead.';
+    const why = ` (${err?.name || 'Error'}${err?.message ? ': ' + String(err.message).slice(0, 80) : ''})`;
+    if (m) m.textContent = (err?.name === 'NotAllowedError'
+      ? 'Camera access is off for this app. Allow the camera in your phone\u2019s settings, close the app and open it again. Or type the number below.'
+      : err?.name === 'NotFoundError' ? 'No camera found. Type the number instead.' : 'The camera couldn\u2019t start. Type the number instead.') + why;
     $('.viewfinder')?.setAttribute('hidden', '');
   }
 }
