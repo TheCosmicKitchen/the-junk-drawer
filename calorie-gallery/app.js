@@ -155,6 +155,7 @@ function settingsHtml() {
     </div>
     <div class="panel">
       <h2>About</h2>
+      <p><strong>Beta.</strong> Still being tested, and things may change. Export a backup of anything you want to keep.</p>
       <p>Calorie numbers are estimates. This isn’t medical or diet advice.</p>
       <p>Food data: <a href="https://fdc.nal.usda.gov/" target="_blank" rel="noopener">USDA FoodData Central</a> (public domain)${m ? `, ${S.usda.length.toLocaleString()} foods, built ${esc(m.built)}` : ''}.
         ${m?.sample ? '<br><strong>Prototype:</strong> this is a small sample list with approximate values, until the full USDA list is generated.' : ''}</p>

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>CalorieGallery</title>
 <meta name="description" content="A free calorie log that stays on your phone. Your day as a gallery of meals.">
+<meta name="robots" content="noindex"><!-- beta: reachable by link, kept out of search until it's ready -->
 <meta name="theme-color" content="#f6f1e8" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1b1916" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
@@ -37,6 +38,7 @@
   .brand { font-weight: 700; letter-spacing: .01em; margin-right: auto; font-family: Georgia, "Times New Roman", serif; font-size: 19px; }
   .brand em { color: var(--accent); font-style: normal; }
   .demo-pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
+  .demo-pill.beta { background: none; color: var(--muted); border: 1px solid var(--line); }
 
   .daynav { display: flex; align-items: center; justify-content: space-between; margin: 16px 0 8px; }
   .daynav h1 { font-size: 20px; margin: 0; font-family: Georgia, serif; font-weight: 600; }
@@ -143,7 +145,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><span class="brand">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span></div></header>
+<header class="top"><div class="wrap"><span class="brand">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span><span class="demo-pill beta" title="Still being tested: back up anything you want to keep">Beta</span></div></header>
 <main class="wrap" id="main" aria-live="polite"></main>
 <button class="fab" id="fab" aria-label="Add food">+</button>
 <nav class="tabs" aria-label="Screens"><div class="wrap">
