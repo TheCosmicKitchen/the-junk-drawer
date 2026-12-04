@@ -13,7 +13,7 @@ const demo = new URLSearchParams(location.search).has('demo');
 
 const S = {
   store: null, view: 'today', day: dayKey(), today: dayKey(),
-  usda: [], foodsMeta: null, mine: [], entries: [], prefs: { target: 0, macros: false, lastBackup: 0 },
+  usda: [], foodsMeta: null, mine: [], entries: [], prefs: { target: 0, macros: true, lastBackup: 0 },   // protein, carbs and fat shown unless switched off
   photoUrls: new Map(),
 };
 

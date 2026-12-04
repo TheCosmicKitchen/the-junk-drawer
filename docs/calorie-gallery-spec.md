@@ -53,7 +53,7 @@ Plain JS modules with no build step, like `lift/`. Add a card to the root `index
 | `entries` | `id` (random) | `day` (YYYY-MM-DD, local), `at` (ms), `name`, `kcal`, `p`, `f`, `c` (optional), `grams?`, `portion?`, `source` (`usda:<fdcId>` / `mine:<id>` / `quick` / `off:<barcode>`), `photoId?`, `deleted?` |
 | `foods` | `id` | your own foods: `name`, `kcal`, `p`, `f`, `c` per serving, `serving` label, `uses`, `lastUsed` |
 | `photos` | `id` | Blob (WebP or JPEG, longest side 512 px) |
-| `prefs` | key | `target` (off by default), `showMacros`, `lastBackup` |
+| `prefs` | key | `target` (off by default), `macros` (on by default: calories, protein, carbs and fat are what we track), `lastBackup` |
 
 Soft delete only (`deleted: true`), plus an Undo toast. Photos are never uploaded anywhere.
 
