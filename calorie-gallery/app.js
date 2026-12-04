@@ -1,7 +1,7 @@
 // CalorieGallery: screens and events. All numbers come from logic.js; all saving goes through store.js.
 import { dayKey, addDays, dayTotals, scaleFood, searchFoods, weekAverage, tileHue, mergeById, cleanEntry, newId,
   KEEP_DAYS, oldestKept, keptDays, emojiFor,
-  copyEntry, mealName, mealFromEntries, entriesFromMeal, recentItems, cleanFood, ring } from './logic.js';
+  copyEntry, mealName, mealFromEntries, entriesFromMeal, recentItems, cleanFood, ring, prepOf, variants, parseAmount, OZ } from './logic.js';
 import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
 import { startScanner, lookupBarcode } from './scan.js';
@@ -272,7 +272,8 @@ function showResults(q) {
 function resultHtml({ food, own }) {
   const k = own ? `${fmt(food.kcal)} kcal / ${esc(food.serving)}` : food.portions[0]
     ? `${fmt(scaleFood(food, food.portions[0].grams).kcal)} kcal / ${esc(food.portions[0].label)}` : `${fmt(food.kcal)} kcal / 100 g`;
-  return `<li><button data-pick="${esc(food.id)}"><span class="n">${esc(food.name)}${own ? `<span class="tag">${food.kind === 'meal' ? 'meal' : 'yours'}</span>` : ''}</span><span class="k">${k}</span></button></li>`;
+  const pr = own ? null : prepOf(food.name);
+  return `<li><button data-pick="${esc(food.id)}"><span class="n">${esc(food.name)}${pr ? `<span class="tag prep-${pr.key}">${pr.label}</span>` : ''}${own ? `<span class="tag">${food.kind === 'meal' ? 'meal' : 'yours'}</span>` : ''}</span><span class="k">${k}</span></button></li>`;
 }
 
 function pickFood(id) {
@@ -311,16 +312,30 @@ async function saveMeal() {
 }
 
 // The portion sheet for one food: built-in (per 100 g), scanned (per 100 g) or yours (per serving).
+// One amount box (1.5, 1/2, 1 1/2 all work) and a unit: the food's portions, or a weight in g or oz.
+const portionUnits = food => [...food.portions.map(p => ({ label: p.label, grams: p.grams })),
+  { label: 'g', grams: 1, weight: true }, { label: 'oz', grams: OZ, weight: true }];
+const unitName = u => u.weight ? u.label : u.label.replace(/^1 /, '');
+
 function showFood(food, own) {
-  draft = { mode: 'portion', food, own, qty: 1, grams: own ? 0 : (food.portions[0]?.grams || 100), portion: own ? food.serving : (food.portions[0]?.label || '100 g'), photo: null };
-  const opts = own ? '' : [...food.portions, { label: '100 g', grams: 100 }].map((p, i) =>
-    `<option value="${i}">${esc(p.label)}${p.label === '100 g' ? '' : ` (${fmt(p.grams)} g)`}</option>`).join('') + `<option value="g">Grams…</option>`;
+  const units = own ? [{ label: food.serving || '1 serving', grams: 0 }] : portionUnits(food);
+  const unit = own || food.portions.length ? 0 : units.findIndex(u => u.label === 'g');
+  draft = { mode: 'portion', food, own, units, unit, amount: units[unit].weight ? 100 : 1, photo: null };
+  const pr = own ? null : prepOf(food.name);
+  const vs = own ? [] : variants(food, S.usda);
   openSheet(`${head(food.name, true)}
     <div class="sheet-body">
-      ${own ? `<p class="hint">${fmt(food.kcal)} kcal per ${esc(food.serving)}</p>` : `<label class="field">Portion<select id="portion">${opts}</select></label>
-      <label class="field" id="gramsField" hidden>Grams<input type="number" inputmode="decimal" min="0" id="grams" value="${draft.grams}"></label>`}
-      <div class="field">How many
-        <div class="stepper"><button data-act="minus" aria-label="Less">−</button><input type="number" inputmode="decimal" min="0" step="0.25" id="qty" value="1"><button data-act="plus" aria-label="More">+</button></div>
+      ${vs.length ? `<div class="variants" role="group" aria-label="How it was prepared">${vs.map(v =>
+        `<button data-variant="${esc(v.food.id)}" class="${v.food.id === food.id ? 'on' : ''}" aria-pressed="${v.food.id === food.id}">${v.label}<small>${fmt(v.food.kcal)} kcal / 100 g</small></button>`).join('')}</div>`
+        : pr ? `<p class="hint"><span class="tag prep-${pr.key}">${pr.label}</span></p>` : ''}
+      ${pr?.key === 'dry' ? `<p class="hint">Weighed dry, before cooking. Cooked, it weighs about 2 to 3 times as much.</p>` : ''}
+      ${own ? `<p class="hint">${fmt(food.kcal)} kcal per ${esc(food.serving)}</p>` : ''}
+      <div class="field">Amount
+        <div class="amount">
+          <div class="stepper"><button data-act="minus" aria-label="Less">−</button><input type="text" inputmode="decimal" id="amount" value="${draft.amount}" aria-label="Amount" autocomplete="off"><button data-act="plus" aria-label="More">+</button></div>
+          ${own ? `<span class="unit-own">${esc(unitName(units[0]))}</span>` : `<select id="unit" aria-label="Unit">${units.map((u, i) =>
+            `<option value="${i}"${i === unit ? ' selected' : ''}>${esc(unitName(u))}${u.weight ? '' : ` (${fmt(u.grams)} g)`}</option>`).join('')}</select>`}
+        </div>
       </div>
       <div class="live" id="live"></div>
       ${food.url ? `<p class="hint">From <a href="${esc(food.url)}" target="_blank" rel="noopener">Open Food Facts</a>. Numbers there are added by volunteers, so check they look right.</p>` : ''}
@@ -331,15 +346,32 @@ function showFood(food, own) {
   updateLive();
 }
 
+// What the amount box means right now: grams eaten, and the words for the log ("1.5 cup", "150 g", "2 × 1 bar").
 function portionNumbers() {
-  const d = draft, q = Math.max(0, +d.qty || 0);
+  const d = draft, q = Math.max(0, d.amount || 0), u = d.units[d.unit];
   if (d.own) return { kcal: Math.round(d.food.kcal * q), p: +(d.food.p * q).toFixed(1), f: +(d.food.f * q).toFixed(1), c: +(d.food.c * q).toFixed(1) };
-  return { ...scaleFood(d.food, d.grams * q), grams: Math.round(d.grams * q) };
+  const grams = u.grams * q;
+  return { ...scaleFood(d.food, grams), grams: Math.round(grams) };
+}
+function portionLabel() {
+  const d = draft, q = +(+d.amount).toFixed(2), u = d.units[d.unit];
+  if (u.weight) return `${q} ${u.label}`;
+  if (q === 1) return u.label;
+  return /^1 /.test(u.label) ? `${q} ${u.label.slice(2)}` : `${q} × ${u.label}`;
 }
 
 function updateLive() {
   const n = portionNumbers();
   $('#live').innerHTML = `${fmt(n.kcal)} <small>kcal${S.prefs.macros ? ` · P ${n.p} · C ${n.c} · F ${n.f}` : ''}${n.grams ? ` · ${fmt(n.grams)} g` : ''}</small>`;
+}
+
+// Switching unit keeps the same amount of food: 1 cup (200 g) becomes 200 g, or 7.1 oz.
+function setUnit(i) {
+  const d = draft, from = d.units[d.unit], to = d.units[i], grams = from.grams * (d.amount || 0);
+  d.unit = i;
+  if (grams) d.amount = to.label === 'g' ? Math.round(grams) : +(grams / to.grams).toFixed(to.weight ? 1 : 2);
+  $('#amount').value = d.amount;
+  updateLive();
 }
 
 const photoPickHtml = (has = '') => `<div class="photo-pick">
@@ -473,10 +505,11 @@ async function addEntry(e, mine) {
 
 async function savePortion() {
   const d = draft, n = portionNumbers();
-  if (!n.kcal && !(+d.qty)) return;
+  if (!n.kcal && !(d.amount > 0)) return;
   const e = { id: newId(), day: S.day, at: at(), name: d.food.name, kcal: n.kcal, source: d.food.id };
   Object.assign(e, { p: n.p, f: n.f, c: n.c });   // kept even when macros are hidden, so turning them on later shows them
-  if (!d.own) { e.grams = n.grams; e.portion = `${+d.qty === 1 ? '' : d.qty + ' × '}${d.portion}`; }
+  if (!d.own) { e.grams = n.grams; e.portion = portionLabel(); }
+  else if (d.amount !== 1) e.portion = portionLabel();
   let mine = null;
   if (d.own) mine = d.food;
   else if ($('#saveMine')?.checked) mine = { id: 'mine:' + newId(), name: d.food.name, kcal: n.kcal, p: n.p, f: n.f, c: n.c, serving: e.portion || '1 serving', from: d.food.id, ...(d.food.barcode ? { barcode: d.food.barcode } : {}) };
@@ -638,11 +671,11 @@ document.addEventListener('click', async ev => {
     case 'scan': return openScan();
     case 'lookup': return lookupTyped();
     case 'minus': case 'plus': {
-      // Whole steps above 1, quarter steps below it (half a banana, a quarter of a pizza).
-      const q = $('#qty'), v = +q.value || 0, up = b.dataset.act === 'plus';
-      const step = up ? (v >= 1 ? 1 : 0.25) : (v > 1 ? 1 : 0.25);
-      q.value = Math.max(0.25, v + (up ? step : -step));
-      draft.qty = +q.value; return updateLive();
+      // Portions: whole steps above 1, quarter steps below it (half a banana). Weights: 10 g or half an ounce.
+      const u = draft.units[draft.unit], v = draft.amount || 0, up = b.dataset.act === 'plus';
+      const step = u.label === 'g' ? 10 : u.weight ? 0.5 : up ? (v >= 1 ? 1 : 0.25) : (v > 1 ? 1 : 0.25);
+      draft.amount = +Math.max(step, v + (up ? step : -step)).toFixed(2);
+      $('#amount').value = draft.amount; return updateLive();
     }
     case 'savePortion': return savePortion();
     case 'saveQuick': return saveQuick();
@@ -652,24 +685,24 @@ document.addEventListener('click', async ev => {
   }
 });
 $('#fab').addEventListener('click', () => openAdd());
+document.addEventListener('click', ev => {
+  const v = ev.target.closest('[data-variant]');
+  if (v && draft?.mode === 'portion' && v.dataset.variant !== draft.food.id) {
+    const f = S.usda.find(x => x.id === v.dataset.variant);
+    if (f) showFood(f, false);
+  }
+});
 
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.id === 'q') showResults(t.value);
-  if (t.id === 'qty') { draft.qty = +t.value; updateLive(); }
-  if (t.id === 'grams') { draft.grams = Math.max(0, +t.value || 0); draft.portion = `${fmt(draft.grams)} g`; updateLive(); }
+  if (t.id === 'amount') { const v = parseAmount(t.value); draft.amount = Number.isNaN(v) ? 0 : v; updateLive(); }
   if (t.dataset.pref) { const k = t.dataset.pref; S.prefs[k] = Math.max(0, Math.round(+t.value || 0)); S.store.setPref(k, S.prefs[k]); }
 });
 
 document.addEventListener('change', async ev => {
   const t = ev.target;
-  if (t.id === 'portion') {
-    const g = t.value === 'g';
-    $('#gramsField').hidden = !g;
-    if (g) { draft.grams = +$('#grams').value || 100; draft.portion = `${fmt(draft.grams)} g`; $('#grams').focus(); }
-    else { const p = [...draft.food.portions, { label: '100 g', grams: 100 }][+t.value]; draft.grams = p.grams; draft.portion = p.label; }
-    updateLive();
-  }
+  if (t.id === 'unit') setUnit(+t.value);
   if (t.dataset.item != null && draft?.mode === 'meal') updateMealLive();
   if (t.id === 'macros') { S.prefs.macros = t.checked; await S.store.setPref('macros', t.checked); }
   if (t.id === 'photo' && t.files[0]) {

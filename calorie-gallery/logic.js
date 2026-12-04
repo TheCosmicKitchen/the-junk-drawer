@@ -56,6 +56,51 @@ const PLAIN = /\b(raw|cooked|roasted|boiled|baked|plain|whole|regular|fluid|fres
 const NICHE = /\b(dehydrated|powder|dried|dry mix|flour|crude|unprepared|concentrate|substitute|imitation|roll|tenders|breaded|nuggets|deli|luncheon|babyfood|infant|formula)\b/i;
 const BRAND = /^[A-Z0-9'&.\- ]{3,}(,|\s)/;   // "APPLEBEE'S, chili", "PIZZA HUT 12\" …"
 
+// Foods whose USDA "raw" entry means dry and uncooked, so 100 g raw is about 2-3x the calories of 100 g cooked.
+export const STAPLE = /\b(beans?|chickpeas|lentils|peas, (split|mature)|mature seeds|rice|pasta|spaghetti|macaroni|noodles|quinoa|barley|couscous|bulgur|oats|millet|buckwheat|farro|amaranth|sorghum)\b/i;
+const COOKED = /\b(cooked|boiled|roasted|baked|grilled|fried|braised|broiled|stewed|steamed|microwaved|simmered|poached|scrambled|toasted)\b/i;
+
+// How a food was prepared, for a clear label: Dry (uncooked), Raw, Cooked or Canned. null if the name doesn't say.
+export function prepOf(name = '') {
+  if (/\bcanned\b/i.test(name)) return { key: 'canned', label: 'Canned' };
+  if (COOKED.test(name)) return { key: 'cooked', label: 'Cooked' };
+  if (/\b(raw|dry|uncooked|unprepared)\b/i.test(name)) return STAPLE.test(name) ? { key: 'dry', label: 'Dry, uncooked' } : { key: 'raw', label: 'Raw' };
+  return null;
+}
+
+const PREP_WORD = /^(.*?),\s*(raw|dry|uncooked|unprepared|canned|cooked|boiled|roasted|baked|grilled|fried|braised|broiled|stewed|steamed|microwaved)\b/i;
+
+// The same food prepared other ways ("Chickpeas…, raw" / "…, cooked, boiled" / "…, canned"), one per kind,
+// so the portion sheet can switch between them. Includes `food` itself; elsewhere the shortest name wins.
+// Empty when there's nothing to switch to.
+export function variants(food, all) {
+  const m = food.name.match(PREP_WORD), mine = prepOf(food.name);
+  if (!m || !mine) return [];
+  const base = m[1] + ',', best = new Map([[mine.key, food]]);
+  for (const f of all) {
+    if (f === food || !f.name.startsWith(base)) continue;
+    const pr = prepOf(f.name.slice(base.length));
+    if (!pr || pr.key === mine.key) continue;
+    const cur = best.get(pr.key);
+    if (!cur || f.name.length < cur.name.length) best.set(pr.key, f);
+  }
+  const order = ['dry', 'raw', 'cooked', 'canned'];
+  return best.size < 2 ? [] : [...best].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+    .map(([key, f]) => ({ key, label: prepOf(f.name).label, food: f }));
+}
+
+// "1.5", "1/2", "1 1/2", "¾", "1½", ".25", "2,5" → a number; anything else → NaN.
+export function parseAmount(text) {
+  const t = String(text ?? '').replace(/[½¼¾⅓⅔]/g, c => ' ' + { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅓': '1/3', '⅔': '2/3' }[c])
+    .replace(',', '.').trim();
+  let m;
+  if ((m = t.match(/^(\d+)\s+(\d+)\/(\d+)$/))) return +m[3] ? +m[1] + m[2] / m[3] : NaN;
+  if ((m = t.match(/^(\d+)\/(\d+)$/))) return +m[2] ? m[1] / m[2] : NaN;
+  return /^(\d+\.?\d*|\.\d+)$/.test(t) ? +t : NaN;
+}
+
+export const OZ = 28.3495;
+
 // Search your own foods and the built-in list. Your foods come first, the more used the higher.
 // Built-in foods rank by: the words you typed as whole words (first word of the name counts most),
 // plain forms over processed ones, restaurant brands last among equals, then shorter names.
@@ -71,11 +116,18 @@ export function searchFoods(query, { mine = [], usda = [], limit = 30 } = {}) {
       else if (n[0]?.startsWith(w)) s += 15;
     });
     if (!own) {
-      if (PLAIN.test(food.name)) s += 15;
+      // Beans, rice and pasta are logged cooked far more often: their "raw" entry is the dry weight.
+      const pr = prepOf(food.name)?.key;
+      if (pr === 'dry') s -= 20;
+      else if (STAPLE.test(food.name) && pr === 'cooked') s += 25;
+      else if (PLAIN.test(food.name)) s += 15;
       if (NICHE.test(food.name)) s -= 25;
       if (BRAND.test(food.name)) s -= 60;
+      else if (/\b[A-Z]{3,}\b/.test(food.name.replace(/\bUSDA\b/g, ''))) s -= 40;   // "…, UNCLE BENS", "POST, HONEY BUNCHES"
+      // "Rice, white, …" is rice itself; "Rice noodles" is something made from it.
+      if (q.length === 1 && /^[^ ,(]+,/.test(food.name) && (n[0] === q[0] || singular(n[0]) === singular(q[0]))) s += 12;
     }
-    s -= Math.min(food.name.length, 120) / 4;
+    s -= Math.min(food.name.replace(/\s*\(includes [^)]*\)/i, '').length, 120) / 4;
     return s;
   };
   const hits = [];

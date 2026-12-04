@@ -117,6 +117,16 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
 - **Rings** on Today for each target set. **Information only, never judgement**: same colours under or past a target,
   captions say "900 to target" / "340 past target", no red, no alarms, no good/bad foods.
 
+## Portions and raw vs cooked (built 2026-12-03)
+
+- **Amount + unit.** One amount box that takes decimals and fractions (1.5, 1/2, 1 1/2, ¾) and a unit: the food's
+  portions, or a weight in **g** or **oz**. Switching unit keeps the same amount of food (1 cup = 164 g = 5.8 oz).
+- **How it was prepared** is shown on every search result and portion sheet: *Dry, uncooked* (USDA's "raw" for beans,
+  lentils, rice, pasta, oats and other grains), *Raw*, *Cooked* or *Canned*. Dry gets a note that cooked weighs 2 to 3
+  times as much. When the same food exists other ways, the sheet shows a switcher (Dry 378 / Cooked 164 / Canned 139
+  kcal per 100 g).
+- Search ranks cooked beans and grains above their dry weight, and pushes brand names in capitals down.
+
 ## v1: barcode scanning
 
 - A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
