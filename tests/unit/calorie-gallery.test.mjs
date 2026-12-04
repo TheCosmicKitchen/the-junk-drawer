@@ -99,3 +99,15 @@ test('an Open Food Facts product becomes a per-100 g food', async () => {
   assert.equal(foodFromOff({ product: { product_name: 'Water', nutriments: {} } }, '2'), null);
   assert.equal(foodFromOff({}, '3'), null);
 });
+
+test('search ranks plain foods over brands, powders and partial words', async () => {
+  const { searchFoods, foodFromRow } = await import('../../calorie-gallery/logic.js');
+  const usda = [["APPLEBEE'S, chili", 0], ['Apples, raw, with skin', 0], ['Eggnog', 0], ['Egg, whole, raw, fresh', 0],
+    ['Bananas, dehydrated, or banana powder', 0], ['Bananas, raw', 0], ['Rice flour, brown', 0], ['Rice, white, long-grain, regular, cooked', 0]]
+    .map(([n], i) => foodFromRow([n, 100, 0, 0, 0, [], i]));
+  const top = q => searchFoods(q, { usda })[0].food.name;
+  assert.equal(top('apple'), 'Apples, raw, with skin');
+  assert.equal(top('egg'), 'Egg, whole, raw, fresh');
+  assert.equal(top('banana'), 'Bananas, raw');
+  assert.equal(top('rice'), 'Rice, white, long-grain, regular, cooked');
+});

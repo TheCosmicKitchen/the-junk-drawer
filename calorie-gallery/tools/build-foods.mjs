@@ -15,7 +15,11 @@ import { gzipSync } from 'node:zlib';
 const dirs = process.argv.slice(2);
 if (!dirs.length) { console.error('usage: node build-foods.mjs <foundation csv folder> [<sr legacy csv folder> ...]'); process.exit(1); }
 const OUT = resolve(import.meta.dirname, '../data/foods.json');
-const MAX_PORTIONS = 3;
+const MAX_PORTIONS = 5;
+// The first portion is the one the app picks for you, so everyday ones go first:
+// "1 medium" before "1 cup, mashed"; then USDA's own order.
+const EVERYDAY = [/\bmedium\b/i, /\bserving\b/i, /\bslice\b/i, /\b(breast|thigh|drumstick|wing|fillet|chop|steak)\b/i, /\b(piece|each|item|bar|cookie|patty|link|egg|fruit)\b/i, /\blarge\b/i, /\bsmall\b/i, /\bcup\b/i];
+const rank = label => { const i = EVERYDAY.findIndex(re => re.test(label)); return i < 0 ? EVERYDAY.length : i; };
 
 // One CSV line → fields. USDA files quote every field; quotes inside are doubled.
 function parseLine(line) {
@@ -79,7 +83,7 @@ for (const dir of dirs) {
     const key = f.name.toLowerCase();
     if (kcal == null || !f.name || seen.has(key)) { skipped++; continue; }
     seen.add(key);
-    const portions = f.portions.sort((a, b) => a[2] - b[2]).slice(0, MAX_PORTIONS).map(([l, g]) => [l, g]);
+    const portions = f.portions.sort((a, b) => rank(a[0]) - rank(b[0]) || a[2] - b[2]).slice(0, MAX_PORTIONS).map(([l, g]) => [l, g]);
     out.push([f.name, Math.round(kcal), r1(f.n['1003'] ?? 0), r1(f.n['1004'] ?? 0), r1(f.n['1005'] ?? 0), portions, +id]);
   }
 }

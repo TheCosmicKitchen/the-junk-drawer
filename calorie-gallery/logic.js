@@ -51,15 +51,31 @@ export function matches(query, name) {
   return q.every(w => n.some(x => x.startsWith(w)));
 }
 
-// Search your own foods and the built-in list. Your foods come first, the more used the higher,
-// then built-in foods whose name starts with what you typed, then shorter (plainer) names.
+// Plain, everyday forms rank up; processed, dried or branded-restaurant ones rank down.
+const PLAIN = /\b(raw|cooked|roasted|boiled|baked|plain|whole|regular|fluid|fresh)\b/i;
+const NICHE = /\b(dehydrated|powder|dried|dry mix|flour|crude|unprepared|concentrate|substitute|imitation|roll|tenders|breaded|nuggets|deli|luncheon|babyfood|infant|formula)\b/i;
+const BRAND = /^[A-Z0-9'&.\- ]{3,}(,|\s)/;   // "APPLEBEE'S, chili", "PIZZA HUT 12\" …"
+
+// Search your own foods and the built-in list. Your foods come first, the more used the higher.
+// Built-in foods rank by: the words you typed as whole words (first word of the name counts most),
+// plain forms over processed ones, restaurant brands last among equals, then shorter names.
 export function searchFoods(query, { mine = [], usda = [], limit = 30 } = {}) {
-  const q = words(query)[0] || '';
+  const q = words(query);
   const score = (food, own) => {
     const n = words(food.name);
     let s = own ? 1000 + Math.min(food.uses || 0, 200) : 0;
-    if (n[0]?.startsWith(q)) s += 100;
-    s -= Math.min(food.name.length, 99) / 2;
+    q.forEach(w => {
+      const whole = i => n[i] === w || singular(n[i] || '') === w || singular(w) === n[i];
+      if (whole(0)) s += 60;
+      else if (n.some((_, i) => whole(i))) s += 40;
+      else if (n[0]?.startsWith(w)) s += 15;
+    });
+    if (!own) {
+      if (PLAIN.test(food.name)) s += 15;
+      if (NICHE.test(food.name)) s -= 25;
+      if (BRAND.test(food.name)) s -= 60;
+    }
+    s -= Math.min(food.name.length, 120) / 4;
     return s;
   };
   const hits = [];
