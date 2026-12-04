@@ -188,3 +188,12 @@ them all at once. Nothing is hidden until you choose.
 
 Crew sync (Supabase, text only), links to Lift and the recipe box, a zip backup with photos, a share
 card, themes, and AI photo estimates (never on our dime).
+
+## Desktop layout
+
+From 1000 px wide the app is laid out for a desktop, not as a stretched phone:
+
+- A side rail on the left holds the logo and the screens (Today, History, Settings) instead of bottom tabs.
+- Today has two columns: the day, its totals or rings and an **Add food** button in a sticky column, and the wall beside it with more frames per row. The floating + button is hidden.
+- Settings flows into two columns; History stays a single readable column.
+- Below 1000 px (tablets and phones) the layout is unchanged.

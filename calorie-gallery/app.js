@@ -81,6 +81,7 @@ function render() {
   $('#fab').hidden = S.view !== 'today' || !!S.select;
   $('#selbar').hidden = !S.select;
   if (S.select) $('#selbar').innerHTML = selbarHtml();
+  $('#main').dataset.view = S.view;
   $('#main').innerHTML = S.view === 'today' ? todayHtml() : S.view === 'history' ? '<p class="hint" style="margin:24px 0">Loading…</p>' : settingsHtml();
   if (S.view === 'today') fillPhotos();
   if (S.view === 'history') historyHtml().then(h => { if (S.view === 'history') { $('#main').innerHTML = h; fillThumbs(); } });
@@ -96,7 +97,8 @@ function dayLabel(day) {
 function todayHtml() {
   const t = dayTotals(S.entries);
   const backupDue = S.store.kind === 'device' && t.count && Date.now() - Math.max(S.prefs.lastBackup || 0, S.prefs.since || 0) > 14 * 864e5;
-  return `
+  // Phones read this top to bottom. Wide screens put the day, its totals and Add in a side column beside the wall.
+  return `<div class="today"><div class="side">
     <div class="daynav">
       <button class="iconbtn" data-act="prev" aria-label="Previous day" ${S.day <= oldestKept(S.today) ? 'disabled' : ''}>‹</button>
       <h1>${esc(dayLabel(S.day))}</h1>
@@ -104,11 +106,14 @@ function todayHtml() {
     </div>
     ${totalsHtml(t)}
     ${backupDue ? `<div class="banner">It’s been a while since your last backup.<button data-view="settings">Back up</button></div>` : ''}
+    <button class="btn primary addbtn" data-act="add">+ Add food</button>
+    </div><div class="wall">
     ${S.entries.length ? `<div class="tools">${S.select
         ? `<span>${S.select.size ? `${S.select.size} selected` : 'Tap cards to select'}</span><button data-act="selAll">All</button><button data-act="selDone">Done</button>`
         : `<button data-act="select">Select</button>`}</div>
       <div class="gallery${S.select ? ' selecting' : ''}">${S.entries.map(cardHtml).join('')}</div>`
-      : `<div class="empty"><b>Nothing on the wall yet</b>Tap + to add what you ate.</div>`}`;
+      : `<div class="empty"><b>Nothing on the wall yet</b>Use + to add what you ate.</div>`}
+    </div></div>`;
 }
 
 // What you see: every number can be switched off in Settings (eating-disorder friendly).
@@ -681,6 +686,7 @@ document.addEventListener('click', async ev => {
   switch (b.dataset.act) {
     case 'prev': S.select = null; S.day = addDays(S.day, -1); await loadDay(); return render();
     case 'next': S.select = null; S.day = addDays(S.day, 1); await loadDay(); return render();
+    case 'add': return openAdd();
     case 'select': S.select = new Set(); return render();
     case 'selAll': S.select = new Set(S.entries.map(e => e.id)); return render();
     case 'selDone': S.select = null; return render();
