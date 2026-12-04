@@ -115,7 +115,7 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
 - **Edit**: Log again / Copy to today, Save to your foods.
 - **Settings**: optional targets for calories, protein, carbs and fat, and a list of saved foods and meals to delete.
 - **Rings** on Today for each target set. **Information only, never judgement**: same colours under or past a target,
-  captions say  / , no red, no alarms, no good/bad foods.
+  captions say "900 to target" / "340 past target", no red, no alarms, no good/bad foods.
 
 ## v1: barcode scanning
 
