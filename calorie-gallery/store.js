@@ -33,6 +33,7 @@ export async function idbStore() {
     putEntry: e => req(tx('entries', 'readwrite').put(e)),
     allFoods: () => req(tx('foods').getAll()),
     putFood: f => req(tx('foods', 'readwrite').put(f)),
+    deleteFood: id => req(tx('foods', 'readwrite').delete(id)),
     getPhoto: id => req(tx('photos').get(id)),
     putPhoto: (id, blob) => req(tx('photos', 'readwrite').put(blob, id)),
     // Removes every entry (and its photo) from days before `day`. Returns how many went.
@@ -66,6 +67,7 @@ export function memoryStore({ entries = [], foods = [] } = {}) {
     putEntry: async e => { E.set(e.id, e); },
     allFoods: async () => [...F.values()],
     putFood: async f => { F.set(f.id, f); },
+    deleteFood: async id => { F.delete(id); },
     getPhoto: async id => P.get(id),
     putPhoto: async (id, b) => { P.set(id, b); },
     pruneBefore: async day => { let n = 0; for (const [id, e] of E) if (e.day < day) { E.delete(id); P.delete(e.photoId); n++; } return n; },

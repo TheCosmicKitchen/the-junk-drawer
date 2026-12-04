@@ -203,3 +203,66 @@ export function foodFromOff(json, code) {
     p: r1(num(n.proteins_100g) ?? 0), f: r1(num(n.fat_100g) ?? 0), c: r1(num(n.carbohydrates_100g) ?? 0), portions,
     url: `https://world.openfoodfacts.org/product/${code}` };
 }
+
+// ---------- repeating meals ----------
+
+const ITEM_FIELDS = ['name', 'kcal', 'p', 'f', 'c', 'grams', 'portion', 'source', 'barcode'];
+const pick = (o, keys) => Object.fromEntries(keys.filter(k => o[k] !== undefined && o[k] !== null && o[k] !== '').map(k => [k, o[k]]));
+
+// A logged entry, copied to another day and time (the photo is handled by the caller).
+export const copyEntry = (e, { id = newId(), day, at }) => ({ id, day, at, ...pick(e, ITEM_FIELDS) });
+
+// What a meal is called by default, from the time of its first item.
+export function mealName(at) {
+  const h = new Date(at).getHours();
+  return h < 11 ? 'Breakfast' : h < 15 ? 'Lunch' : h < 21 ? 'Dinner' : 'Snack';
+}
+
+// A saved meal: a named group of items, logged together. Totals are kept for search and lists.
+export function mealFromEntries(name, entries, { id = 'mine:' + newId(), now = Date.now() } = {}) {
+  const items = entries.filter(e => !e.deleted).map(e => pick(e, ITEM_FIELDS));
+  const t = dayTotals(items);
+  return { id, kind: 'meal', name: String(name || 'Meal').slice(0, 120), items, kcal: t.kcal, p: t.p, f: t.f, c: t.c,
+    serving: `${items.length} item${items.length === 1 ? '' : 's'}`, uses: 0, lastUsed: now };
+}
+
+// A meal's items as new entries on `day`, a millisecond apart so they keep their order.
+export const entriesFromMeal = (meal, { day, at }) => meal.items.map((it, i) => copyEntry(it, { day, at: at + i }));
+
+// Things you ate lately, newest first, one per name and calorie count: for one-tap logging again.
+export function recentItems(entries, today, { days = 7, limit = 8 } = {}) {
+  const since = addDays(today, -(days - 1)), seen = new Set(), out = [];
+  for (const e of [...entries].sort((a, b) => b.at - a.at)) {
+    if (e.deleted || e.day < since || e.day > today) continue;
+    const key = (e.name || '').trim().toLowerCase() + '|' + e.kcal;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(e);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+// Checks one imported saved food or meal. Returns a clean copy or null.
+export function cleanFood(f) {
+  if (!f || typeof f.id !== 'string' || !f.name || !Number.isFinite(+f.kcal)) return null;
+  const out = { id: f.id.slice(0, 64), name: String(f.name).slice(0, 120), kcal: +f.kcal, p: +f.p || 0, f: +f.f || 0, c: +f.c || 0,
+    serving: String(f.serving || '1 serving').slice(0, 60), uses: +f.uses || 0, lastUsed: +f.lastUsed || 0 };
+  if (f.barcode && /^\d{8,14}$/.test(f.barcode)) out.barcode = f.barcode;
+  if (f.kind === 'meal' && Array.isArray(f.items)) {
+    out.kind = 'meal';
+    out.items = f.items.slice(0, 40).map(it => cleanEntry({ ...it, id: 'x', day: '2000-01-01' })).filter(Boolean)
+      .map(({ id, day, at, deleted, ...rest }) => rest);
+    if (!out.items.length) return null;
+  }
+  return out;
+}
+
+// ---------- targets ----------
+
+// How far along a daily target is: the ring's fill (0–1) and what's left. Over target is just a full
+// ring and "over by", never an alarm.
+export function ring(value, target) {
+  if (!(target > 0)) return null;
+  const v = Math.max(0, value || 0);
+  return { frac: Math.min(1, v / target), over: v > target, left: Math.round(Math.abs(target - v)) };
+}

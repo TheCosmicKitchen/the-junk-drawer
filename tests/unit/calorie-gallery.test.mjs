@@ -111,3 +111,49 @@ test('search ranks plain foods over brands, powders and partial words', async ()
   assert.equal(top('banana'), 'Bananas, raw');
   assert.equal(top('rice'), 'Rice, white, long-grain, regular, cooked');
 });
+
+test('copying an entry keeps what was eaten, not its id, day, time or photo', async () => {
+  const { copyEntry } = await import('../../calorie-gallery/logic.js');
+  const e = { id: 'a', day: '2026-12-01', at: 1, name: 'Toast', kcal: 200, p: 6, f: 2, c: 38, grams: 60, portion: '2 slices', source: 'usda:1', photoId: 'ph', deleted: true };
+  assert.deepEqual(copyEntry(e, { id: 'b', day: '2026-12-03', at: 9 }),
+    { id: 'b', day: '2026-12-03', at: 9, name: 'Toast', kcal: 200, p: 6, f: 2, c: 38, grams: 60, portion: '2 slices', source: 'usda:1' });
+});
+
+test('a saved meal totals its items and logs them back in order', async () => {
+  const { mealFromEntries, entriesFromMeal, mealName } = await import('../../calorie-gallery/logic.js');
+  const m = mealFromEntries('Usual', [{ name: 'Oats', kcal: 300, p: 10, at: 5 }, { name: 'Coffee', kcal: 5, at: 6 }, { name: 'Gone', kcal: 999, deleted: true }], { id: 'mine:m', now: 1 });
+  assert.equal(m.kind, 'meal');
+  assert.equal(m.kcal, 305);
+  assert.equal(m.p, 10);
+  assert.equal(m.serving, '2 items');
+  const es = entriesFromMeal(m, { day: '2026-12-03', at: 100 });
+  assert.deepEqual(es.map(e => [e.name, e.day, e.at]), [['Oats', '2026-12-03', 100], ['Coffee', '2026-12-03', 101]]);
+  assert.notEqual(es[0].id, es[1].id);
+  assert.equal(mealName(new Date(2026, 11, 3, 8).getTime()), 'Breakfast');
+  assert.equal(mealName(new Date(2026, 11, 3, 13).getTime()), 'Lunch');
+  assert.equal(mealName(new Date(2026, 11, 3, 19).getTime()), 'Dinner');
+  assert.equal(mealName(new Date(2026, 11, 3, 23).getTime()), 'Snack');
+});
+
+test('recent items: the last week, newest first, one per name and calories', async () => {
+  const { recentItems } = await import('../../calorie-gallery/logic.js');
+  const es = [{ name: 'Oats', kcal: 300, day: '2026-12-03', at: 3 }, { name: 'oats', kcal: 300, day: '2026-12-02', at: 2 },
+    { name: 'Oats', kcal: 450, day: '2026-12-02', at: 1 }, { name: 'Old', kcal: 1, day: '2026-11-20', at: 0 }, { name: 'Del', kcal: 1, day: '2026-12-03', at: 9, deleted: true }];
+  assert.deepEqual(recentItems(es, '2026-12-03').map(e => e.kcal), [300, 450]);
+});
+
+test('imported meals keep only clean items', async () => {
+  const { cleanFood } = await import('../../calorie-gallery/logic.js');
+  const m = cleanFood({ id: 'mine:1', kind: 'meal', name: 'Lunch', kcal: 500, items: [{ name: 'Wrap', kcal: 450, evil: '<x>' }, { name: 'Bad', kcal: -1 }] });
+  assert.deepEqual(m.items, [{ name: 'Wrap', kcal: 450, source: 'quick' }]);
+  assert.equal(cleanFood({ id: 'mine:2', kind: 'meal', name: 'Empty', kcal: 0, items: [] }), null);
+  assert.equal(cleanFood({ id: 3, name: 'x', kcal: 1 }), null);
+});
+
+test('rings fill toward a target and say what is left or over, never below zero', async () => {
+  const { ring } = await import('../../calorie-gallery/logic.js');
+  assert.deepEqual(ring(1100, 2000), { frac: 0.55, over: false, left: 900 });
+  assert.deepEqual(ring(2140, 1800), { frac: 1, over: true, left: 340 });
+  assert.deepEqual(ring(-5, 100), { frac: 0, over: false, left: 100 });
+  assert.equal(ring(50, 0), null);
+});
