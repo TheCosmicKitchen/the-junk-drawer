@@ -203,8 +203,8 @@ import { scanFresh, SCAN_DAYS } from '../../calorie-gallery/logic.js';
 test('a cached barcode lookup is reused for a week, then looked up again', () => {
   const now = Date.UTC(2026, 11, 10);
   assert.equal(SCAN_DAYS, 7);
-  assert.equal(scanFresh({ food: null, at: now - 6.9 * 864e5 }, now), true);
-  assert.equal(scanFresh({ food: {}, at: now - 7 * 864e5 }, now), false);
+  assert.equal(scanFresh({ food: null, at: now - 6.9 * 864e5, v: 2 }, now), true);
+  assert.equal(scanFresh({ food: {}, at: now - 7 * 864e5, v: 2 }, now), false);
   assert.equal(scanFresh({ food: {} }, now), false);   // saved before scans had a date
   assert.equal(scanFresh(undefined, now), false);
 });
@@ -217,4 +217,32 @@ test('fresh and sprouted things are raw, not dry, and the switcher only pairs th
   const raw = f('1', 'Lentils, raw');
   const all = [raw, f('2', 'Lentils, sprouted, raw'), f('3', 'Lentils, mature seeds, cooked, boiled, without salt'), f('4', 'Lentils, sprouted, cooked, stir-fried')];
   assert.deepEqual(variants(raw, all).map(v => [v.key, v.food.id]), [['dry', '1'], ['cooked', '3']]);
+});
+
+import { foodFromOff as offFood } from '../../calorie-gallery/logic.js';
+
+test('scans use per-serving or as-prepared numbers when a product has no plain per-100 g ones', () => {
+  // Kraft mac & cheese (0021000658831) as Open Food Facts had it on 2026-12-03: only "prepared" values.
+  const kraft = { product: { product_name: 'mac & cheese', brands: 'Kraft', serving_size: '1 serving (62 g)', serving_quantity: 62,
+    nutriments: { 'energy-kcal_prepared_100g': 564.516, 'energy-kcal_prepared_serving': 350, proteins_prepared_100g: 16.129,
+      fat_prepared_100g: 1.613, carbohydrates_prepared_100g: 80.645 } } };
+  const f = offFood(kraft, '0021000658831');
+  assert.equal(f.name, 'mac & cheese (Kraft), prepared');
+  assert.equal(f.kcal, 565);
+  assert.equal(scaleFood(f, 62).kcal, 350);   // one serving, as on the box
+  assert.deepEqual([f.p, f.f, f.c], [16.1, 1.6, 80.6]);
+  // Per serving only: scaled up to 100 g from the serving weight.
+  const bar = { product: { product_name: 'Bar', serving_quantity: 40, nutriments: { 'energy-kcal_serving': 200, proteins_serving: 20, fat_serving: 8, carbohydrates_serving: 16 } } };
+  const b = offFood(bar, '123');
+  assert.deepEqual([b.kcal, b.p, b.f, b.c], [500, 50, 20, 40]);
+  // Per serving with no serving weight can't be scaled, so it still falls back to Quick add.
+  assert.equal(offFood({ product: { product_name: 'X', nutriments: { 'energy-kcal_serving': 200 } } }, '1'), null);
+});
+
+import { SCAN_V } from '../../calorie-gallery/logic.js';
+
+test('scan answers saved by an older version are looked up again', () => {
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(scanFresh({ food: null, at: now - 864e5 }, now), false);              // saved before versions
+  assert.equal(scanFresh({ food: null, at: now - 864e5, v: SCAN_V }, now), true);
 });

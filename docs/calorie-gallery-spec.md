@@ -135,7 +135,8 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
 - Lookup (API **v3**, current; v2 is deprecated):
   `GET https://world.openfoodfacts.org/api/v3/product/<code>?fields=product_name,brands,nutriments,serving_size,serving_quantity`.
   The response is `{code, errors, product}`. Use `nutriments["energy-kcal_100g"]` (fall back to `energy_100g`, which is **kJ**, / 4.184), plus
-  `proteins_100g`, `fat_100g`, `carbohydrates_100g`.
+  `proteins_100g`, `fat_100g`, `carbohydrates_100g`. If a product has no per-100 g numbers, use per-serving ones scaled by `serving_quantity`, then the
+  `_prepared` ones (box mixes), named "…, prepared". Calories, protein, fat and carbs always come from the same set.
 - Send the header `X-User-Agent: CalorieGallery/<version> (<repo URL>)`. A browser can't set `User-Agent`, but their
   CORS rules allow `X-User-Agent`. Use the repo URL as the contact, not a personal email.
 - Point development and tests at **staging**, `https://world.openfoodfacts.net`, which needs HTTP basic auth `off`/`off`. Use
