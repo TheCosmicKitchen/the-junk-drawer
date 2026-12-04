@@ -105,6 +105,18 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
 - [ ] Works offline after the first load. Lighthouse says it's installable.
 - [ ] Unit tests for `logic.js`. A Playwright test for: add a USDA food, quick add, delete + undo, export/import.
 
+## Repeating meals and targets (built 2026-12-03)
+
+- **Select** on Today: pick cards, then **Log again** (or **Copy to today** on a past day), **Save as meal** or **Delete**,
+  each with Undo. Copies get their own copy of the photo.
+- **Saved meals**: a named group of items (default name from the time: Breakfast, Lunch, Dinner, Snack). Logging one
+  ticks every item; untick what you skipped.
+- **Add sheet, before typing**: Recent (last 7 days, one tap logs it again), Your meals, Your foods.
+- **Edit**: Log again / Copy to today, Save to your foods.
+- **Settings**: optional targets for calories, protein, carbs and fat, and a list of saved foods and meals to delete.
+- **Rings** on Today for each target set. **Information only, never judgement**: same colours under or past a target,
+  captions say  / , no red, no alarms, no good/bad foods.
+
 ## v1: barcode scanning
 
 - A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
