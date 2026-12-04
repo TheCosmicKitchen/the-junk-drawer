@@ -246,3 +246,16 @@ test('scan answers saved by an older version are looked up again', () => {
   assert.equal(scanFresh({ food: null, at: now - 864e5 }, now), false);              // saved before versions
   assert.equal(scanFresh({ food: null, at: now - 864e5, v: SCAN_V }, now), true);
 });
+
+import { numbersLine, migrateShow, shown } from '../../calorie-gallery/logic.js';
+
+test('numbers can be hidden one by one, and the old macros switch carries over', () => {
+  const n = { kcal: 1234.4, p: 9.04, c: 58, f: 5 };
+  assert.equal(numbersLine(n, {}), '1,234 kcal \u00b7 P 9 \u00b7 C 58 \u00b7 F 5');
+  assert.equal(numbersLine(n, { showKcal: false }), 'P 9 \u00b7 C 58 \u00b7 F 5');
+  assert.equal(numbersLine(n, { showP: false, showF: false }, { long: true }), '1,234 kcal \u00b7 Carbs 58 g');
+  assert.equal(numbersLine(n, { showKcal: false, showP: false, showC: false, showF: false }), '');
+  assert.equal(shown({}, 'showRings'), true);
+  assert.deepEqual(migrateShow({ macros: false }), { macros: false, showP: false, showC: false, showF: false });
+  assert.deepEqual(migrateShow({ macros: false, showP: true }), { macros: false, showP: true, showC: false, showF: false });
+});

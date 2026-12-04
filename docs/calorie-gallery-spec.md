@@ -127,6 +127,20 @@ matches and plain forms (raw, cooked) above brands, powders and mixes.
   kcal per 100 g).
 - Search ranks cooked beans and grains above their dry weight, and pushes brand names in capitals down.
 
+## What you see (built 2026-12-03)
+
+Eating-disorder friendly: **every number can be switched off** in Settings → What you see, one by one: calories,
+protein, carbs, fat, rings toward targets, and daily totals in History. "Hide all numbers" and "Show everything" do
+them all at once. Nothing is hidden until you choose.
+
+- Whatever is off is hidden everywhere: Today, cards, History, search results, the portion and meal sheets, toasts,
+  and the Quick add and Edit boxes. With calories off, Quick add logs by name alone.
+- With every number off, Today shows only how many things are on the wall.
+- Numbers are still saved, so switching one back on shows it for past entries too.
+- Rings: calories big on top, protein, carbs and fat in a row below, each in its own colour. Past a target the ring is
+  full and a thinner second lap shows how far past, in a deeper shade of the same colour. Captions say "900 to go" /
+  "305 past". Never red.
+
 ## v1: barcode scanning
 
 - A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
