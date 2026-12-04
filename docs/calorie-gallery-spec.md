@@ -65,7 +65,7 @@ Soft delete only (`deleted: true`), plus an Undo toast. Photos are never uploade
    - A search box. Your foods rank first, then recent items, then USDA. Match on name words. Show kcal per the default portion.
    - Picking a food shows its portions + a grams box + a quantity stepper. Live kcal. Save.
    - **Quick add**: a name (optional) and kcal.
-   - **Photo**: optional on any entry (camera or file picker). Shrunk in the browser with a canvas.
+   - **No photos** (decided 2026-12-03): cards are emoji tiles. Photos logged before then show until their day is cleared.
    - "Save as my food" checkbox.
 3. **History**: the last 30 days as a list (total, item count, small thumbnails), and a 7-day average. Tap a day to
    open it in Today. **The log keeps a rolling 30 days**: entries and photos older than that are removed when the

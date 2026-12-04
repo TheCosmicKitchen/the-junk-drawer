@@ -322,7 +322,7 @@ const unitName = u => u.weight ? u.label : u.label.replace(/^1 /, '');
 function showFood(food, own) {
   const units = own ? [{ label: food.serving || '1 serving', grams: 0 }] : portionUnits(food);
   const unit = own || food.portions.length ? 0 : units.findIndex(u => u.label === 'g');
-  draft = { mode: 'portion', food, own, units, unit, amount: units[unit].weight ? 100 : 1, photo: null };
+  draft = { mode: 'portion', food, own, units, unit, amount: units[unit].weight ? 100 : 1 };
   const pr = own ? null : prepOf(food.name);
   const vs = own ? [] : variants(food, S.usda);
   openSheet(`${head(food.name, true)}
@@ -341,7 +341,6 @@ function showFood(food, own) {
       </div>
       <div class="live" id="live"></div>
       ${food.url ? `<p class="hint">From <a href="${esc(food.url)}" target="_blank" rel="noopener">Open Food Facts</a>. Numbers there are added by volunteers, so check they look right.</p>` : ''}
-      ${photoPickHtml()}
       ${own ? '' : `<label class="check"><input type="checkbox" id="saveMine"> Save to your foods</label>`}
       <button class="btn primary" data-act="savePortion">Add to ${esc(dayLabel(S.day).toLowerCase() === 'today' ? 'today' : dayLabel(S.day))}</button>
     </div>`);
@@ -376,13 +375,8 @@ function setUnit(i) {
   updateLive();
 }
 
-const photoPickHtml = (has = '') => `<div class="photo-pick">
-  <span id="photoPrev">${has}</span>
-  <label class="btn">${has ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" capture="environment" id="photo" class="sr"></label>
-  <span class="hint">Optional. Stays on this device.</span></div>`;
-
 function openQuick(barcode = '') {
-  draft = { mode: 'quick', photo: null, barcode };
+  draft = { mode: 'quick', barcode };
   openSheet(`${head(barcode ? 'New product' : 'Quick add', true)}
     <div class="sheet-body">
       ${barcode ? `<p class="hint">Open Food Facts doesn\u2019t have calories for ${esc(barcode)}. Add it once from the label and it\u2019s remembered for next time.</p>` : ''}
@@ -390,7 +384,6 @@ function openQuick(barcode = '') {
       <label class="field">Calories<input type="number" inputmode="numeric" min="0" id="qKcal" autofocus placeholder="About how many?"></label>
       ${S.prefs.macros ? `<div class="row"><label class="field">Protein g<input type="number" inputmode="decimal" min="0" id="qP"></label>
         <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF"></label></div>` : ''}
-      ${photoPickHtml()}
       <label class="check"><input type="checkbox" id="saveMine" ${barcode ? 'checked' : ''}> Save to your foods</label>
       <button class="btn primary" data-act="saveQuick">Add</button>
     </div>`);
@@ -399,8 +392,7 @@ function openQuick(barcode = '') {
 async function openEdit(id) {
   const e = S.entries.find(x => x.id === id);
   if (!e) return;
-  draft = { mode: 'edit', entry: e, photo: null };
-  const url = e.photoId ? await photoUrl(e.photoId) : '';
+  draft = { mode: 'edit', entry: e };
   openSheet(`${head('Edit')}
     <div class="sheet-body">
       <label class="field">Name<input id="qName" value="${esc(e.name)}" autocomplete="off"></label>
@@ -409,7 +401,6 @@ async function openEdit(id) {
         <label class="field">Carbs g<input type="number" inputmode="decimal" min="0" id="qC" value="${e.c ?? ''}"></label><label class="field">Fat g<input type="number" inputmode="decimal" min="0" id="qF" value="${e.f ?? ''}"></label></div>` : ''}
       ${e.source?.startsWith('off:') ? `<p class="hint">From <a href="https://world.openfoodfacts.org/product/${esc(e.source.slice(4))}" target="_blank" rel="noopener">Open Food Facts</a></p>` : ''}
       ${e.portion ? `<p class="hint">${esc(e.portion)}${e.grams ? ` · ${fmt(e.grams)} g` : ''}</p>` : ''}
-      ${photoPickHtml(url ? `<img src="${url}" alt="">` : '')}
       <div class="btns"><button class="btn" data-act="logAgain">${S.day === S.today ? 'Log again' : 'Copy to today'}</button>
         <button class="btn" data-act="saveToMine" ${S.mine.some(f => f.name === e.name && f.kcal === e.kcal) ? 'disabled' : ''}>Save to your foods</button></div>
       <div class="btns"><button class="btn danger" data-act="delete">Delete</button><button class="btn primary grow" data-act="saveEdit">Save</button></div>
@@ -471,30 +462,10 @@ async function findBarcode(code) {
   }
 }
 
-// Shrinks a picked photo to 512 px on its longest side, as WebP where the browser can make it.
-async function shrinkPhoto(file) {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 512 / Math.max(bmp.width, bmp.height));
-  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * k), height: Math.round(bmp.height * k) });
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close?.();
-  const blob = await new Promise(ok => c.toBlob(ok, 'image/webp', 0.8));
-  return blob?.type === 'image/webp' ? blob : new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.82));
-}
-
-async function savePhoto() {
-  if (!draft.photo) return undefined;
-  const id = newId();
-  await S.store.putPhoto(id, draft.photo);
-  return id;
-}
-
 const numOr = (sel, d) => { const v = $(sel)?.value; return v === '' || v == null ? d : Math.max(0, +v); };
 const at = () => (S.day === S.today ? Date.now() : new Date(S.day + 'T12:00').getTime());
 
 async function addEntry(e, mine) {
-  e.photoId = await savePhoto();
-  if (!e.photoId) delete e.photoId;
   await S.store.putEntry(e);
   if (mine) {
     const ex = S.mine.find(f => f.id === mine.id) || mine;
@@ -540,8 +511,6 @@ async function saveQuick() {
 async function saveEdit() {
   const e = { ...draft.entry, name: $('#qName').value.trim().slice(0, 120), kcal: Math.round(numOr('#qKcal', draft.entry.kcal)) };
   for (const [k, s] of [['p', '#qP'], ['c', '#qC'], ['f', '#qF']]) if ($(s)) { const v = numOr(s, null); if (v == null) delete e[k]; else e[k] = v; }
-  const pid = await savePhoto();
-  if (pid) e.photoId = pid;
   await S.store.putEntry(e);
   closeSheet(); await loadDay(); render();
 }
@@ -703,12 +672,6 @@ document.addEventListener('change', async ev => {
   if (t.id === 'unit') setUnit(+t.value);
   if (t.dataset.item != null && draft?.mode === 'meal') updateMealLive();
   if (t.id === 'macros') { S.prefs.macros = t.checked; await S.store.setPref('macros', t.checked); }
-  if (t.id === 'photo' && t.files[0]) {
-    try {
-      draft.photo = await shrinkPhoto(t.files[0]);
-      $('#photoPrev').innerHTML = `<img src="${URL.createObjectURL(draft.photo)}" alt="">`;
-    } catch { toast('Couldn’t read that photo.'); }
-  }
   if (t.id === 'importFile' && t.files[0]) { await importBackup(t.files[0]); t.value = ''; }
 });
 
