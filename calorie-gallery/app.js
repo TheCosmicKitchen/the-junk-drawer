@@ -334,7 +334,7 @@ function showFood(food, own) {
       ${own ? `<p class="hint">${fmt(food.kcal)} kcal per ${esc(food.serving)}</p>` : ''}
       <div class="field">Amount
         <div class="amount">
-          <div class="stepper"><button data-act="minus" aria-label="Less">−</button><input type="text" inputmode="decimal" id="amount" value="${draft.amount}" aria-label="Amount" autocomplete="off"><button data-act="plus" aria-label="More">+</button></div>
+          <input type="text" inputmode="decimal" enterkeyhint="done" id="amount" value="${draft.amount}" aria-label="Amount" autocomplete="off">
           ${own ? `<span class="unit-own">${esc(unitName(units[0]))}</span>` : `<select id="unit" aria-label="Unit">${units.map((u, i) =>
             `<option value="${i}"${i === unit ? ' selected' : ''}>${esc(unitName(u))}${u.weight ? '' : ` (${fmt(u.grams)} g)`}</option>`).join('')}</select>`}
         </div>
@@ -674,13 +674,6 @@ document.addEventListener('click', async ev => {
     case 'quick': return openQuick();
     case 'scan': return openScan();
     case 'lookup': return lookupTyped();
-    case 'minus': case 'plus': {
-      // Portions: whole steps above 1, quarter steps below it (half a banana). Weights: 10 g or half an ounce.
-      const u = draft.units[draft.unit], v = draft.amount || 0, up = b.dataset.act === 'plus';
-      const step = u.label === 'g' ? 10 : u.weight ? 0.5 : up ? (v >= 1 ? 1 : 0.25) : (v > 1 ? 1 : 0.25);
-      draft.amount = +Math.max(step, v + (up ? step : -step)).toFixed(2);
-      $('#amount').value = draft.amount; return updateLive();
-    }
     case 'savePortion': return savePortion();
     case 'saveQuick': return saveQuick();
     case 'saveEdit': return saveEdit();
@@ -697,6 +690,7 @@ document.addEventListener('click', ev => {
   }
 });
 
+document.addEventListener('focusin', ev => { if (ev.target.id === 'amount') ev.target.select(); });
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.id === 'q') showResults(t.value);

@@ -208,3 +208,13 @@ test('a cached barcode lookup is reused for a week, then looked up again', () =>
   assert.equal(scanFresh({ food: {} }, now), false);   // saved before scans had a date
   assert.equal(scanFresh(undefined, now), false);
 });
+
+test('fresh and sprouted things are raw, not dry, and the switcher only pairs the same food', () => {
+  assert.equal(prepOf('Beans, snap, green, raw').key, 'raw');
+  assert.equal(prepOf('Lentils, sprouted, raw').key, 'raw');
+  assert.equal(prepOf('Squash, winter, spaghetti, raw').key, 'raw');
+  const f = (id, name) => ({ id, name, kcal: 1, p: 0, f: 0, c: 0, portions: [] });
+  const raw = f('1', 'Lentils, raw');
+  const all = [raw, f('2', 'Lentils, sprouted, raw'), f('3', 'Lentils, mature seeds, cooked, boiled, without salt'), f('4', 'Lentils, sprouted, cooked, stir-fried')];
+  assert.deepEqual(variants(raw, all).map(v => [v.key, v.food.id]), [['dry', '1'], ['cooked', '3']]);
+});
