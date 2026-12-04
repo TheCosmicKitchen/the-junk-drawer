@@ -35,9 +35,9 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
   header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--wall) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-  header.top .wrap { display: flex; align-items: center; gap: 8px; height: 56px; }
-  .brand { font-weight: 700; letter-spacing: .01em; margin-right: auto; font-family: Georgia, "Times New Roman", serif; font-size: 19px; }
-  .brand .logo { width: 28px; height: 28px; vertical-align: -7px; margin-right: 8px; }
+  header.top .wrap { display: flex; align-items: center; gap: 8px; height: 80px; }
+  .brand { font-weight: 700; letter-spacing: .01em; margin-right: auto; font-family: Georgia, "Times New Roman", serif; font-size: 22px; display: flex; align-items: center; }
+  .brand .logo { width: 56px; height: 66px; margin-right: 12px; flex: none; }
   .brand em { color: var(--accent); font-style: normal; }
   .demo-pill { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: var(--accent); color: var(--accent-ink); }
   .demo-pill.beta { background: none; color: var(--muted); border: 1px solid var(--line); }
@@ -122,14 +122,12 @@
   .variants button small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
   .variants button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
   .amount { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .amount .stepper { flex: 1 1 180px; }
+  .amount #amount { flex: 1 1 120px; width: auto; text-align: center; font-size: 18px; }
   .amount select { flex: 1 1 140px; width: auto; }
   .unit-own { color: var(--muted); }
   .stepper { display: flex; align-items: center; gap: 6px; }
   .stepper input { text-align: center; }
   .stepper button { width: 44px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--wall); font-size: 20px; flex: none; }
-  .photo-pick { display: flex; gap: 10px; align-items: center; }
-  .photo-pick img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; }
   .check { display: flex; gap: 8px; align-items: center; font-size: 15px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); }
 
@@ -217,7 +215,7 @@
 </style>
 </head>
 <body>
-<header class="top"><div class="wrap"><span class="brand"><img src="icon.svg" alt="" class="logo">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span><span class="demo-pill beta" title="Still being tested: back up anything you want to keep">Beta</span></div></header>
+<header class="top"><div class="wrap"><span class="brand"><img src="logo.svg" alt="" class="logo">Calorie<em>Gallery</em></span><span class="demo-pill" id="demoPill" hidden>Demo</span><span class="demo-pill beta" title="Still being tested: back up anything you want to keep">Beta</span></div></header>
 <main class="wrap" id="main" aria-live="polite"></main>
 <button class="fab" id="fab" aria-label="Add food">+</button>
 <div class="selbar" id="selbar" hidden></div>

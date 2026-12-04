@@ -65,25 +65,29 @@ export const STAPLE = /\b(beans?|chickpeas|lentils|peas, (split|mature)|mature s
 const COOKED = /\b(cooked|boiled|roasted|baked|grilled|fried|braised|broiled|stewed|steamed|microwaved|simmered|poached|scrambled|toasted)\b/i;
 
 // How a food was prepared, for a clear label: Dry (uncooked), Raw, Cooked or Canned. null if the name doesn't say.
+// Fresh and sprouted things (green beans, sprouted lentils, spaghetti squash) are raw, not dry.
+const FRESH = /\b(sprouted|sprouts|snap|green|string|wax|immature|squash|in pod|edamame)\b/i;
 export function prepOf(name = '') {
   if (/\bcanned\b/i.test(name)) return { key: 'canned', label: 'Canned' };
   if (COOKED.test(name)) return { key: 'cooked', label: 'Cooked' };
-  if (/\b(raw|dry|uncooked|unprepared)\b/i.test(name)) return STAPLE.test(name) ? { key: 'dry', label: 'Dry, uncooked' } : { key: 'raw', label: 'Raw' };
+  if (/\b(raw|dry|uncooked|unprepared)\b/i.test(name)) return STAPLE.test(name) && !FRESH.test(name) ? { key: 'dry', label: 'Dry, uncooked' } : { key: 'raw', label: 'Raw' };
   return null;
 }
 
 const PREP_WORD = /^(.*?),\s*(raw|dry|uncooked|unprepared|canned|cooked|boiled|roasted|baked|grilled|fried|braised|broiled|stewed|steamed|microwaved)\b/i;
+// The food itself, without how it was prepared or USDA's extra words: "Lentils, mature seeds, cooked" → "lentils".
+const baseOf = name => name.match(PREP_WORD)?.[1].replace(/\s*\([^)]*\)/g, '').replace(/,\s*mature seeds\b/i, '').trim().toLowerCase();
 
 // The same food prepared other ways ("Chickpeas…, raw" / "…, cooked, boiled" / "…, canned"), one per kind,
 // so the portion sheet can switch between them. Includes `food` itself; elsewhere the shortest name wins.
 // Empty when there's nothing to switch to.
 export function variants(food, all) {
-  const m = food.name.match(PREP_WORD), mine = prepOf(food.name);
-  if (!m || !mine) return [];
-  const base = m[1] + ',', best = new Map([[mine.key, food]]);
+  const base = baseOf(food.name), mine = prepOf(food.name);
+  if (!base || !mine) return [];
+  const best = new Map([[mine.key, food]]);
   for (const f of all) {
-    if (f === food || !f.name.startsWith(base)) continue;
-    const pr = prepOf(f.name.slice(base.length));
+    if (f === food || baseOf(f.name) !== base) continue;
+    const pr = prepOf(f.name);
     if (!pr || pr.key === mine.key) continue;
     const cur = best.get(pr.key);
     if (!cur || f.name.length < cur.name.length) best.set(pr.key, f);
