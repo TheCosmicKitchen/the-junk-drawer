@@ -17,7 +17,10 @@ export const KEEP_DAYS = 30;
 
 // A barcode lookup is reused for a week, then looked up again: recipes change and missing products get added.
 export const SCAN_DAYS = 7;
-export const scanFresh = (cached, now = Date.now()) => !!cached && now - (cached.at || 0) < SCAN_DAYS * 864e5;
+// SCAN_V goes up when the way a lookup is read changes, so answers read the old way are looked up again.
+// v2 (2026-12-03): products with only per-serving or as-prepared numbers are no longer "not found".
+export const SCAN_V = 2;
+export const scanFresh = (cached, now = Date.now()) => !!cached && (cached.v || 1) >= SCAN_V && now - (cached.at || 0) < SCAN_DAYS * 864e5;
 export const oldestKept = today => addDays(today, -(KEEP_DAYS - 1));
 
 // The days History lists, newest first.
@@ -251,16 +254,26 @@ export function foodFromOff(json, code) {
   if (!p) return null;
   const n = p.nutriments || {};
   const num = v => (v === '' || v == null || !Number.isFinite(+v) ? null : +v);
-  let kcal = num(n['energy-kcal_100g']);
-  if (kcal == null && num(n.energy_100g) != null) kcal = num(n.energy_100g) / 4.184;   // energy_100g is kJ
-  if (kcal == null) return null;
+  // Volunteers enter nutrition per 100 g, per serving, or only "as prepared" (box mixes). Take the first that has
+  // calories, and read protein, fat and carbs from the same place, so the numbers always belong together.
+  const q = num(p.serving_quantity);
+  const read = (sfx, per) => {
+    const kj = num(n[`energy${sfx}_${per}`]);
+    const k = num(n[`energy-kcal${sfx}_${per}`]) ?? (kj == null ? null : kj / 4.184);   // plain "energy" is kJ
+    if (k == null || (per === 'serving' && !(q > 0))) return null;
+    const s = v => (v == null ? null : per === 'serving' ? v * 100 / q : v);
+    return { kcal: s(k), p: s(num(n[`proteins${sfx}_${per}`])), f: s(num(n[`fat${sfx}_${per}`])), c: s(num(n[`carbohydrates${sfx}_${per}`])) };
+  };
+  let prepared = false;
+  let v = read('', '100g') ?? read('', 'serving');
+  if (!v) { v = read('_prepared', '100g') ?? read('_prepared', 'serving'); prepared = !!v; }
+  if (!v) return null;
   const brand = String(p.brands || '').split(',')[0].trim();
   const base = String(p.product_name || '').trim() || 'Scanned product';
-  const name = base + (brand && !base.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : '');
-  const grams = num(p.serving_quantity);
-  const portions = grams > 0 ? [{ label: String(p.serving_size || '1 serving').slice(0, 40), grams }] : [];
-  return { id: 'off:' + code, barcode: code, name: name.slice(0, 120), kcal: Math.round(kcal),
-    p: r1(num(n.proteins_100g) ?? 0), f: r1(num(n.fat_100g) ?? 0), c: r1(num(n.carbohydrates_100g) ?? 0), portions,
+  const name = base + (brand && !base.toLowerCase().includes(brand.toLowerCase()) ? ` (${brand})` : '') + (prepared ? ', prepared' : '');
+  const portions = q > 0 ? [{ label: String(p.serving_size || '1 serving').slice(0, 40), grams: q }] : [];
+  return { id: 'off:' + code, barcode: code, name: name.slice(0, 120), kcal: Math.round(v.kcal),
+    p: r1(v.p ?? 0), f: r1(v.f ?? 0), c: r1(v.c ?? 0), portions,
     url: `https://world.openfoodfacts.org/product/${code}` };
 }
 

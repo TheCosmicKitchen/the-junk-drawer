@@ -1,3 +1,5 @@
+import { SCAN_V } from './logic.js';
+
 // Where everything lives: IndexedDB on this device. Nothing is ever sent anywhere.
 // `memoryStore()` has the same shape, for ?demo (nothing saved).
 
@@ -59,7 +61,7 @@ export async function idbStore() {
       cur.onsuccess = () => { const c = cur.result; if (!c) return; if (!(c.value?.at >= ms)) { c.delete(); n++; } c.continue(); };
       t.oncomplete = () => ok(n); t.onerror = () => no(t.error);
     }),
-    putScan: (code, food) => req(tx('scans', 'readwrite').put({ food, at: Date.now() }, code)),
+    putScan: (code, food) => req(tx('scans', 'readwrite').put({ food, at: Date.now(), v: SCAN_V }, code)),
     getPref: async (k, dflt) => (await req(tx('prefs').get(k))) ?? dflt,
     setPref: (k, v) => req(tx('prefs', 'readwrite').put(v, k)),
   };
@@ -81,7 +83,7 @@ export function memoryStore({ entries = [], foods = [] } = {}) {
     pruneBefore: async day => { let n = 0; for (const [id, e] of E) if (e.day < day) { E.delete(id); P.delete(e.photoId); n++; } return n; },
     getScan: async code => SC.get(code),
     pruneScans: async ms => { let n = 0; for (const [k, v] of SC) if (!(v.at >= ms)) { SC.delete(k); n++; } return n; },
-    putScan: async (code, food) => { SC.set(code, { food, at: Date.now() }); },
+    putScan: async (code, food) => { SC.set(code, { food, at: Date.now(), v: SCAN_V }); },
     getPref: async (k, d) => (PR.has(k) ? PR.get(k) : d),
     setPref: async (k, v) => { PR.set(k, v); },
   };
