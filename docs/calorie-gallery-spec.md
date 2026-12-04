@@ -87,6 +87,14 @@ The service worker caches the shell and `foods.json` (versioned by `v`). The app
 
 `?demo` loads 3 days of sample entries into memory (no IndexedDB writes), like `lift/?demo`.
 
+### Built 2026-12-03
+
+`foods.json` comes from **SR Legacy only** (`FoodData_Central_sr_legacy_food_csv_2018-04.zip`, 6.1 MB): 7,793 foods,
+0.95 MB (0.2 MB gzipped). The Foundation download (`…foundation_food_csv_2026-10-29.zip`) was missing its
+`food.csv`, `food_nutrient.csv` and `food_portion.csv`, so it was left out; add it when a complete release appears.
+Portions: up to 5 per food, everyday ones first ("1 medium" before "1 cup, mashed"). Search ranks whole-word
+matches and plain forms (raw, cooked) above brands, powders and mixes.
+
 ### v0 done when
 
 - [ ] `build-foods.mjs` produces `foods.json` within the size goal. The counts are noted in the README.
