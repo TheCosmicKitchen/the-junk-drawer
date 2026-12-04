@@ -1,0 +1,143 @@
+# CalorieGallery spec (v0 and v1)
+
+Build spec. The why is in `calorie-gallery-idea.md`. Decisions made so far:
+
+- **Local-first.** No account and no backend. Everything lives in the browser.
+- **v0 = USDA foods built in**, plus quick entries and your own foods.
+- **v1 = barcode scanning** through Open Food Facts.
+- **Supabase is not used for food data**, ever. Crew sync of logs comes later (not in this spec).
+- Gentle defaults: no red numbers, the target is optional and hidden by default.
+
+## Layout
+
+```
+calorie-gallery/
+  index.html            app shell, loads app.js as a module
+  app.js                screens + events
+  logic.js              pure functions (totals, search ranking, portion maths); unit-tested
+  store.js              IndexedDB wrapper
+  foods.js              loads + searches data/foods.json
+  scan.js               v1 only
+  data/foods.json       generated, committed
+  tools/build-foods.mjs generator (Node, run by hand)
+  manifest.webmanifest, sw.js, icons
+tests/calorie-gallery.spec.mjs   Playwright, like the lift tests
+```
+
+Plain JS modules with no build step, like `lift/`. Add a card to the root `index.html` and a row to `README.md`.
+
+## v0: USDA data
+
+### Generator (`tools/build-foods.mjs`)
+
+- Input: the **Foundation Foods** and **SR Legacy** CSV downloads from FoodData Central
+  (fdc.nal.usda.gov → Download Datasets). Both are public domain (CC0). The raw CSVs are **not**
+  committed. The script takes their folder as an argument.
+- Nutrient ids: energy kcal `1008` (Foundation may only have `2047`/`2048` Atwater kcal: use
+  `1008`, else `2048`, else `2047`), protein `1003`, fat `1004`, carbs `1005`. All values are per 100 g.
+- Portions come from `food_portion.csv` (gram weight + description, for example "1 cup, chopped").
+- Drop foods with no kcal, and duplicates by name (keep Foundation over SR Legacy).
+- Output `data/foods.json`, compact, numbers rounded to 1 decimal:
+  ```json
+  {"v":1,"source":"USDA FoodData Central (CC0)","built":"2026-12-01",
+   "foods":[["Banana, raw",89,1.1,0.3,22.8,[["1 medium",118],["1 cup, sliced",150]],173944], ...]}
+  ```
+  Row = `[name, kcal, protein, fat, carbs, portions, fdcId]`. Aim for about 1.5 MB gzipped or less. If it's over,
+  drop portions beyond 3 per food.
+- Print a count and the file size at the end.
+
+### Data on the device (IndexedDB `calorie-gallery`, version 1)
+
+| Store | Key | Fields |
+|---|---|---|
+| `entries` | `id` (random) | `day` (YYYY-MM-DD, local), `at` (ms), `name`, `kcal`, `p`, `f`, `c` (optional), `grams?`, `portion?`, `source` (`usda:<fdcId>` / `mine:<id>` / `quick` / `off:<barcode>`), `photoId?`, `deleted?` |
+| `foods` | `id` | your own foods: `name`, `kcal`, `p`, `f`, `c` per serving, `serving` label, `uses`, `lastUsed` |
+| `photos` | `id` | Blob (WebP or JPEG, longest side 512 px) |
+| `prefs` | key | `target` (off by default), `showMacros`, `lastBackup` |
+
+Soft delete only (`deleted: true`), plus an Undo toast. Photos are never uploaded anywhere.
+
+### Screens
+
+1. **Today**: date header with ‹ › arrows, the day's total (and protein if macros are on), and a grid of meal
+   cards (photo, or a coloured tile with the name; kcal under it). Tap a card to edit or delete it. A big **+** button.
+2. **Add sheet**:
+   - A search box. Your foods rank first, then recent items, then USDA. Match on name words. Show kcal per the default portion.
+   - Picking a food shows its portions + a grams box + a quantity stepper. Live kcal. Save.
+   - **Quick add**: a name (optional) and kcal.
+   - **Photo**: optional on any entry (camera or file picker). Shrunk in the browser with a canvas.
+   - "Save as my food" checkbox.
+3. **History**: the last 30 days as a list (total, item count, small thumbnails), and a 7-day average. Tap a day to
+   open it in Today. **The log keeps a rolling 30 days**: entries and photos older than that are removed when the
+   app opens, and Settings says so. (Decided 2026-12-02: people rarely look back more than a week, and it keeps
+   photos from piling up on the phone.)
+4. **Settings**: optional daily target, show macros, Export/Import, credits (USDA, later Open Food Facts), and a
+   backup reminder that shows if `lastBackup` is more than 14 days ago.
+
+### Backup
+
+- Export: `calorie-gallery-YYYY-MM-DD.json` with entries + foods + prefs. Photos are left out in v0 (a zip with photos comes later).
+- Import: merge by `id`. The newer `at` wins. Show counts before applying.
+
+### Offline
+
+The service worker caches the shell and `foods.json` (versioned by `v`). The app works fully in airplane mode.
+
+### Demo
+
+`?demo` loads 3 days of sample entries into memory (no IndexedDB writes), like `lift/?demo`.
+
+### v0 done when
+
+- [ ] `build-foods.mjs` produces `foods.json` within the size goal. The counts are noted in the README.
+- [ ] Searching "banana", "chicken breast" or "rice" finds a sensible top result in under 100 ms on a phone.
+- [ ] Logging a food in 3 taps from the Add sheet (search → pick → save) works.
+- [ ] Totals, editing, deleting and undo work. Days roll over at local midnight.
+- [ ] Export, then wipe, then Import restores everything.
+- [ ] Works offline after the first load. Lighthouse says it's installable.
+- [ ] Unit tests for `logic.js`. A Playwright test for: add a USDA food, quick add, delete + undo, export/import.
+
+## v1: barcode scanning
+
+- A **Scan** button on the Add sheet. It uses `BarcodeDetector` (EAN-13, EAN-8, UPC-A, UPC-E) when it's available,
+  otherwise the ZXing browser library (Apache-2.0, vendored, loaded only when needed). There is always a "type the
+  number" box.
+- Lookup (API **v3**, current; v2 is deprecated):
+  `GET https://world.openfoodfacts.org/api/v3/product/<code>?fields=product_name,brands,nutriments,serving_size,serving_quantity`.
+  The response is `{code, errors, product}`. Use `nutriments["energy-kcal_100g"]` (fall back to `energy_100g`, which is **kJ**, / 4.184), plus
+  `proteins_100g`, `fat_100g`, `carbohydrates_100g`.
+- Send the header `X-User-Agent: CalorieGallery/<version> (<repo URL>)`. A browser can't set `User-Agent`, but their
+  CORS rules allow `X-User-Agent`. Use the repo URL as the contact, not a personal email.
+- Point development and tests at **staging**, `https://world.openfoodfacts.net`, which needs HTTP basic auth `off`/`off`. Use
+  production only in the released app. Playwright tests mock the response and never hit either server.
+- Cache each result in a new `scans` store (key = barcode), so a repeat scan works offline and doesn't call the API.
+  Raise the database to version 2.
+- Not found or no kcal: offer quick add with the barcode attached. Your entry is saved to `foods` with `barcode` set,
+  and that wins next time.
+- **Attribution** (their terms ask for it in the UI, with links): on each scanned entry, "from Open Food Facts" linking to
+  the product page. In Settings → Credits: "Contains data from Open Food Facts, available under the Open Database
+  License", linking to https://openfoodfacts.org and the ODbL. Don't show their product images in v1, which avoids
+  CC BY-SA image credits.
+- **Rate limits** (checked 2026-12-01): 15 product reads a minute per IP, and 10 searches a minute. Going over gets a 503, and
+  abuse can get an IP banned. Their rule is "1 API call = 1 real scan by a user". So:
+  - one request per scan, only after a barcode is read, never while typing
+  - no search API calls at all (it's slow, and they say not to use it for search-as-you-type), so the search
+    box stays local only
+  - a cache hit means no call
+  - on a 503 or 429, show "try again in a minute", with no automatic retry loop
+- **Share-alike:** the ODbL applies to a *public* adapted database. The cache on the device isn't public, and we
+  don't publish scanned data, so nothing more is needed. If crew sync ever shares scanned foods, or we ship a
+  bundled Open Food Facts extract, that data has to be offered under the ODbL. Ask reuse@openfoodfacts.org before doing either.
+
+### v1 done when
+
+- [ ] Scanning a real product on Android Chrome fills in the food in under 2 s.
+- [ ] Scanning works on iPhone Safari through the fallback.
+- [ ] Typing a code works everywhere.
+- [ ] A second scan of the same code works offline.
+- [ ] Not-found leads to quick add, and the next scan of that code uses your entry.
+
+## Out of scope (later)
+
+Crew sync (Supabase, text only), links to Lift and the recipe box, a zip backup with photos, a share
+card, themes, and AI photo estimates (never on our dime).

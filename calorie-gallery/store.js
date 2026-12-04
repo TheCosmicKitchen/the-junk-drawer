@@ -1,0 +1,71 @@
+// Where everything lives: IndexedDB on this device. Nothing is ever sent anywhere.
+// `memoryStore()` has the same shape, for ?demo (nothing saved).
+
+const DB = 'calorie-gallery';
+const STORES = ['entries', 'foods', 'photos', 'prefs'];
+
+const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+
+function open() {
+  const r = indexedDB.open(DB, 1);
+  r.onupgradeneeded = () => {
+    const db = r.result;
+    const entries = db.createObjectStore('entries', { keyPath: 'id' });
+    entries.createIndex('day', 'day');
+    db.createObjectStore('foods', { keyPath: 'id' });
+    db.createObjectStore('photos');
+    db.createObjectStore('prefs');
+  };
+  return req(r);
+}
+
+export async function idbStore() {
+  const db = await open();
+  const tx = (name, mode = 'readonly') => db.transaction(name, mode).objectStore(name);
+  return {
+    kind: 'device',
+    entriesOn: day => req(tx('entries').index('day').getAll(day)),
+    allEntries: () => req(tx('entries').getAll()),
+    putEntry: e => req(tx('entries', 'readwrite').put(e)),
+    allFoods: () => req(tx('foods').getAll()),
+    putFood: f => req(tx('foods', 'readwrite').put(f)),
+    getPhoto: id => req(tx('photos').get(id)),
+    putPhoto: (id, blob) => req(tx('photos', 'readwrite').put(blob, id)),
+    // Removes every entry (and its photo) from days before `day`. Returns how many went.
+    pruneBefore: day => new Promise((ok, no) => {
+      const t = db.transaction(['entries', 'photos'], 'readwrite');
+      const photos = t.objectStore('photos');
+      let n = 0;
+      const cur = t.objectStore('entries').index('day').openCursor(IDBKeyRange.upperBound(day, true));
+      cur.onsuccess = () => {
+        const c = cur.result;
+        if (!c) return;
+        if (c.value.photoId) photos.delete(c.value.photoId);
+        c.delete(); n++; c.continue();
+      };
+      t.oncomplete = () => ok(n); t.onerror = () => no(t.error);
+    }),
+    getPref: async (k, dflt) => (await req(tx('prefs').get(k))) ?? dflt,
+    setPref: (k, v) => req(tx('prefs', 'readwrite').put(v, k)),
+  };
+}
+
+export function memoryStore({ entries = [], foods = [] } = {}) {
+  const E = new Map(entries.map(e => [e.id, e])), F = new Map(foods.map(f => [f.id, f]));
+  const P = new Map(), PR = new Map();
+  return {
+    kind: 'demo',
+    entriesOn: async day => [...E.values()].filter(e => e.day === day),
+    allEntries: async () => [...E.values()],
+    putEntry: async e => { E.set(e.id, e); },
+    allFoods: async () => [...F.values()],
+    putFood: async f => { F.set(f.id, f); },
+    getPhoto: async id => P.get(id),
+    putPhoto: async (id, b) => { P.set(id, b); },
+    pruneBefore: async day => { let n = 0; for (const [id, e] of E) if (e.day < day) { E.delete(id); P.delete(e.photoId); n++; } return n; },
+    getPref: async (k, d) => (PR.has(k) ? PR.get(k) : d),
+    setPref: async (k, v) => { PR.set(k, v); },
+  };
+}
+
+export { STORES };
