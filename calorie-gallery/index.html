@@ -114,6 +114,15 @@
   .btns .grow { flex: 1; }
   .live { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .live small { font-size: 14px; font-weight: 400; color: var(--muted); }
+  .tag.prep-dry, .tag.prep-raw, .tag.prep-cooked, .tag.prep-canned { background: var(--wall); color: var(--ink); border: 1px solid var(--line); }
+  .variants { display: flex; gap: 6px; flex-wrap: wrap; }
+  .variants button { flex: 1 1 0; min-width: 96px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: inherit; font-weight: 600; text-align: left; }
+  .variants button small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; }
+  .variants button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  .amount { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .amount .stepper { flex: 1 1 180px; }
+  .amount select { flex: 1 1 140px; width: auto; }
+  .unit-own { color: var(--muted); }
   .stepper { display: flex; align-items: center; gap: 6px; }
   .stepper input { text-align: center; }
   .stepper button { width: 44px; height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--wall); font-size: 20px; flex: none; }

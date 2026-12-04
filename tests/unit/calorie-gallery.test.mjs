@@ -157,3 +157,54 @@ test('rings fill toward a target and say what is left or over, never below zero'
   assert.deepEqual(ring(-5, 100), { frac: 0, over: false, left: 100 });
   assert.equal(ring(50, 0), null);
 });
+
+import { prepOf, variants, parseAmount } from '../../calorie-gallery/logic.js';
+
+test('prepOf says dry for raw beans, grains and pasta, raw for everything else', () => {
+  assert.equal(prepOf('Chickpeas (garbanzo beans, bengal gram), mature seeds, raw').key, 'dry');
+  assert.equal(prepOf('Rice, white, long-grain, regular, raw, enriched').label, 'Dry, uncooked');
+  assert.equal(prepOf('Bananas, raw').key, 'raw');
+  assert.equal(prepOf('Chicken, broilers or fryers, breast, meat only, cooked, roasted').key, 'cooked');
+  assert.equal(prepOf('Chickpeas, mature seeds, canned, drained solids').key, 'canned');
+  assert.equal(prepOf('Bread, oatmeal'), null);
+});
+
+test('variants finds the same food dry, cooked and canned', () => {
+  const f = (id, name, kcal) => ({ id, name, kcal, p: 0, f: 0, c: 0, portions: [] });
+  const raw = f('1', 'Chickpeas, mature seeds, raw', 378);
+  const all = [raw, f('2', 'Chickpeas, mature seeds, cooked, boiled, without salt', 164),
+    f('3', 'Chickpeas, mature seeds, cooked, boiled, with salt', 164), f('4', 'Chickpeas, mature seeds, canned, drained solids', 139),
+    f('5', 'Chickpea flour (besan)', 387), f('6', 'Bananas, raw', 89)];
+  const v = variants(raw, all);
+  assert.deepEqual(v.map(x => [x.key, x.food.id]), [['dry', '1'], ['cooked', '3'], ['canned', '4']]);
+  assert.deepEqual(variants(all[5], all), []);   // nothing to switch to
+});
+
+test('parseAmount reads decimals and fractions', () => {
+  assert.equal(parseAmount('1.5'), 1.5);
+  assert.equal(parseAmount('1/2'), 0.5);
+  assert.equal(parseAmount('1 1/2'), 1.5);
+  assert.equal(parseAmount('¾'), 0.75);
+  assert.equal(parseAmount('2,5'), 2.5);
+  assert.ok(Number.isNaN(parseAmount('lots')));
+  assert.ok(Number.isNaN(parseAmount('1/0')));
+});
+
+test('search puts cooked beans and grains before the dry weight', () => {
+  const f = (id, name) => ({ id, name, kcal: 1, p: 0, f: 0, c: 0, portions: [] });
+  const usda = [f('1', 'Lentils, raw'), f('2', 'Lentils, mature seeds, cooked, boiled, without salt'),
+    f('3', 'Rice, brown, parboiled, cooked, UNCLE BENS'), f('4', 'Rice, brown, long-grain, cooked')];
+  assert.equal(searchFoods('lentils', { usda })[0].food.id, '2');
+  assert.equal(searchFoods('brown rice', { usda })[0].food.id, '4');
+});
+
+import { scanFresh, SCAN_DAYS } from '../../calorie-gallery/logic.js';
+
+test('a cached barcode lookup is reused for a week, then looked up again', () => {
+  const now = Date.UTC(2026, 11, 10);
+  assert.equal(SCAN_DAYS, 7);
+  assert.equal(scanFresh({ food: null, at: now - 6.9 * 864e5 }, now), true);
+  assert.equal(scanFresh({ food: {}, at: now - 7 * 864e5 }, now), false);
+  assert.equal(scanFresh({ food: {} }, now), false);   // saved before scans had a date
+  assert.equal(scanFresh(undefined, now), false);
+});
