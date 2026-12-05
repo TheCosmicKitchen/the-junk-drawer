@@ -5,6 +5,7 @@ import { dayKey, addDays, dayTotals, scaleFood, searchFoods, weekAverage, tileHu
 import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
 import { startScanner, lookupBarcode } from './scan.js';
+import { log, report, diagOn, clearLog, appVersion } from './diag.js';
 import { validBarcode } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -42,6 +43,7 @@ async function start() {
   // Ask the browser to keep this app's data instead of clearing it when the phone runs low on space.
   if (!demo) navigator.storage?.persist?.().catch(() => {});
   if (sessionStorage.getItem('cg-updated')) { sessionStorage.removeItem('cg-updated'); toast('Updated to the latest version'); }
+  appVersion().then(v => log('started, version', v, demo ? '(demo)' : ''));
 }
 
 // Updates apply by themselves. A new version downloads in the background; when it takes over, the app reloads
@@ -51,13 +53,19 @@ function watchForUpdates() {
   const sw = navigator.serviceWorker, hadOne = !!sw.controller;
   let reg = null, waiting = false, done = false;
   const reload = () => { if (done) return; done = true; sessionStorage.setItem('cg-updated', '1'); location.reload(); };
-  sw.register('sw.js').then(r => { reg = r; }).catch(() => {});
+  const track = w => w?.addEventListener('statechange', () => log('update: new version', w.state));
+  sw.register('sw.js').then(r => {
+    reg = r;
+    log('update: registered; running', hadOne ? 'from the offline copy' : 'without an offline copy yet', r.waiting ? '(one waiting)' : '');
+    r.addEventListener('updatefound', () => { log('update: found a new version, downloading'); track(r.installing); });
+  }).catch(e => log('update: register FAILED', e));
   sw.addEventListener('controllerchange', () => {
+    log('update: new version took over', hadOne ? (sheet.open ? '(waiting for the sheet to close)' : '(reloading)') : '(first install)');
     if (!hadOne) return;   // the first install: this page already runs the newest code
     if (sheet.open) waiting = true; else reload();
   });
   sheet.addEventListener('close', () => { if (waiting) reload(); });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg?.update().catch(e => log('update: check FAILED', e)); });
 }
 
 async function loadDay() { S.entries = (await S.store.entriesOn(S.day)).filter(e => !e.deleted).sort((a, b) => a.at - b.at); }
@@ -84,6 +92,7 @@ function render() {
   $('#main').dataset.view = S.view;
   $('#main').innerHTML = S.view === 'today' ? todayHtml() : S.view === 'history' ? '<p class="hint" style="margin:24px 0">Loading…</p>' : settingsHtml();
   if (S.view === 'today') fillPhotos();
+  if (S.view === 'settings') appVersion().then(v => { const el = $('[data-version]'); if (el) el.textContent = v; });
   if (S.view === 'history') historyHtml().then(h => { if (S.view === 'history') { $('#main').innerHTML = h; fillThumbs(); } });
 }
 
@@ -264,7 +273,31 @@ function settingsHtml() {
         ${m?.sample ? '<br><strong>Prototype:</strong> this is a small sample list with approximate values, until the full USDA list is generated.' : ''}</p>
       <p>Scanned products: <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener">Open Food Facts</a>. Contains data from Open Food Facts, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">Open Database License</a>. Only the barcode number is sent, once per scan.</p>
       <p>Free and open source. <a href="https://github.com/TheCosmicKitchen/the-junk-drawer" target="_blank" rel="noopener">Source on GitHub</a>.</p>
-    </div>`;
+      <p>Version <span data-version>…</span></p>
+    </div>
+    ${diagOn() ? `<div class="panel">
+      <h2>Diagnostics</h2>
+      <p>For testing. A log of what the app did on this phone (updates, the camera, scans, errors), to copy and send to the developer when something goes wrong. Nothing is sent automatically, and it has no food names or amounts.</p>
+      <div class="btns"><button class="btn" data-act="diag">Show diagnostics</button></div>
+    </div>` : ''}`;
+}
+
+async function openDiag() {
+  draft = { mode: 'diag' };
+  openSheet(`${head('Diagnostics')}
+    <div class="sheet-body">
+      <p class="hint">Copy this and paste it in a message to the developer.</p>
+      <textarea id="diagText" class="diag" readonly rows="14">Gathering…</textarea>
+      <div class="btns"><button class="btn primary grow" data-act="diagCopy">Copy</button><button class="btn" data-act="diagClear">Clear log</button></div>
+    </div>`);
+  $('#diagText').value = await report();
+}
+
+async function copyDiag() {
+  const t = $('#diagText');
+  try { await navigator.clipboard.writeText(t.value); }
+  catch { t.focus(); t.select(); t.setSelectionRange(0, t.value.length); document.execCommand?.('copy'); }
+  toast('Copied. Paste it in a message.');
 }
 
 // ---------- add / edit sheet ----------
@@ -498,14 +531,15 @@ function lookupTyped() {
 // Your own food with this barcode first, then what we saw last time, then one request to Open Food Facts.
 async function findBarcode(code) {
   const mine = S.mine.find(f => f.barcode === code);
-  if (mine) return showFood(mine, true);
+  if (mine) { log('scan', code, ': one of your foods'); return showFood(mine, true); }
   const cached = await S.store.getScan(code);
   const useCached = () => cached.food ? showFood(cached.food, false) : openQuick(code);
-  if (scanFresh(cached)) return useCached();
+  if (scanFresh(cached)) { log('scan', code, ': from this week\u2019s scans,', cached.food ? 'found' : 'not in Open Food Facts'); return useCached(); }
   const msg = $('#scanMsg');
   if (msg) msg.textContent = `Looking up ${code}\u2026`;
   try {
     const food = await lookupBarcode(code);
+    log('scan', code, ':', food ? 'found' : 'not in Open Food Facts, or no calories');
     await S.store.putScan(code, food);
     if (draft?.mode !== 'scan') return;   // closed while looking up
     food ? showFood(food, false) : openQuick(code);
@@ -707,6 +741,9 @@ document.addEventListener('click', async ev => {
     case 'saveEdit': return saveEdit();
     case 'delete': return deleteEntry();
     case 'export': return exportBackup();
+    case 'diag': return openDiag();
+    case 'diagCopy': return copyDiag();
+    case 'diagClear': clearLog(); log('log cleared'); $('#diagText').value = await report(); return;
     case 'showNone': case 'showAll': {
       const on = b.dataset.act === 'showAll';
       for (const [k] of SHOW) { S.prefs[k] = on; await S.store.setPref(k, on); }
