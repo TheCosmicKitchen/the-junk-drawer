@@ -231,6 +231,7 @@
   .meal-items .n { flex: 1; }
   .meal-items .k { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
   [hidden] { display: none !important; }
+  textarea.diag { width: 100%; font: 12px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--wall); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; }
 </style>
 </head>
 <body>
@@ -245,6 +246,7 @@
 </div></nav>
 <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
 <div class="toast" id="toast" role="status" hidden></div>
+<script type="module" src="diag.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

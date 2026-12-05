@@ -188,3 +188,9 @@ them all at once. Nothing is hidden until you choose.
 
 Crew sync (Supabase, text only), links to Lift and the recipe box, a zip backup with photos, a share
 card, themes, and AI photo estimates (never on our dime).
+
+## Diagnostics and versions (built 2026-12-05)
+
+- **Diagnostics** (Settings, while there are only a few testers): a log kept on the phone of start-ups, updates, the camera and scanner (stream, track mute/end, whether the picture is moving, reader download, read errors), barcode lookups and any errors. **Show diagnostics** opens it with the device details on top and a **Copy** button, to paste into a message. Nothing is sent automatically; no food names or amounts are logged. The last 400 lines are kept.
+- Later: set `ON_FOR_EVERYONE` in `diag.js` to false, and testers open the app once with `?debug` to switch it on for that device.
+- **Version:** `sw.js` carries a fingerprint of every file the offline copy keeps. Phones only update when `sw.js` changes, so the fingerprint makes every change reach installed apps. After changing any app file, run `node calorie-gallery/tools/version.mjs`; a unit test (run on every PR) fails if you forget. The version shows at the bottom of Settings and in the diagnostics.

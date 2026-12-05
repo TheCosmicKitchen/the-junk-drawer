@@ -259,3 +259,17 @@ test('numbers can be hidden one by one, and the old macros switch carries over',
   assert.deepEqual(migrateShow({ macros: false }), { macros: false, showP: false, showC: false, showF: false });
   assert.deepEqual(migrateShow({ macros: false, showP: true }), { macros: false, showP: true, showC: false, showF: false });
 });
+
+// ---------- version ----------
+import { computeVersion, stampedVersion, shellFiles } from '../../calorie-gallery/tools/version.mjs';
+import { readFileSync as readSw, existsSync } from 'node:fs';
+
+test('sw.js carries the current version, so installed apps pick up every change', () => {
+  assert.equal(stampedVersion(), computeVersion(),
+    'An app file changed but sw.js still has the old version. Run: node calorie-gallery/tools/version.mjs');
+});
+
+test('every file the offline copy keeps exists', () => {
+  const sw = readSw(new URL('../../calorie-gallery/sw.js', import.meta.url), 'utf8');
+  for (const f of shellFiles(sw)) assert.ok(existsSync(new URL('../../calorie-gallery/' + f, import.meta.url)), f);
+});
