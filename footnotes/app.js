@@ -2,6 +2,7 @@
 // outings live in store.js (IndexedDB, or memory for ?demo). Nothing leaves this device.
 import { idbStore, memoryStore } from './store.js';
 import { BRAND } from './brand.js';
+import { exportZip, readExportJson } from './core/export.js';
 import { unpack, readTrack, ACCEPT } from './core/unpack.js';
 import { buildOuting, withSport } from './core/outing.js';
 import { fromColumns, profile, splits, pace, speed, haversine, KM, MILE } from './core/track.js';
@@ -272,7 +273,7 @@ function addPage() {
       <input type="file" multiple accept="${ACCEPT}" hidden>
       <span class="icon" aria-hidden="true">📂</span>
       <b>Drop GPX, TCX or FIT files</b>
-      <span class="meta">or a .zip or .gz from your watch or another app</span>
+      <span class="meta">or a .zip or .gz from your watch, another app, or an export from here</span>
       <span class="btn">Choose files</span>
     </label>
     <ul class="results" aria-live="polite"></ul>
@@ -296,6 +297,14 @@ async function importFiles(files) {
     catch (e) { line('bad', `${f.name}: couldn't open (${e.message})`); continue; }
     if (!parts.length) line('bad', `${f.name}: nothing inside to read`);
     for (const p of parts) {
+      if (/.json$/i.test(p.name)) {   // an export's outings.json: bring its settings over
+        const r = readExportJson(new TextDecoder().decode(p.bytes), prefs);
+        if (!r) { line('bad', `${p.name}: not an export from this app`); continue; }
+        prefs = r.prefs;
+        await savePrefs();
+        line('ok', `${p.name}: settings brought over (${prefs.units}, ends hidden ${prefs.hideEnds} m, ${prefs.places.length} marked ${prefs.places.length === 1 ? 'place' : 'places'})`);
+        continue;
+      }
       try {
         const { source, track } = readTrack(p.name, p.bytes);
         const o = buildOuting(track, { source, file: p.name, fallbackStart: f.lastModified });
@@ -327,12 +336,25 @@ function settingsPage() {
       <ul class="places">${prefs.places.length ? prefs.places.map((p, i) => `<li><span>Near the start of “${esc(p.label ?? 'an outing')}” · ${p.r} m</span><button data-i="${i}">Remove</button></li>`).join('') : '<li class="meta">No marked places.</li>'}</ul></section>
     <section class="card"><h3>Everything on this device</h3>
       <p class="meta">${outings.length} ${outings.length === 1 ? 'outing' : 'outings'} kept in this browser and nowhere else. There's no account, no server and no tracking: your data is yours.</p>
-      <button class="danger wipe">Delete everything</button></section>
+      <div class="actions"><button class="export" ${outings.length ? '' : 'disabled'}>Export everything</button><button class="danger wipe">Delete everything</button></div>
+      <p class="meta">Export makes one .zip: a GPX file for every outing (whole routes, ends included, since they're yours) and outings.json with names and settings. Any app that reads GPX can open them, and Add here reads the .zip straight back.</p></section>
     <p class="meta foot">${esc(BRAND.name)}: ${esc(BRAND.tagline)} Open source, part of The Junk Drawer. Reads GPX, TCX and FIT files. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, drawn with Leaflet.</p>`;
   view.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', async () => { prefs.units = b.dataset.u; await savePrefs(); render(); }));
   view.querySelector('.always').addEventListener('change', async e => { prefs.alwaysMap = e.target.checked; if (prefs.alwaysMap) prefs.mapOk = true; await savePrefs(); });
   view.querySelector('.ends').addEventListener('change', async e => { prefs.hideEnds = +e.target.value; await savePrefs(); });
   view.querySelectorAll('.places button').forEach(b => b.addEventListener('click', async () => { prefs.places.splice(+b.dataset.i, 1); await savePrefs(); render(); }));
+  view.querySelector('.export').addEventListener('click', () => {
+    const now = new Date();
+    const zip = exportZip(outings, prefs, { app: BRAND.name, now });
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([zip], { type: 'application/zip' })),
+      download: `${BRAND.slug}-export-${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.zip`,
+    });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  });
   view.querySelector('.wipe').addEventListener('click', async () => {
     if (!confirm('Delete every outing and setting on this device? It can\'t be undone.')) return;
     await store.clearAll();

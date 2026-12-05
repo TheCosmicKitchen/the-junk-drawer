@@ -7,7 +7,7 @@ import { parseGpx } from './gpx.js';
 import { parseTcx } from './tcx.js';
 import { parseFit, isFit } from './fit.js';
 
-export const ACCEPT = '.gpx,.tcx,.fit,.gz,.zip';
+export const ACCEPT = '.gpx,.tcx,.fit,.gz,.zip,.json';   // .json: an export's outings.json (settings)
 
 async function inflate(bytes, format) {
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream(format));

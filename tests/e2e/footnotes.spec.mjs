@@ -115,3 +115,22 @@ test('the map shows only when asked, with its attribution, and asks first', asyn
   await expect(page.locator('.leaflet-container')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('export everything makes a zip of GPX files and settings that Add reads straight back', async ({ page }) => {
+  const { unpack } = await import('../../footnotes/core/unpack.js');
+  const { readFile } = await import('node:fs/promises');
+  const errors = await open(page, '#settings');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export everything' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/^footnotes-export-\d{4}-\d\d-\d\d\.zip$/);
+  const path = await download.path();
+  const bytes = new Uint8Array(await readFile(path));
+  const files = await unpack('export.zip', bytes);
+  expect(files.filter(f => f.name.endsWith('.gpx'))).toHaveLength(6);
+  expect(files.map(f => f.name)).toContain('outings.json');
+
+  await page.locator('nav.tabs a[href="#add"]').click();
+  await page.locator('.drop input[type=file]').setInputFiles({ name: 'export.zip', mimeType: 'application/zip', buffer: Buffer.from(bytes) });
+  await expect(page.locator('.results li.same')).toHaveCount(6);   // the demo already has them all
+  await expect(page.locator('.results li.ok')).toContainText('settings brought over');
+  expect(errors).toEqual([]);
+});
