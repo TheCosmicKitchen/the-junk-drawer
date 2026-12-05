@@ -194,3 +194,11 @@ card, themes, and AI photo estimates (never on our dime).
 - **Diagnostics** (Settings, while there are only a few testers): a log kept on the phone of start-ups, updates, the camera and scanner (stream, track mute/end, whether the picture is moving, reader download, read errors), barcode lookups and any errors. **Show diagnostics** opens it with the device details on top and a **Copy** button, to paste into a message. Nothing is sent automatically; no food names or amounts are logged. The last 400 lines are kept.
 - Later: set `ON_FOR_EVERYONE` in `diag.js` to false, and testers open the app once with `?debug` to switch it on for that device.
 - **Version:** `sw.js` carries a fingerprint of every file the offline copy keeps. Phones only update when `sw.js` changes, so the fingerprint makes every change reach installed apps. After changing any app file, run `node calorie-gallery/tools/version.mjs`; a unit test (run on every PR) fails if you forget. The version shows at the bottom of Settings and in the diagnostics.
+## Desktop layout
+
+From 1000 px wide the app is laid out for a desktop, not as a stretched phone:
+
+- A side rail on the left holds the logo and the screens (Today, History, Settings) instead of bottom tabs.
+- Today has two columns: the day, its totals or rings and an **Add food** button in a sticky column, and the wall beside it with more frames per row. The floating + button is hidden.
+- Settings flows into two columns; History stays a single readable column.
+- Below 1000 px (tablets and phones) the layout is unchanged.
