@@ -14,8 +14,8 @@ them with you, and you can delete them for real. Every feature is checked agains
 - **Private by default.** Route ends are hidden and marked places (home, work) are blanked out of
   everything that's drawn. A map is only loaded when asked for, after saying what it reveals.
 - **Delete means delete.** "Delete everything" clears the device's copy, and there's no other copy.
-- **Take it with you.** Your files go in as open formats (GPX, TCX, FIT). Exporting everything as
-  open formats (GPX, plus JSON for names and settings) is the next piece; see Not v1.
+- **Take it with you.** Your files go in as open formats (GPX, TCX, FIT), and one click exports
+  everything as open formats: a GPX per outing plus JSON for names and settings (see Export).
 - **Sharing is opt-in, one outing at a time,** whenever it comes. It's never public by default.
 - **A sync backend, if one comes, is optional.** The app keeps working without it, and it should be
   self-hostable.
@@ -34,10 +34,9 @@ Decisions made with the owner (2026-12-05):
 - **Import is the way in.** GPX, TCX and FIT files, one or many at once, also `.gz` and `.zip`.
   There's no live recording: a web app on a phone loses GPS when the screen turns off.
 - **Private by default.** Routes are drawn with their ends hidden and marked places blanked out.
-- **v1 has:** import, logbook, outing page, automatic bests, privacy trimming, and an optional
-  OpenStreetMap map.
-- **Not v1:** export of everything (the next piece, by the principle above), offline install
-  (PWA), live recording, sharing, a database.
+- **v1 has:** import, logbook, outing page, automatic bests, privacy trimming, an optional
+  OpenStreetMap map, and export everything (added with the owner's OK the same day).
+- **Not v1:** offline install (PWA), live recording, sharing, a database.
 - **Never, without a separate design and patent check:** segments, leaderboards, heatmaps.
   We don't use Strava's API either: its terms limit showing data to others, and open files do the job.
 
@@ -175,6 +174,17 @@ first, and it reads well at 1440 wide (centered column, about 720 px).
 - The map fits the trimmed route. Showing a map tells the tile server roughly where the route is,
   so the button says so the first time.
 
+## Export (PR 6)
+
+- Settings → **Export everything** downloads `<slug>-export-YYYY-MM-DD.zip` (slug from `brand.js`):
+  `outings/<date>-<name>.gpx` per outing (whole routes, ends included: they're yours; heart rate in
+  the TrackPointExtension) and `outings.json` (`format: "outings-export"`, v1: names, sports,
+  numbers, settings, no points).
+- Add reads the zip back. Outings keep their ids, so ones already here say so. The JSON brings units,
+  hidden ends and marked places over; marked places are added, not swapped. The one-time map "yes"
+  isn't carried.
+- Our own zip writer (`core/zip.js`, stored entries, CRC-32). No library.
+
 ## Demo and tests
 
 - `?demo`: six made-up outings around a public park (synthetic shapes, not anyone's real routes),
@@ -193,3 +203,4 @@ first, and it reads well at 1440 wide (centered column, about 720 px).
 3. `core/` track maths, bests, privacy + unit tests.
 4. The app: shell, store, demo, Logbook, Outing, Bests, Add, Settings, e2e, root card and README.
 5. The optional OpenStreetMap map (vendored Leaflet).
+6. Export everything (GPX + JSON), and reading it back.
