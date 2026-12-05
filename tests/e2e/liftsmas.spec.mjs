@@ -2,7 +2,7 @@
 // (Iron Claus, snow and lights) and puts the day's gift under what you're following; leaving puts
 // your own look back. Only in December, and "Not this year" means it.
 import { test, expect } from '@playwright/test';
-import { openDemo, tab } from './helpers.mjs';
+import { openDemo, tab, LOG_BTN } from './helpers.mjs';
 
 test('December: join from the invite, go festive, and leaving puts your look back', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00'));
@@ -38,6 +38,26 @@ test('December: join from the invite, go festive, and leaving puts your look bac
   const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('lift.prefs')));
   expect(prefs.festive).toBeUndefined();
   expect(prefs.theme).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test('unwrapping a day adds it to what you follow, and the log button stays', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-05T12:00:00'));
+  const errors = await openDemo(page);
+  // Already following a routine of your own.
+  await page.locator('#view .card [data-start]').first().click();
+  const card = page.locator('#view .card.follow');
+  await expect(card).toBeVisible();
+  const own = await card.locator('.step-row').count();
+  await page.locator('#view .lx-invite [data-lx-open]').click();
+  await page.locator('#sheet [data-lx-join]').click();
+  await expect(page.locator('#sheet')).not.toHaveAttribute('open');
+  await page.locator('#view .lx-day [data-add-today]').click();
+  await expect(page.locator('#toast')).toContainText('Added');
+  await expect(card.locator('.step-row')).toHaveCount(own + 2);   // day 1: pull-ups and a plank
+  await expect(page.locator(LOG_BTN)).toBeVisible();
+  await page.locator(LOG_BTN).first().click();
+  await expect(page.locator('#exSearch')).toBeVisible();
   expect(errors).toEqual([]);
 });
 

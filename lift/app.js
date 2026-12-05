@@ -450,9 +450,8 @@ function renderLog() {
   loadWins();
   loadRecords();
   tickClock();
-  // Following a routine: the floating button would sit on the steps' ✓s, so it steps aside and the
-  // routine card carries "+ Other exercise" instead.
-  $('fab').classList.toggle('away', !!following());
+  // The floating button stays while you follow a routine (Liftsmas's gift adds to your day, and
+  // logging something else shouldn't mean hunting for it); the page scrolls clear of it.
 }
 // Widgets (lift/widgets/): opt-in extras switched on in Settings → Widgets, saved on this device.
 // Each gets today's date, the lifting history and its own saved data; it only ever reads.
@@ -4413,7 +4412,7 @@ function lxDayCard(pack, run) {
     (w ? '<h2 class="lx-title">' + esc(w.name) + '</h2><p class="muted lx-steps">' + esc(w.steps.map(([names, sets, reps]) => stepName(names) + ' ' + (reps > 1 ? sets + '×' + reps : sets + (sets === 1 ? ' set' : ' sets'))).join(' · ')) + '</p>'
       : '<h2 class="lx-title">See you tomorrow</h2><p class="muted lx-steps">' + (n < 12 ? 'Day ' + (n + 1) + ' is still wrapped.' : '') + '</p>') +
     lxGifts(p, i) +
-    (t ? '<div class="row"><button class="btn primary" data-start="' + esc(t.id) + '">Unwrap day ' + (i + 1) + '</button><button class="btn ghost" data-pack="' + LX + '" data-lx-page>The twelve days</button></div>' : '') + '</section>';
+    (t ? '<div class="row"><button class="btn primary" data-add-today="' + esc(t.id) + '">Unwrap day ' + (i + 1) + '</button><button class="btn ghost" data-pack="' + LX + '" data-lx-page>The twelve days</button></div>' : '') + '</section>';
 }
 // The tree from the day-twelve card: an ornament for each day, the star on top.
 function lxTree() {
