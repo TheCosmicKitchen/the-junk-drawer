@@ -1,7 +1,9 @@
-// Where outings live: IndexedDB on this device. Nothing is ever sent anywhere.
-// memoryStore() has the same shape, for ?demo (nothing saved).
+// The data layer: the only code that knows where outings are kept. Today that's IndexedDB on this
+// device and nothing is ever sent anywhere; a sync backend, if one comes, slots in here with the same
+// shape, and the screens don't change. memoryStore() has the same shape, for ?demo (nothing saved).
+// The database name is neutral on purpose, not the product's name, so a rename keeps everyone's data.
 
-const DB = 'footnotes';
+const DB = 'outings';
 const req = r => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 
 function open() {

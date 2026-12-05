@@ -1,6 +1,7 @@
-// Footnotes: screens and events. Plain DOM, no framework. The numbers come from core/ (pure);
+// The screens and events (the name comes from brand.js). Plain DOM, no framework. The numbers come from core/ (pure);
 // outings live in store.js (IndexedDB, or memory for ?demo). Nothing leaves this device.
 import { idbStore, memoryStore } from './store.js';
+import { BRAND } from './brand.js';
 import { unpack, readTrack, ACCEPT } from './core/unpack.js';
 import { buildOuting, withSport } from './core/outing.js';
 import { fromColumns, profile, splits, pace, speed, haversine, KM, MILE } from './core/track.js';
@@ -237,7 +238,7 @@ function addPage() {
     </label>
     <ul class="results" aria-live="polite"></ul>
     <section class="card"><h3>Stays on this device</h3>
-      <p class="meta">Outings are kept in this browser${DEMO ? ' (in the demo, only until you leave the page)' : ''}. Nothing is uploaded, ever. Routes are drawn with their ends hidden; change that in Settings.</p></section>`;
+      <p class="meta">Outings are kept in this browser${DEMO ? ' (in the demo, only until you leave the page)' : ''} and nowhere else: no account, no upload, no tracking. Your data is yours. Routes are drawn with their ends hidden; change that in Settings.</p></section>`;
   const drop = view.querySelector('.drop'), input = drop.querySelector('input');
   input.addEventListener('change', () => { importFiles([...input.files]); input.value = ''; });
   drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
@@ -284,9 +285,9 @@ function settingsPage() {
       <p class="meta">Marked places are blanked out of every route. Mark one from an outing's page.</p>
       <ul class="places">${prefs.places.length ? prefs.places.map((p, i) => `<li><span>Near the start of “${esc(p.label ?? 'an outing')}” · ${p.r} m</span><button data-i="${i}">Remove</button></li>`).join('') : '<li class="meta">No marked places.</li>'}</ul></section>
     <section class="card"><h3>Everything on this device</h3>
-      <p class="meta">${outings.length} ${outings.length === 1 ? 'outing' : 'outings'} kept in this browser. Footnotes has no server: nothing is uploaded.</p>
+      <p class="meta">${outings.length} ${outings.length === 1 ? 'outing' : 'outings'} kept in this browser and nowhere else. There's no account, no server and no tracking: your data is yours.</p>
       <button class="danger wipe">Delete everything</button></section>
-    <p class="meta foot">Footnotes is open source, part of The Junk Drawer. Reads GPX, TCX and FIT files.</p>`;
+    <p class="meta foot">${esc(BRAND.name)}: ${esc(BRAND.tagline)} Open source, part of The Junk Drawer. Reads GPX, TCX and FIT files.</p>`;
   view.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', async () => { prefs.units = b.dataset.u; await savePrefs(); render(); }));
   view.querySelector('.ends').addEventListener('change', async e => { prefs.hideEnds = +e.target.value; await savePrefs(); });
   view.querySelectorAll('.places button').forEach(b => b.addEventListener('click', async () => { prefs.places.splice(+b.dataset.i, 1); await savePrefs(); render(); }));
@@ -314,7 +315,16 @@ function render() {
   if (!h.startsWith('o/')) window.scrollTo(0, 0);
 }
 
+// The name everywhere it shows, from brand.js.
+function applyBrand() {
+  document.title = BRAND.name;
+  const [a, b] = BRAND.mark;
+  document.querySelector('.brand').innerHTML = `${esc(a)}<span>${esc(b)}</span>`;
+  document.querySelector('nav.tabs').setAttribute('aria-label', BRAND.name);
+}
+
 async function boot() {
+  applyBrand();
   if (DEMO) {
     const { demoOutings } = await import('./demo.js');
     store = memoryStore(demoOutings());
@@ -331,6 +341,6 @@ async function boot() {
 }
 
 boot().catch(e => {
-  view.innerHTML = `<section class="card empty"><p><b>Footnotes couldn't start.</b></p><p class="meta">${esc(e.message)}. Private browsing can block storage; try a normal window.</p></section>`;
+  view.innerHTML = `<section class="card empty"><p><b>${esc(BRAND.name)} couldn't start.</b></p><p class="meta">${esc(e.message)}. Private browsing can block storage; try a normal window.</p></section>`;
   console.warn(e);
 });
