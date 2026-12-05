@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The Junk Drawer</title>
-<meta name="description" content="Little things, hosted: a lift log, the family recipe box and a NaNoWriMo tracker, kept in the kitchen junk drawer.">
+<meta name="description" content="Little things, hosted: a lift log, the family recipe box, a NaNoWriMo tracker and a log for runs and rides, kept in the kitchen junk drawer.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗝️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -124,6 +124,18 @@
   .pad .go { font: 700 20px/1 Caveat, cursive; color: #1f2d4a; }
   .pencil { position: absolute; right: -22px; bottom: -18px; width: 150px; height: 26px; transform: rotate(-28deg); pointer-events: none; }
 
+  /* A folded trail map with a pencilled route. */
+  .trailmap { --tilt: -2deg; }
+  .trailmap .obj { position: relative; padding: 14px 16px; border-radius: 4px; color: #1f2a2e;
+    background:
+      linear-gradient(90deg, transparent 0 33%, rgba(31,42,46,.07) 33% calc(33% + 1px), transparent calc(33% + 1px) 66%, rgba(31,42,46,.07) 66% calc(66% + 1px), transparent calc(66% + 1px)),
+      #f4efe3; }
+  .trailmap svg { display: block; width: 100%; height: 70px; margin-bottom: 6px; }
+  .trailmap h2 { margin: 0 0 4px; font: 800 26px/1.1 system-ui, sans-serif; letter-spacing: -.01em; }
+  .trailmap h2 span { color: #3e6b4f; }
+  .trailmap p.d { margin: 0; font-size: 15px; line-height: 1.4; }
+  .trailmap .go { color: #3e6b4f; }
+
   /* A factory parts ticket with a die riding a little conveyor belt. */
   .ticket { --tilt: 1.5deg; }
   .ticket .obj { position: relative; padding: 14px 16px 14px; border-radius: 6px; background: #f7f0e1; border-left: 10px solid #0f2d38; }
@@ -224,6 +236,20 @@
               <span class="go">Keep writing →</span>
             </div>
             <svg class="pencil" viewBox="0 0 150 26" aria-hidden="true"><path d="M30 4 H132 V22 H30Z" fill="#f2b53a"/><path d="M30 4 H132 V9 H30Z" fill="#f7cb63"/><path d="M132 4 H146 V22 H132Z" fill="#e7a3a3"/><path d="M128 4 H134 V22 H128Z" fill="#b7b7b7"/><path d="M30 4 L6 13 L30 22Z" fill="#edd2a8"/><path d="M6 13 L14 10 L14 16Z" fill="#333"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="thing trailmap" href="footnotes/">
+            <div class="obj">
+              <svg viewBox="0 0 220 70" aria-hidden="true">
+                <g fill="none" stroke="#ddd2ba" stroke-width="1.2"><ellipse cx="120" cy="36" rx="30" ry="14"/><ellipse cx="120" cy="36" rx="60" ry="26"/><ellipse cx="120" cy="36" rx="95" ry="38"/></g>
+                <path d="M14 56c18-4 22-30 46-30s24 20 44 16 18-30 40-32 30 18 56 10" fill="none" stroke="#3e6b4f" stroke-width="4" stroke-linecap="round"/>
+                <circle cx="200" cy="20" r="5" fill="#1f2a2e"/>
+              </svg>
+              <h2>Foot<span>notes</span></h2>
+              <p class="d">Runs, rides and walks, and you own your data: it stays on your device. Bring files from your watch; see your route, splits and bests.</p>
+              <span class="go">Open the logbook →</span>
+            </div>
           </a>
         </li>
         <li>
