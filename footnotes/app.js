@@ -144,7 +144,11 @@ async function outingPage(id) {
     <section class="hero ${o.sport}">
       ${contours(o.id, 600, 340)}
       ${big || `<p class="hidden-note">All of this route is hidden by your privacy settings.</p>`}
+      <div class="map" hidden></div>
       <span class="note">${prefs.hideEnds ? `Ends hidden: first and last ${prefs.hideEnds} m` : 'Ends shown'}${prefs.places.length ? ' · marked places blanked' : ''}</span>
+      ${big ? '<button class="pill map-toggle" aria-pressed="false">Show map</button>' : ''}
+      <div class="ask" hidden><p>A map asks OpenStreetMap's tile server for the area around this route, so it learns roughly where you went. The ends stay hidden.</p>
+        <button class="btn yes">Show the map</button> <button class="no">Not now</button></div>
     </section>
     <div class="head">
       <input class="name" aria-label="Name" value="${esc(o.name)}" maxlength="80">
@@ -174,6 +178,7 @@ async function outingPage(id) {
       <button class="mark" ${nearPlace ? 'disabled' : ''}>${nearPlace ? 'Start is in a marked place' : 'Mark this start as a place'}</button>
       <button class="delete">Delete outing</button>
     </section>`;
+  wireMap(o, pcs);
   view.querySelector('.name').addEventListener('change', async e => {
     o.name = e.target.value.trim() || o.name;
     await store.putOuting(o);
@@ -195,6 +200,40 @@ async function outingPage(id) {
     await reload();
     location.hash = '#logbook';
   });
+}
+
+// "Show map": asks once (the tile server sees roughly where the route is), then swaps the drawn
+// route for a real map of the same trimmed pieces. Leaflet loads only now.
+let dropMap = null;
+function wireMap(o, pcs) {
+  const hero = view.querySelector('.hero'), btn = hero.querySelector('.map-toggle');
+  if (!btn) return;
+  const ask = hero.querySelector('.ask');
+  let box = hero.querySelector('.map');
+  const off = () => {
+    dropMap?.(); dropMap = null;
+    const fresh = Object.assign(document.createElement('div'), { className: 'map', hidden: true });   // a clean box for next time
+    box.replaceWith(fresh); box = fresh; hero.classList.remove('mapped'); btn.textContent = 'Show map'; btn.setAttribute('aria-pressed', 'false'); };
+  const on = async () => {
+    ask.hidden = true;
+    box.hidden = false;
+    hero.classList.add('mapped');
+    btn.textContent = 'Hide map';
+    btn.setAttribute('aria-pressed', 'true');
+    try {
+      const { showMap } = await import('./map.js');
+      const color = getComputedStyle(hero).getPropertyValue('--' + o.sport).trim() || '#3e6b4f';
+      dropMap = await showMap(box, pcs, color);
+    } catch (e) { off(); hero.querySelector('.note').textContent = e.message; }
+  };
+  btn.addEventListener('click', () => {
+    if (dropMap || !box.hidden) return off();
+    if (prefs.mapOk) return on();
+    ask.hidden = !ask.hidden;
+  });
+  ask.querySelector('.yes').addEventListener('click', async () => { prefs.mapOk = true; await savePrefs(); on(); });
+  ask.querySelector('.no').addEventListener('click', () => { ask.hidden = true; });
+  if (prefs.alwaysMap && prefs.mapOk) on();
 }
 
 const bestLabel = (sport, k) => k === 'longest' ? `Longest ${sport}` : LABELS[k];
@@ -282,12 +321,15 @@ function settingsPage() {
       <label class="row">Hide the start and end of every route
         <select class="ends">${ends.map(m => `<option value="${m}" ${m === prefs.hideEnds ? 'selected' : ''}>${m ? m + ' m' : 'Off'}</option>`).join('')}</select></label>
       <p class="meta">Marked places are blanked out of every route. Mark one from an outing's page.</p>
+      <label class="row">Always show the map under a route <input type="checkbox" class="always" ${prefs.alwaysMap ? 'checked' : ''}></label>
+      <p class="meta">Maps come from OpenStreetMap, which then sees roughly where each route is. Off by default.</p>
       <ul class="places">${prefs.places.length ? prefs.places.map((p, i) => `<li><span>Near the start of “${esc(p.label ?? 'an outing')}” · ${p.r} m</span><button data-i="${i}">Remove</button></li>`).join('') : '<li class="meta">No marked places.</li>'}</ul></section>
     <section class="card"><h3>Everything on this device</h3>
       <p class="meta">${outings.length} ${outings.length === 1 ? 'outing' : 'outings'} kept in this browser. Footnotes has no server: nothing is uploaded.</p>
       <button class="danger wipe">Delete everything</button></section>
-    <p class="meta foot">Footnotes is open source, part of The Junk Drawer. Reads GPX, TCX and FIT files.</p>`;
+    <p class="meta foot">Footnotes is open source, part of The Junk Drawer. Reads GPX, TCX and FIT files. Maps © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, drawn with Leaflet.</p>`;
   view.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', async () => { prefs.units = b.dataset.u; await savePrefs(); render(); }));
+  view.querySelector('.always').addEventListener('change', async e => { prefs.alwaysMap = e.target.checked; if (prefs.alwaysMap) prefs.mapOk = true; await savePrefs(); });
   view.querySelector('.ends').addEventListener('change', async e => { prefs.hideEnds = +e.target.value; await savePrefs(); });
   view.querySelectorAll('.places button').forEach(b => b.addEventListener('click', async () => { prefs.places.splice(+b.dataset.i, 1); await savePrefs(); render(); }));
   view.querySelector('.wipe').addEventListener('click', async () => {
@@ -306,6 +348,7 @@ async function reload() {
 const savePrefs = () => store.putPrefs(prefs);
 
 function render() {
+  dropMap?.(); dropMap = null;
   const h = decodeURIComponent(location.hash.slice(1));
   const tab = h.startsWith('o/') ? 'logbook' : (['bests', 'add', 'settings'].includes(h) ? h : 'logbook');
   document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + tab ? 'page' : 'false'));
@@ -323,7 +366,7 @@ async function boot() {
     store = await idbStore();
   }
   const saved = await store.getPrefs();
-  prefs = { units: /^en-US$/i.test(navigator.language) ? 'mi' : 'km', hideEnds: DEFAULT_ENDS, places: [], ...saved };
+  prefs = { units: /^en-US$/i.test(navigator.language) ? 'mi' : 'km', hideEnds: DEFAULT_ENDS, places: [], alwaysMap: false, mapOk: false, ...saved };
   await reload();
   window.addEventListener('hashchange', render);
   render();
