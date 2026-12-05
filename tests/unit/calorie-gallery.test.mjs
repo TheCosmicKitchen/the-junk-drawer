@@ -273,3 +273,32 @@ test('every file the offline copy keeps exists', () => {
   const sw = readSw(new URL('../../calorie-gallery/sw.js', import.meta.url), 'utf8');
   for (const f of shellFiles(sw)) assert.ok(existsSync(new URL('../../calorie-gallery/' + f, import.meta.url)), f);
 });
+
+// ---------- energy needs ----------
+import { energyNeeds, restingKcal, usesImperial, LB, INCH } from '../../calorie-gallery/logic.js';
+
+test('resting energy follows Mifflin-St Jeor', () => {
+  // 70 kg, 175 cm, 30 years: 700 + 1093.75 - 150 = 1643.75, +5 for male, -161 for female
+  assert.equal(restingKcal({ kg: 70, cm: 175, age: 30, sex: 'm' }), 1648.75);
+  assert.equal(restingKcal({ kg: 70, cm: 175, age: 30, sex: 'f' }), 1482.75);
+  assert.equal(restingKcal({ kg: 70, cm: 175, age: 30, sex: 'x' }), 1565.75);   // the average
+});
+
+test('energy needs multiply by activity and round to 10', () => {
+  assert.deepEqual(energyNeeds({ kg: 70, cm: 175, age: 30, sex: 'm', activity: 1.55 }), { resting: 1650, tdee: 2560 });
+  assert.deepEqual(energyNeeds({ kg: 60, cm: 165, age: 40, sex: 'f', activity: 1.2 }), { resting: 1270, tdee: 1520 });
+});
+
+test('energy needs: adults only, sensible ranges, nothing missing', () => {
+  assert.deepEqual(energyNeeds({ kg: 50, cm: 160, age: 16, sex: 'f', activity: 1.2 }), { problem: 'age' });
+  assert.deepEqual(energyNeeds({ kg: 70, cm: 175, age: 30, sex: 'm' }), { problem: 'missing' });
+  assert.deepEqual(energyNeeds({ kg: 7, cm: 175, age: 30, sex: 'm', activity: 1.2 }), { problem: 'range' });
+});
+
+test('imperial conversions and which places use them', () => {
+  assert.equal(Math.round(180 * LB * 10) / 10, 81.6);
+  assert.equal((5 * 12 + 10) * INCH, 177.8);
+  assert.ok(usesImperial('en-US'));
+  assert.ok(!usesImperial('en-GB'));
+  assert.ok(!usesImperial('de-DE'));
+});
