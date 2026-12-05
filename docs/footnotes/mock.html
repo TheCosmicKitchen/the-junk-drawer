@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Footnotes — design mock</title>
+<style>
+  :root {
+    --paper: #f4efe3; --card: #fffbf2; --ink: #1f2a2e; --muted: #66706f; --line: #e2d8c3;
+    --contour: #ddd2ba; --moss: #3e6b4f; --lake: #2d5d7b; --plum: #7d3a5a; --sand: #efe6d2;
+    --run: #3e6b4f; --ride: #2d5d7b; --walk: #7d3a5a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #d9d3c4; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header.doc { max-width: 1280px; margin: 0 auto; padding: 28px 24px 8px; }
+  header.doc h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -.01em; }
+  header.doc p { margin: 4px 0; color: #3b4446; max-width: 860px; }
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
+  .sw { display: flex; align-items: center; gap: 6px; font-size: 13px; background: #fffbf2; padding: 4px 10px 4px 4px; border-radius: 999px; }
+  .sw i { width: 22px; height: 22px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0,0,0,.12); }
+  .row { max-width: 1280px; margin: 0 auto; padding: 18px 24px 40px; display: flex; gap: 22px; flex-wrap: wrap; justify-content: center; }
+  .phone { width: 300px; height: 620px; background: var(--paper); border-radius: 28px; box-shadow: 0 0 0 9px #22292b, 0 20px 40px rgba(0,0,0,.25);
+           overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .cap { text-align: center; font-size: 13px; color: #3b4446; margin-top: 16px; max-width: 300px; }
+  .wrap { display: flex; flex-direction: column; align-items: center; }
+  .top { padding: 14px 16px 8px; display: flex; align-items: baseline; justify-content: space-between; }
+  .brand { font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
+  .brand span { color: var(--moss); }
+  .top small { color: var(--muted); }
+  .scroll { flex: 1; overflow: hidden; padding: 0 12px; }
+  .tabs { display: flex; border-top: 1px solid var(--line); background: var(--card); }
+  .tabs b { flex: 1; text-align: center; font-size: 11px; padding: 8px 0 12px; color: var(--muted); font-weight: 600; }
+  .tabs b.on { color: var(--ink); box-shadow: inset 0 3px 0 var(--moss); }
+  .tabs b em { display: block; font-style: normal; font-size: 17px; line-height: 1.2; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin: 0 0 10px; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 999px; color: #fff; }
+  .tag.run { background: var(--run); } .tag.ride { background: var(--ride); } .tag.walk { background: var(--walk); }
+  .meta { color: var(--muted); font-size: 12px; }
+  .t { font-weight: 700; margin: 2px 0 4px; }
+  .nums { display: flex; gap: 14px; }
+  .nums div { font-size: 11px; color: var(--muted); }
+  .nums b { display: block; font-size: 16px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .mini { display: flex; gap: 10px; align-items: center; }
+  .mini svg { flex: none; background: var(--sand); border-radius: 10px; }
+  .week { display: flex; gap: 5px; align-items: flex-end; height: 46px; margin-top: 6px; }
+  .week i { flex: 1; background: var(--moss); border-radius: 4px 4px 2px 2px; opacity: .85; }
+  .week i.z { background: var(--line); height: 4px !important; }
+  .daylbl { display: flex; gap: 5px; font-size: 10px; color: var(--muted); } .daylbl span { flex: 1; text-align: center; }
+  .map { margin: 0 -12px 10px; height: 200px; background: var(--sand); position: relative; }
+  .map .note { position: absolute; left: 8px; bottom: 6px; font-size: 10px; color: var(--muted); background: rgba(255,251,242,.85); padding: 1px 6px; border-radius: 6px; }
+  .map .pill { position: absolute; right: 8px; top: 8px; font-size: 11px; background: var(--card); border: 1px solid var(--line); padding: 2px 8px; border-radius: 999px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  td, th { padding: 3px 2px; text-align: left; } th { color: var(--muted); font-weight: 600; font-size: 11px; }
+  td.bar { width: 45%; } td.bar i { display: block; height: 8px; border-radius: 4px; background: var(--lake); }
+  tr.best td { color: var(--plum); font-weight: 700; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 12px 2px 6px; }
+  .best { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px dashed var(--line); }
+  .best:last-child { border: 0; }
+  .best b { font-variant-numeric: tabular-nums; font-size: 16px; }
+  .best .new { font-size: 10px; background: var(--plum); color: #fff; border-radius: 999px; padding: 1px 6px; margin-left: 6px; }
+  .drop { border: 2px dashed var(--moss); border-radius: 16px; padding: 26px 14px; text-align: center; background: var(--card); margin: 6px 0 12px; }
+  .drop b { display: block; font-size: 16px; margin: 6px 0 2px; }
+  .btn { display: inline-block; background: var(--ink); color: var(--paper); border-radius: 999px; padding: 7px 14px; font-weight: 700; font-size: 13px; margin-top: 10px; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; margin: 8px 0; }
+  .chk i { flex: none; width: 16px; height: 16px; border-radius: 4px; background: var(--moss); margin-top: 2px; }
+  .chk i.off { background: transparent; border: 2px solid var(--muted); }
+  .five { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+  .five b { background: var(--sand); border-radius: 999px; padding: 2px 9px; color: var(--ink); }
+  .decide { max-width: 1280px; margin: 0 auto; padding: 0 24px 40px; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .decide section { background: #fffbf2; border-radius: 14px; padding: 14px 18px; }
+  .decide h2 { font-size: 16px; margin: 0 0 6px; }
+  .decide ul { margin: 0; padding-left: 18px; } .decide li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>Footnotes — design mock (not real data)</h1>
+  <p>Our own open-source log for runs, rides and walks. The look is a <b>field notebook on topo paper</b>: warm paper, ink, moss, lake blue and plum, contour lines behind routes. No orange, no bold-banner feed, no borrowed wording.</p>
+  <p>Picked from a shortlist with Trail Mix, Ground Covered and Odometer.</p>
+  <div class="swatches">
+    <span class="sw"><i style="background:#f4efe3"></i>Paper</span>
+    <span class="sw"><i style="background:#1f2a2e"></i>Ink</span>
+    <span class="sw"><i style="background:#3e6b4f"></i>Moss · runs</span>
+    <span class="sw"><i style="background:#2d5d7b"></i>Lake · rides</span>
+    <span class="sw"><i style="background:#7d3a5a"></i>Plum · walks, bests</span>
+    <span class="sw"><i style="background:#ddd2ba"></i>Contour</span>
+  </div>
+</header>
+
+<div class="row">
+  <!-- 1. Logbook -->
+  <div class="wrap"><div class="phone">
+    <div class="top"><div class="brand">Foot<span>notes</span></div><small>Dec 2026</small></div>
+    <div class="scroll">
+      <div class="card">
+        <div class="meta">This week · 3 outings</div>
+        <div class="nums"><div><b>21.4 km</b>distance</div><div><b>2:18</b>moving</div><div><b>312 m</b>climb</div></div>
+        <div class="week"><i style="height:60%"></i><i class="z"></i><i style="height:35%"></i><i class="z"></i><i class="z"></i><i style="height:100%"></i><i class="z"></i></div>
+        <div class="daylbl"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+      </div>
+      <div class="card mini"><svg width="62" height="62" data-route="1" data-size="62"></svg>
+        <div><span class="tag run">Run</span> <span class="meta">Sat · 7:12 am</span>
+          <div class="t">Long one by the river</div>
+          <div class="nums"><div><b>12.1</b>km</div><div><b>5:26</b>/km</div><div><b>1:05:47</b>time</div></div></div></div>
+      <div class="card mini"><svg width="62" height="62" data-route="2" data-size="62"></svg>
+        <div><span class="tag ride">Ride</span> <span class="meta">Wed · 5:40 pm</span>
+          <div class="t">Commute home</div>
+          <div class="nums"><div><b>6.3</b>km</div><div><b>21.8</b>km/h</div><div><b>17:21</b>time</div></div></div></div>
+      <div class="card mini"><svg width="62" height="62" data-route="3" data-size="62"></svg>
+        <div><span class="tag walk">Walk</span> <span class="meta">Mon · 12:15 pm</span>
+          <div class="t">Lunch loop</div>
+          <div class="nums"><div><b>3.0</b>km</div><div><b>11:40</b>/km</div><div><b>35:02</b>time</div></div></div></div>
+    </div>
+    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
+  </div><div class="cap"><b>Logbook.</b> Your outings, newest first, with a week strip. Route thumbnails are drawn shapes only: no map, no place names.</div></div>
+
+  <!-- 2. Outing detail -->
+  <div class="wrap"><div class="phone">
+    <div class="top"><div class="brand" style="font-size:16px">‹ Long one by the river</div></div>
+    <div class="scroll">
+      <div class="map"><svg width="300" height="200" data-route="1" data-size="200" data-wide="300" data-big="1"></svg>
+        <span class="pill">🗺 Show map</span><span class="note">Ends hidden: first and last 300 m</span></div>
+      <div class="nums" style="justify-content:space-between;margin:0 4px 10px"><div><b>12.1 km</b>distance</div><div><b>5:26</b>avg /km</div><div><b>148 m</b>climb</div><div><b>152</b>avg bpm</div></div>
+      <div class="card" style="padding:8px 10px"><svg width="254" height="56" id="elev"></svg><div class="meta">Elevation · 41–96 m</div></div>
+      <div class="card" style="padding:8px 10px">
+        <table><tr><th>km</th><th>pace</th><th></th><th>±m</th></tr><tbody id="splits"></tbody></table>
+      </div>
+    </div>
+    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
+  </div><div class="cap"><b>One outing.</b> Route on contour paper by default; a real OpenStreetMap map only when you tap Show map. Elevation, per-km splits (fastest in plum), heart rate when the file has it.</div></div>
+
+  <!-- 3. Bests -->
+  <div class="wrap"><div class="phone">
+    <div class="top"><div class="brand">Bests</div><small>all time · this year</small></div>
+    <div class="scroll">
+      <h3>Running</h3>
+      <div class="card">
+        <div class="best"><span>Fastest 1 km</span><span><b>4:31</b></span></div>
+        <div class="best"><span>Fastest 5 km</span><span><b>24:58</b><span class="new">new</span></span></div>
+        <div class="best"><span>Fastest 10 km</span><span><b>53:40</b></span></div>
+        <div class="best"><span>Half marathon</span><span><b>—</b></span></div>
+        <div class="best"><span>Longest run</span><span><b>16.2 km</b></span></div>
+      </div>
+      <h3>Riding</h3>
+      <div class="card">
+        <div class="best"><span>Longest ride</span><span><b>58.4 km</b></span></div>
+        <div class="best"><span>Fastest 20 km</span><span><b>47:12</b></span></div>
+        <div class="best"><span>Most climbing</span><span><b>640 m</b></span></div>
+      </div>
+      <h3>Walking</h3>
+      <div class="card"><div class="best"><span>Longest walk</span><span><b>11.8 km</b></span></div></div>
+    </div>
+    <div class="tabs"><b><em>📓</em>Logbook</b><b class="on"><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
+  </div><div class="cap"><b>Bests, found for you.</b> Fastest stretch of each distance inside any outing, longest and most climbing. Recomputed on import; nothing to enter.</div></div>
+
+  <!-- 4. Add -->
+  <div class="wrap"><div class="phone">
+    <div class="top"><div class="brand">Add outings</div></div>
+    <div class="scroll">
+      <div class="drop">📂<b>Drop GPX, TCX or FIT files</b><span class="meta">or a .zip export from your watch or another app</span><br><span class="btn">Choose files</span></div>
+      <div class="card">
+        <div class="t" style="margin-top:0">Private by default</div>
+        <div class="chk"><i></i><span>Hide the first and last <b>300 m</b> of every route</span></div>
+        <div class="chk"><i></i><span>Hide anything within <b>500 m</b> of places I mark (home, work)</span></div>
+        <div class="chk"><i class="off"></i><span>Show OpenStreetMap under routes</span></div>
+      </div>
+      <div class="card">
+        <div class="t" style="margin-top:0">Stays on this device</div>
+        <div class="meta">Outings are kept in this browser. Export everything as GPX any time. Nothing is ever uploaded.</div>
+      </div>
+      <div class="card"><span class="five">Units <b>km</b> mi</span></div>
+    </div>
+    <div class="tabs"><b><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b class="on"><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
+  </div><div class="cap"><b>Import is the way in.</b> Files from a watch or another app. No live recording in v1: a phone web app loses GPS when the screen turns off.</div></div>
+
+</div>
+
+<div class="decide">
+  <section><h2>v1 (agreed)</h2><ul>
+    <li>Import GPX, TCX and FIT (also .gz and .zip)</li>
+    <li>Logbook with week strip, km/mi switch</li>
+    <li>Outing page: route, splits, pace, elevation, heart rate</li>
+    <li>Bests found automatically</li>
+    <li>Privacy: hide route ends and marked places, on by default</li>
+    <li>Optional OpenStreetMap map (Leaflet, vendored, with attribution)</li>
+  </ul></section>
+  <section><h2>Not in v1</h2><ul>
+    <li>GPX export, offline install</li>
+    <li>Live GPS recording (screen-off tracking is unreliable in web apps)</li>
+    <li>Segments, leaderboards and heatmaps (patent area)</li>
+  </ul></section>
+  <section><h2>Where data lives</h2><ul>
+    <li>You own your data: on this device only, no account, no tracking; a database maybe later</li>
+    <li>Parsers, stats and bests in plain modules with no DOM, reusable in a later toolbox</li>
+  </ul></section>
+</div>
+
+<script>
+// Draws made-up route shapes (no real places) for the mock.
+function route(seed, n = 260) {
+  let x = 0, y = 0, a = seed * 1.7; const pts = [];
+  for (let i = 0; i < n; i++) {
+    a += Math.sin(i / (9 + seed * 3)) * 0.18 + Math.cos(i / (23 + seed)) * 0.08;
+    if (seed !== 2 && i > n * 0.5) a += 0.022;   // loop back
+    x += Math.cos(a); y += Math.sin(a); pts.push([x, y]);
+  }
+  return pts;
+}
+function fit(pts, w, h, pad) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const s = Math.min((w - 2 * pad) / (x1 - x0 || 1), (h - 2 * pad) / (y1 - y0 || 1));
+  const ox = (w - (x1 - x0) * s) / 2, oy = (h - (y1 - y0) * s) / 2;
+  return pts.map(([x, y]) => [ox + (x - x0) * s, oy + (y - y0) * s]);
+}
+const colors = { 1: '#3e6b4f', 2: '#2d5d7b', 3: '#7d3a5a' };
+document.querySelectorAll('svg[data-route]').forEach(svg => {
+  const seed = +svg.dataset.route, big = svg.dataset.big;
+  const w = +(svg.dataset.wide || svg.dataset.size), h = +svg.dataset.size;
+  let out = '';
+  if (big) for (let r = 1; r < 14; r++)   // contour rings, decoration only
+    out += `<ellipse cx="${w * .55 + Math.sin(r) * 8}" cy="${h * .48}" rx="${r * 15}" ry="${r * 9}" fill="none" stroke="#ddd2ba" stroke-width="1"/>`;
+  const p = fit(route(seed), w, h, big ? 26 : 8);
+  const cut = big ? 14 : 10;   // hidden ends
+  const mid = p.slice(cut, p.length - cut).map(q => q.join(',')).join(' ');
+  out += `<polyline points="${mid}" fill="none" stroke="${colors[seed]}" stroke-width="${big ? 4 : 2.5}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  if (big) {
+    const [s, e] = [p[cut], p[p.length - cut - 1]];
+    out += `<circle cx="${s[0]}" cy="${s[1]}" r="5" fill="#fffbf2" stroke="#1f2a2e" stroke-width="2"/>`;
+    out += `<circle cx="${e[0]}" cy="${e[1]}" r="5" fill="#1f2a2e"/>`;
+  }
+  svg.innerHTML = out;
+});
+// Elevation profile
+const el = Array.from({ length: 120 }, (_, i) => 60 + 22 * Math.sin(i / 14) + 9 * Math.sin(i / 4.3) + (i > 70 ? (i - 70) * .3 : 0));
+const lo = Math.min(...el), hi = Math.max(...el);
+const pts = el.map((v, i) => `${i * 254 / 119},${52 - (v - lo) / (hi - lo) * 46}`).join(' ');
+document.getElementById('elev').innerHTML = `<polygon points="0,56 ${pts} 254,56" fill="#dfe7dc"/><polyline points="${pts}" fill="none" stroke="#3e6b4f" stroke-width="2"/>`;
+// Splits
+const paces = [5.62, 5.41, 5.30, 5.48, 5.22, 5.35, 5.51, 5.19, 5.44, 5.40, 5.28, 5.36];
+const fmt = m => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padStart(2, '0')}`;
+const fastest = Math.min(...paces);
+document.getElementById('splits').innerHTML = paces.map((m, i) =>
+  `<tr class="${m === fastest ? 'best' : ''}"><td>${i + 1}</td><td>${fmt(m)}</td><td class="bar"><i style="width:${(6 - m) / 0.9 * 100}%;${m === fastest ? 'background:#7d3a5a' : ''}"></i></td><td>${['+12', '+4', '−6', '+18', '−9', '+2', '+21', '−14', '+3', '−8', '+5', '−11'][i]}</td></tr>`).join('');
+</script>
+</body>
+</html>
