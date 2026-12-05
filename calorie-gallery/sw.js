@@ -2,7 +2,7 @@
 // Stale-while-revalidate: answer from the cache, then refresh it in the background.
 // VERSION is a fingerprint of the files below, stamped by `node calorie-gallery/tools/version.mjs`.
 // A unit test fails if any of them changed without restamping, so every change reaches installed apps.
-const VERSION = 'c286d0c82d';
+const VERSION = '759d81dc8f';
 const CACHE = 'calorie-gallery-' + VERSION;
 const SCOPE = new URL('./', self.location).href;
 const SHELL = ['./', 'index.html', 'app.js', 'logic.js', 'store.js', 'foods.js', 'scan.js', 'diag.js', 'data/foods.json', 'icon.svg', 'logo.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'manifest.webmanifest']

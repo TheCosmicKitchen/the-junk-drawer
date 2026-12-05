@@ -90,7 +90,7 @@ function render() {
   $('#fab').hidden = S.view !== 'today' || !!S.select;
   $('#selbar').hidden = !S.select;
   if (S.select) $('#selbar').innerHTML = selbarHtml();
-  $('#main').dataset.view = S.view;
+  $('#main').dataset.screen = S.view;   // not data-view: that marks the tab buttons, and clicks look for it
   $('#main').innerHTML = S.view === 'today' ? todayHtml() : S.view === 'history' ? '<p class="hint" style="margin:24px 0">Loading…</p>' : settingsHtml();
   if (S.view === 'today') fillPhotos();
   if (S.view === 'settings') appVersion().then(v => { const el = $('[data-version]'); if (el) el.textContent = v; });
