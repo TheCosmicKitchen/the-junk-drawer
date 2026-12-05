@@ -76,9 +76,17 @@
   .back { display: inline-block; text-decoration: none; color: var(--muted); font-weight: 600; margin: 4px 4px 8px; }
   .hero { position: relative; margin: 0 -12px 12px; aspect-ratio: 600 / 340; max-height: 380px; background: var(--sand); overflow: hidden; }
   @media (min-width: 744px) { .hero { margin: 0 0 12px; border-radius: var(--r); } }
-  .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   .contours ellipse { fill: none; stroke: var(--contour); stroke-width: 1.2; }
   .hero .note { position: absolute; left: 8px; bottom: 8px; font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--card) 85%, transparent); padding: 2px 8px; border-radius: 8px; }
+  .hero .map { position: absolute; inset: 0; z-index: 0; background: var(--sand); }
+  .hero .map[hidden], .ask[hidden] { display: none; }
+  .hero.mapped .note { display: none; }
+  .pill { position: absolute; right: 8px; top: 8px; z-index: 2; padding: 4px 12px; font-size: 13px; }
+  .ask { position: absolute; left: 8px; right: 8px; top: 48px; z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+  .ask p { margin: 0 0 8px; }
+  .ask .btn { margin: 0; border: 0; }
+  .leaflet-container { font: 12px/1.4 system-ui, sans-serif; }
   .hidden-note { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 20px; color: var(--muted); margin: 0; }
   .head { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; margin: 0 4px 10px; }
   .head .meta { grid-column: 1; }

@@ -80,3 +80,38 @@ test('units switch between kilometers and miles; marking a place blanks it out',
   await expect(page.locator('.places li')).toHaveText('No marked places.');
   expect(errors).toEqual([]);
 });
+
+// The map: asked for once, drawn with the vendored Leaflet. Tiles never leave the test: a blank
+// image stands in for OpenStreetMap.
+const BLANK_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=', 'base64');
+
+test('the map shows only when asked, with its attribution, and asks first', async ({ page }) => {
+  const tiles = [];
+  await page.route('https://tile.openstreetmap.org/**', r => { tiles.push(r.request().url()); return r.fulfill({ contentType: 'image/png', body: BLANK_PNG }); });
+  const errors = await open(page);
+  await page.locator('a.outing').first().click();
+  await expect(page.locator('.leaflet-container')).toHaveCount(0);
+  expect(tiles).toEqual([]);
+  await page.getByRole('button', { name: 'Show map' }).click();
+  await expect(page.locator('.ask')).toBeVisible();
+  await page.getByRole('button', { name: 'Not now' }).click();
+  await expect(page.locator('.ask')).toBeHidden();
+  expect(tiles).toEqual([]);
+  await page.getByRole('button', { name: 'Show map' }).click();
+  await page.getByRole('button', { name: 'Show the map' }).click();
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap');
+  await expect(page.locator('.leaflet-overlay-pane path')).toHaveCount(3);   // the route and two end dots
+  const line = await page.locator('.leaflet-overlay-pane path').first().boundingBox();
+  expect(line.width).toBeGreaterThan(60);   // drawn across the map, not squashed
+  await expect.poll(() => tiles.length).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Hide map' }).click();
+  await expect(page.locator('.leaflet-container')).toHaveCount(0);
+  // asked once: the next outing's map comes straight away
+  await page.locator('.back').click();
+  await page.locator('a.outing').nth(1).click();
+  await page.getByRole('button', { name: 'Show map' }).click();
+  await expect(page.locator('.ask')).toBeHidden();
+  await expect(page.locator('.leaflet-container')).toBeVisible();
+  expect(errors).toEqual([]);
+});
