@@ -88,7 +88,7 @@ The full points stay on this device. Everything that is *drawn* (thumbnail, rout
 trimmed points. Stats and bests use the full track.
 
 Prefs: `units` ('km' | 'mi', default from the browser locale: `en-US` → mi), `hideEnds` (m,
-default 300, 0 = off), `places` ([{ lat, lon, r }], default r 500 m), `alwaysMap` (false).
+default 300, 0 = off), `places` ([{ lat, lon, r }], default r 500 m), `alwaysMap` (false), `mapOk` (false until you agree to the first map).
 
 ## Maths (`core/track.js`)
 
