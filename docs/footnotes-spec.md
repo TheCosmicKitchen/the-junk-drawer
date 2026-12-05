@@ -4,18 +4,40 @@ Footnotes is our own open-source log for runs, rides and walks. You bring files 
 another app, and it draws the route, splits, pace and elevation, and finds your bests. It is its own
 app in `footnotes/`, not part of Lift. The design mock is `docs/footnotes/mock.html`.
 
+## First principle: you own your data
+
+Footnotes is privacy-forward. Your outings are yours: they live where you put them, you can take
+them with you, and you can delete them for real. Every feature is checked against this:
+
+- **Works without an account.** Everything is on this device. Nothing needs a sign-in.
+- **No tracking.** No analytics, no third-party scripts, no fonts or CDNs fetched from elsewhere.
+- **Private by default.** Route ends are hidden and marked places (home, work) are blanked out of
+  everything that's drawn. A map is only loaded when asked for, after saying what it reveals.
+- **Delete means delete.** "Delete everything" clears the device's copy, and there's no other copy.
+- **Take it with you.** Your files go in as open formats (GPX, TCX, FIT). Exporting everything as
+  open formats (GPX, plus JSON for names and settings) is the next piece; see Not v1.
+- **Sharing is opt-in, one outing at a time,** whenever it comes. It's never public by default.
+- **A sync backend, if one comes, is optional.** The app keeps working without it, and it should be
+  self-hostable.
+
 Decisions made with the owner (2026-12-05):
 
 - **Name: Footnotes.** **Look: a field notebook on topo paper.** Warm paper, ink, moss for runs,
   lake blue for rides, plum for walks and bests, faint contour lines behind routes. There's no orange.
-- **Local-only, for good.** No account, no backend, no Supabase and no crew feed. Everything stays in
-  the browser on this device. The only network call is optional map tiles (see Map).
+- **v1 is on-device only.** No account, no backend, no sharing, no friends feed and no cheers.
+  Everything stays in the browser on this device. The only network call is optional map tiles (see
+  Map). A database may come later, so all storage goes through one small data layer
+  (`store.js`); the screens never touch IndexedDB directly, and a sync backend can slot in behind it.
+- **Easy to rename.** The name, short name and tagline live in one place (`brand.js`), used for the
+  title, headings and file names. Storage keys and ids use a neutral internal prefix (`outings`),
+  never the product name, so a rename doesn't strand anyone's data.
 - **Import is the way in.** GPX, TCX and FIT files, one or many at once, also `.gz` and `.zip`.
   There's no live recording: a web app on a phone loses GPS when the screen turns off.
 - **Private by default.** Routes are drawn with their ends hidden and marked places blanked out.
 - **v1 has:** import, logbook, outing page, automatic bests, privacy trimming, and an optional
   OpenStreetMap map.
-- **Not v1:** GPX export, offline install (PWA), live recording, sharing.
+- **Not v1:** export of everything (the next piece, by the principle above), offline install
+  (PWA), live recording, sharing, a database.
 - **Never, without a separate design and patent check:** segments, leaderboards, heatmaps.
   We don't use Strava's API either: its terms limit showing data to others, and open files do the job.
 
@@ -30,9 +52,10 @@ documented formats.
 
 ```
 footnotes/
+  brand.js          the name, short name and tagline: the one place to rename the app
   index.html        app shell and CSS; loads app.js as a module
   app.js            screens and events (plain DOM, no framework, no build step)
-  store.js          IndexedDB, plus memoryStore() for ?demo (nothing saved)
+  store.js          the data layer: IndexedDB, plus memoryStore() for ?demo (nothing saved)
   demo.js           made-up outings for ?demo
   map.js            loads Leaflet only when a map is asked for (PR 5)
   vendor/leaflet/   Leaflet 1.9.x, BSD-2, with its licence (PR 5)
@@ -73,7 +96,7 @@ Add a card to the root `index.html` and a row to `README.md`.
 
 ## Outing (what is kept)
 
-IndexedDB `footnotes`, version 1. Stores: `outings` (keyPath `id`, index `start`) and `prefs`.
+IndexedDB `outings` (a neutral name, not the product's), version 1. Stores: `outings` (keyPath `id`, index `start`) and `prefs`.
 
 ```js
 { id,                 // start time + point count + rounded distance: a re-import is skipped
