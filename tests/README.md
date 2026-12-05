@@ -17,7 +17,7 @@ saving), volume, milestones, PRs and bests, estimated maxes, plates, exercise se
 names (`logic.test.mjs`); reading and writing sets of reps, time and distance, and bests for holds and
 carries (`tracking.test.mjs`); following a plan week by week (`plans.test.mjs`); the library and the
 workout generator (`library.test.mjs`); the lifting pet widget: what feeds it, moods, devolving to an egg,
-the checkpoint (`pet.test.mjs`); its hats (`hats.test.mjs`), branches (`branches.test.mjs`) and treats (`treats.test.mjs`). The recipe parser's tests run here too.
+the checkpoint (`pet.test.mjs`); its hats (`hats.test.mjs`), branches (`branches.test.mjs`) and treats (`treats.test.mjs`). The recipe parser's tests run here too. Footnotes (the run/ride/walk log) has its own: reading GPX, TCX and FIT and unpacking .gz/.zip (`footnotes-parse`), distance, climb, splits, bests and route privacy (`footnotes-maths`), and building an outing (`footnotes-outing`).
 
 Add one when a rule changes, or when a bug turns out to be a rule: write the failing case first.
 
@@ -33,6 +33,9 @@ no account and no network. Any page error or console error fails a test.
   hold logs a time.
 - `widgets`: widgets are off until switched on in Settings; the pet hatches from a few sets, keeps
   its name through a reload, and draws in another theme.
+- `footnotes`: against `footnotes/?demo` (made-up outings in memory): the logbook and an outing's
+  route and splits, bests, importing a GPX fixture once (a second time says "already here"), a file
+  that isn't an activity, units and marking a place.
 - `speed`: budgets on three years of history (`?demo&big=3`): the picker and a lift open in under
   150 ms of work, each tab draws in under 400 ms. Today they take a few ms; the budgets catch a
   regression, not noise.
