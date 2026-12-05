@@ -76,7 +76,7 @@
 <header class="doc">
   <h1>Footnotes — design mock (not real data)</h1>
   <p>Our own open-source log for runs, rides and walks. The look is a <b>field notebook on topo paper</b>: warm paper, ink, moss, lake blue and plum, contour lines behind routes. No orange, no bold-banner feed, no borrowed wording.</p>
-  <p>Picked from a shortlist with Trail Mix, Ground Covered and Odometer. The Crew screen was dropped: Footnotes stays on your device.</p>
+  <p>Picked from a shortlist with Trail Mix, Ground Covered and Odometer.</p>
   <div class="swatches">
     <span class="sw"><i style="background:#f4efe3"></i>Paper</span>
     <span class="sw"><i style="background:#1f2a2e"></i>Ink</span>
@@ -111,7 +111,7 @@
           <div class="t">Lunch loop</div>
           <div class="nums"><div><b>3.0</b>km</div><div><b>11:40</b>/km</div><div><b>35:02</b>time</div></div></div></div>
     </div>
-    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>👥</em>Crew</b></div>
+    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
   </div><div class="cap"><b>Logbook.</b> Your outings, newest first, with a week strip. Route thumbnails are drawn shapes only: no map, no place names.</div></div>
 
   <!-- 2. Outing detail -->
@@ -126,7 +126,7 @@
         <table><tr><th>km</th><th>pace</th><th></th><th>±m</th></tr><tbody id="splits"></tbody></table>
       </div>
     </div>
-    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>👥</em>Crew</b></div>
+    <div class="tabs"><b class="on"><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
   </div><div class="cap"><b>One outing.</b> Route on contour paper by default; a real OpenStreetMap map only when you tap Show map. Elevation, per-km splits (fastest in plum), heart rate when the file has it.</div></div>
 
   <!-- 3. Bests -->
@@ -150,7 +150,7 @@
       <h3>Walking</h3>
       <div class="card"><div class="best"><span>Longest walk</span><span><b>11.8 km</b></span></div></div>
     </div>
-    <div class="tabs"><b><em>📓</em>Logbook</b><b class="on"><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>👥</em>Crew</b></div>
+    <div class="tabs"><b><em>📓</em>Logbook</b><b class="on"><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
   </div><div class="cap"><b>Bests, found for you.</b> Fastest stretch of each distance inside any outing, longest and most climbing. Recomputed on import; nothing to enter.</div></div>
 
   <!-- 4. Add -->
@@ -166,53 +166,32 @@
       </div>
       <div class="card">
         <div class="t" style="margin-top:0">Stays on this device</div>
-        <div class="meta">Outings are kept in this browser. Export everything as GPX any time. Nothing is uploaded unless you join a crew.</div>
+        <div class="meta">Outings are kept in this browser. Export everything as GPX any time. Nothing is ever uploaded.</div>
       </div>
       <div class="card"><span class="five">Units <b>km</b> mi</span></div>
     </div>
-    <div class="tabs"><b><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b class="on"><em>＋</em>Add</b><b><em>👥</em>Crew</b></div>
+    <div class="tabs"><b><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b class="on"><em>＋</em>Add</b><b><em>⚙</em>Settings</b></div>
   </div><div class="cap"><b>Import is the way in.</b> Files from a watch or another app. No live recording in v1: a phone web app loses GPS when the screen turns off.</div></div>
 
-  <!-- 5. Crew (v2) -->
-  <div class="wrap"><div class="phone" style="opacity:.92">
-    <div class="top"><div class="brand">Crew</div><small>v2 idea</small></div>
-    <div class="scroll">
-      <div class="card"><div class="meta"><b style="color:var(--ink)">Sam</b> · Sat</div>
-        <div class="t"><span class="tag run">Run</span> 10.0 km in 52:10</div>
-        <div class="meta">🏅 New 5 km best · 24:58</div>
-        <div style="margin-top:6px" class="five"><b>✋ High five · 3</b></div></div>
-      <div class="card"><div class="meta"><b style="color:var(--ink)">Jo</b> · Fri</div>
-        <div class="t"><span class="tag ride">Ride</span> 34.2 km, 410 m up</div>
-        <div style="margin-top:6px" class="five"><b>✋ High five</b></div></div>
-      <div class="card"><div class="meta"><b style="color:var(--ink)">Ash</b> · Thu</div>
-        <div class="t"><span class="tag walk">Walk</span> 5.4 km</div>
-        <div style="margin-top:6px" class="five"><b>✋ High five · 1</b></div></div>
-      <div class="meta" style="padding:4px">Crew sees numbers and bests only, never routes unless you share one.</div>
-    </div>
-    <div class="tabs"><b><em>📓</em>Logbook</b><b><em>🏅</em>Bests</b><b><em>＋</em>Add</b><b class="on"><em>👥</em>Crew</b></div>
-  </div><div class="cap"><b>Crew feed (later).</b> Summaries and high fives from friends. Needs the shared Supabase and a migration, so it waits for your OK.</div></div>
 </div>
 
 <div class="decide">
-  <section><h2>Proposed v1</h2><ul>
-    <li>Import GPX, TCX and FIT (and a zip of them)</li>
+  <section><h2>v1 (agreed)</h2><ul>
+    <li>Import GPX, TCX and FIT (also .gz and .zip)</li>
     <li>Logbook with week strip, km/mi switch</li>
     <li>Outing page: route, splits, pace, elevation, heart rate</li>
-    <li>Bests found automatically (1k, 5k, 10k, half, longest, most climbing)</li>
+    <li>Bests found automatically</li>
     <li>Privacy: hide route ends and marked places, on by default</li>
     <li>Optional OpenStreetMap map (Leaflet, vendored, with attribution)</li>
-    <li>Export everything as GPX; installable, works offline</li>
   </ul></section>
   <section><h2>Not in v1</h2><ul>
+    <li>GPX export, offline install</li>
     <li>Live GPS recording (screen-off tracking is unreliable in web apps)</li>
-    <li>Crew feed and high fives (v2, needs a migration)</li>
-    <li>Segments, leaderboards and heatmaps (patent area; would need a careful design)</li>
-    <li>Strava API import (its terms limit showing data to others)</li>
+    <li>Segments, leaderboards and heatmaps (patent area)</li>
   </ul></section>
   <section><h2>Where data lives</h2><ul>
-    <li>Local-first: IndexedDB in the browser, nothing uploaded</li>
+    <li>On this device only, for good: no account, no server, no feed</li>
     <li>Parsers, stats and bests in plain modules with no DOM, reusable in a later toolbox</li>
-    <li>Static on GitHub Pages, no build step</li>
   </ul></section>
 </div>
 
