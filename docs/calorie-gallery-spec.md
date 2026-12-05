@@ -202,3 +202,12 @@ From 1000 px wide the app is laid out for a desktop, not as a stretched phone:
 - Today has two columns: the day, its totals or rings and an **Add food** button in a sticky column, and the wall beside it with more frames per row. The floating + button is hidden.
 - Settings flows into two columns; History stays a single readable column.
 - Below 1000 px (tablets and phones) the layout is unchanged.
+
+## Energy needs estimate (built 2026-12-05)
+
+An optional helper for picking a calorie target. In Settings → Daily targets, **"Not sure? Estimate from your body and activity"** opens a sheet:
+
+- Age, which formula to use (female, male, or prefer not to say, which uses the average), height, weight and activity level. lb/ft-in or kg/cm, defaulting by region, switchable.
+- Shows **about N kcal a day** (TDEE: Mifflin–St Jeor resting energy × a standard activity factor, rounded to 10) and the resting figure, noting that such formulas are usually within about 10% either way.
+- **Use as calorie target** fills the Calories target. Nothing typed in the sheet is saved: the app keeps no weight, height or age.
+- Adults only (18+). Offered only while calories are shown. No weight-loss or weight-gain presets: any adjustment is the person's own edit to the target.

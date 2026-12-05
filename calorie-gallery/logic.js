@@ -361,3 +361,31 @@ export function migrateShow(prefs) {
   if (prefs.macros === false) for (const k of ['showP', 'showC', 'showF']) if (prefs[k] == null) prefs[k] = false;
   return prefs;
 }
+
+// ---------- energy needs (TDEE), an optional estimate ----------
+// Resting energy from the Mifflin-St Jeor equation, times a standard activity factor. For adults only.
+// "Prefer not to say" uses the average of the two sex constants. Rounded to 10 kcal: it is an estimate.
+export const ACTIVITY = [
+  [1.2, 'Mostly sitting', 'little or no exercise'],
+  [1.375, 'Lightly active', 'light exercise 1 to 3 days a week'],
+  [1.55, 'Moderately active', 'exercise 3 to 5 days a week'],
+  [1.725, 'Very active', 'hard exercise 6 or 7 days a week'],
+  [1.9, 'Extra active', 'a physical job plus training'],
+];
+export const LB = 0.45359237;
+export const INCH = 2.54;
+const SEX_K = { f: -161, m: 5, x: -78 };
+
+export function restingKcal({ kg, cm, age, sex }) { return 10 * kg + 6.25 * cm - 5 * age + (SEX_K[sex] ?? SEX_K.x); }
+
+// Returns { resting, tdee } or { problem } when something is missing or outside what the formula covers.
+export function energyNeeds({ kg, cm, age, sex, activity }) {
+  if (!(age > 0) || !(kg > 0) || !(cm > 0) || !(activity > 0)) return { problem: 'missing' };
+  if (age < 18) return { problem: 'age' };
+  if (age > 110 || kg < 25 || kg > 350 || cm < 100 || cm > 250) return { problem: 'range' };
+  const r = restingKcal({ kg, cm, age, sex });
+  return { resting: Math.round(r / 10) * 10, tdee: Math.round(r * activity / 10) * 10 };
+}
+
+// US-style units (lb, ft/in) where people expect them; kg and cm elsewhere.
+export const usesImperial = (lang = '') => /^en-(US|LR)$|^my\b/i.test(lang);

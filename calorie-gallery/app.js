@@ -6,6 +6,7 @@ import { idbStore, memoryStore } from './store.js';
 import { loadFoods } from './foods.js';
 import { startScanner, lookupBarcode } from './scan.js';
 import { log, report, diagOn, clearLog, appVersion } from './diag.js';
+import { energyNeeds, ACTIVITY, LB, INCH, usesImperial } from './logic.js';
 import { validBarcode } from './logic.js';
 
 const $ = s => document.querySelector(s);
@@ -246,6 +247,7 @@ function settingsHtml() {
       <h2>Daily targets</h2>
       <p>All optional. Each one you set gets a ring on Today. Leave a box empty to skip it.</p>
       <label class="field">Calories<input type="number" inputmode="numeric" min="0" max="20000" id="target" data-pref="target" value="${S.prefs.target || ''}" placeholder="No target"></label>
+      ${shows('showKcal') ? '<button class="linkbtn" data-act="energy">Not sure? Estimate from your body and activity</button>' : ''}
       <div class="row"><label class="field">Protein g<input type="number" inputmode="numeric" min="0" max="1000" data-pref="tP" value="${S.prefs.tP || ''}" placeholder="\u2014"></label>
         <label class="field">Carbs g<input type="number" inputmode="numeric" min="0" max="2000" data-pref="tC" value="${S.prefs.tC || ''}" placeholder="\u2014"></label>
         <label class="field">Fat g<input type="number" inputmode="numeric" min="0" max="1000" data-pref="tF" value="${S.prefs.tF || ''}" placeholder="\u2014"></label></div>
@@ -280,6 +282,68 @@ function settingsHtml() {
       <p>For testing. A log of what the app did on this phone (updates, the camera, scans, errors), to copy and send to the developer when something goes wrong. Nothing is sent automatically, and it has no food names or amounts.</p>
       <div class="btns"><button class="btn" data-act="diag">Show diagnostics</button></div>
     </div>` : ''}`;
+}
+
+// ---------- energy needs (optional) ----------
+// An estimate of the calories a body uses in a day (TDEE), to help pick a calorie target. Nothing typed
+// here is saved: the app keeps no weight, height or age anywhere. Offered only while calories are shown.
+function openEnergy() {
+  draft = { mode: 'tdee', imp: usesImperial(navigator.language) };
+  energySheet({ actIdx: 1, sex: 'x' });
+}
+
+function energySheet(v) {
+  const imp = draft.imp, val = x => (x == null || Number.isNaN(x) ? '' : x);
+  const num = (id, label, max, value, step = 'any') => `<label class="field">${label}<input id="${id}" type="number" inputmode="decimal" min="0" max="${max}" step="${step}" value="${val(value)}"></label>`;
+  openSheet(`${head('Estimate your energy needs')}
+    <div class="sheet-body">
+      <p class="hint">An estimate of the calories your body uses in a day (often called TDEE), from a standard formula (Mifflin\u2013St Jeor). Use it as a starting point for a calorie target if you like. Nothing you type here is saved.</p>
+      <div class="row">${num('eAge', 'Age', 110, v.age, 1)}
+        <label class="field">Formula for<select id="eSex">${[['f', 'Female'], ['m', 'Male'], ['x', 'Prefer not to say']].map(([k, l]) => `<option value="${k}"${k === v.sex ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>
+      ${imp ? `<div class="row">${num('eFt', 'Height ft', 8, v.ft, 1)}${num('eIn', 'in', 11.9, v.inch)}${num('eW', 'Weight lb', 800, v.w)}</div>`
+        : `<div class="row">${num('eCm', 'Height cm', 250, v.cm)}${num('eW', 'Weight kg', 350, v.w)}</div>`}
+      <label class="field">Activity<select id="eAct">${ACTIVITY.map(([f, name, desc], i) => `<option value="${f}"${i === v.actIdx ? ' selected' : ''}>${name} (${desc})</option>`).join('')}</select></label>
+      <button class="linkbtn" data-act="energyUnits">${imp ? 'Use kg and cm' : 'Use lb, feet and inches'}</button>
+      <div class="energy" id="eOut" aria-live="polite"></div>
+      <div class="btns"><button class="btn primary grow" data-act="useEnergy" disabled>Use as calorie target</button></div>
+    </div>`);
+  updateEnergy();
+}
+
+function readEnergy() {
+  const n = id => { const x = parseFloat($('#' + id)?.value); return Number.isFinite(x) ? x : NaN; };
+  const ft = n('eFt'), inch = n('eIn');
+  const cm = !draft.imp ? n('eCm') : Number.isNaN(ft) && Number.isNaN(inch) ? NaN : ((ft || 0) * 12 + (inch || 0)) * INCH;
+  return { age: n('eAge'), sex: $('#eSex').value, cm, kg: draft.imp ? n('eW') * LB : n('eW'), activity: +$('#eAct').value, actIdx: $('#eAct').selectedIndex };
+}
+
+function updateEnergy() {
+  const r = energyNeeds(readEnergy());
+  draft.energy = r;
+  $('#eOut').innerHTML = r.problem === 'age' ? '<p class="hint">This formula is for adults, 18 and over.</p>'
+    : r.problem === 'range' ? '<p class="hint">One of the numbers looks outside what this formula covers. Check the units.</p>'
+    : r.problem ? '<p class="hint">Fill in the boxes above to see an estimate.</p>'
+    : `<b>About ${fmt(r.tdee)} kcal a day</b><small>At rest, about ${fmt(r.resting)} kcal. Formulas like this are usually within about 10% either way, so treat it as a starting point.</small>`;
+  sheet.querySelector('[data-act="useEnergy"]').disabled = !!r.problem;
+}
+
+function switchEnergyUnits() {
+  const e = readEnergy(), toImp = !draft.imp;
+  draft.imp = toImp;
+  const totalIn = e.cm / INCH;
+  energySheet({ age: e.age, sex: e.sex, actIdx: e.actIdx,
+    ...(toImp ? { ft: Math.floor(totalIn / 12), inch: Math.round(totalIn % 12), w: Math.round(e.kg / LB) }
+      : { cm: Math.round(e.cm * 10) / 10, w: Math.round(e.kg * 10) / 10 }) });
+}
+
+async function useEnergy() {
+  const t = draft?.energy?.tdee;
+  if (!t) return;
+  S.prefs.target = t;
+  await S.store.setPref('target', t);
+  closeSheet();
+  render();
+  toast(`Calorie target set to ${fmt(t)}`);
 }
 
 async function openDiag() {
@@ -741,6 +805,9 @@ document.addEventListener('click', async ev => {
     case 'saveEdit': return saveEdit();
     case 'delete': return deleteEntry();
     case 'export': return exportBackup();
+    case 'energy': return openEnergy();
+    case 'energyUnits': return switchEnergyUnits();
+    case 'useEnergy': return useEnergy();
     case 'diag': return openDiag();
     case 'diagCopy': return copyDiag();
     case 'diagClear': clearLog(); log('log cleared'); $('#diagText').value = await report(); return;
@@ -765,12 +832,14 @@ document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.id === 'q') showResults(t.value);
   if (t.id === 'amount') { const v = parseAmount(t.value); draft.amount = Number.isNaN(v) ? 0 : v; updateLive(); }
+  if (draft?.mode === 'tdee' && t.closest('#sheet')) updateEnergy();
   if (t.dataset.pref) { const k = t.dataset.pref; S.prefs[k] = Math.max(0, Math.round(+t.value || 0)); S.store.setPref(k, S.prefs[k]); }
 });
 
 document.addEventListener('change', async ev => {
   const t = ev.target;
   if (t.id === 'unit') setUnit(+t.value);
+  if (draft?.mode === 'tdee' && (t.id === 'eSex' || t.id === 'eAct')) updateEnergy();
   if (t.dataset.item != null && draft?.mode === 'meal') updateMealLive();
   if (t.dataset.show) { S.prefs[t.dataset.show] = t.checked; await S.store.setPref(t.dataset.show, t.checked); render(); }
   if (t.id === 'importFile' && t.files[0]) { await importBackup(t.files[0]); t.value = ''; }
