@@ -698,6 +698,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.link) copyLink(b.dataset.link);
   else if (b.hasAttribute('data-recap')) openRecap();
   else if (b.hasAttribute('data-week-seen')) { try { localStorage.setItem('lift.weekSeen', b.dataset.weekSeen); } catch (e) {} render(); }
+  else if (b.hasAttribute('data-crew-more')) { crewShown += CREW_STEP; refreshFeed(); }
   else if (b.hasAttribute('data-share-wins')) { prefs.shareWins = prefs.shareWins === false; savePrefs(); render(); toast(prefs.shareWins ? 'Your wins go to the crew again.' : 'Your wins stay private from now on.'); }
   else if (b.dataset.winDel) removeWin(b.dataset.winDel);
   else if (b.dataset.winShare) { const src = SHARE_SRC.get(b.dataset.winShare); if (src) shareWorkout(src.w, src.extras, b); }
@@ -5625,20 +5626,27 @@ function winList(wins, color, who, max) {
     : '<li><span class="win-icon">' + (w.kind === 'cardio' ? '🏃' : WIN_ICON[w.kind] || '⭐') + '</span><span class="win-body">' + whoTag(w) + ' ' + esc(winText(w)) +
       '<small>' + esc(when(w.performed_on)) + '</small></span>' + del(w) + '</li>')).join('') + '</ol>';
 }
-// On the Log tab: the feed of a season you're in that's running today (none, no card).
-const liveSeason = () => { const t = today(); return (S.seasons || []).find(x => !isCore(x) && inSeason(x) && x.starts_on <= t && t <= x.ends_on); };
-function winsCard() {
-  const sn = liveSeason();
-  if (!sn) return '';
-  const st = S.standings[sn.id];
-  const redraw = err => { const box = $('winsBox'); if (!err && box && currentTab === 'log') box.outerHTML = winsCard(); };
-  // Shown from what you last saw; refreshed quietly when it's more than a couple of minutes old.
-  if (st && st.feed && Date.now() - (S.seasonAt[sn.id] || 0) > 120000 && !seasonLoads.has(sn.id)) loadSeason(sn, redraw);
-  if (!st || !st.feed) {
-    loadSeason(sn, redraw);
-    return '<section class="card wins" id="winsBox"><div class="card-head"><h3 class="card-title">' + esc(sn.name) + '</h3></div><p class="muted" style="margin:0">Loading…</p></section>';
-  }
-  return seasonFeedCard(sn, st, seasonPeople(sn, st), { id: 'winsBox', title: sn.name, sub: 'the season’s feed', open: true, max: 15 });
+// On the Log tab: the whole crew's feed. For now everyone in the app is everyone's gym bud, so it's
+// every shared win of the last three weeks (store.wins), newest first, and more on a tap. A season's
+// own feed stays on its page (Seasons), since a season you run alone only has your wins in it.
+function winsCard() { return crewFeedCard(); }
+const CREW_STEP = 15;
+let crewShown = CREW_STEP;
+function crewFeedCard() {
+  const wins = (S.wins || []).slice().sort((a, b) => b.performed_on.localeCompare(a.performed_on) || b.created_at.localeCompare(a.created_at));
+  const others = [...S.names.keys()].filter(id => id !== S.myId).sort((a, b) => String(S.names.get(a)).localeCompare(String(S.names.get(b))));
+  const colors = new Map([S.myId, ...others].map((id, i) => [id, personColor(i)]));
+  const color = id => colors.get(id) || 'var(--muted)';
+  const name = id => (id === S.myId ? 'You' : S.names.get(id) || 'Someone');
+  const head = '<div class="card-head"><div><h3 class="card-title">The crew</h3><small class="muted">everyone’s wins, last three weeks</small></div>' +
+    '<button class="linkbtn" data-share-wins>' + (shareOn() ? 'Sharing mine ✓' : 'Mine are private') + '</button></div>';
+  const shell = body => '<section class="card wins crew-feed" id="winsBox">' + head + body + '</section>';
+  if (!S.wins) return shell('<p class="muted" style="margin:0">Loading…</p>');
+  if (!wins.length) return shell('<p class="muted" style="margin:0">Bests, finished sessions and clubs from everyone show up here.</p>');
+  // winList folds a day's bests into that person's session card, so count what it lists.
+  const days = new Set(wins.filter(w => w.kind === 'session').map(w => w.created_by + '|' + w.performed_on));
+  const more = wins.filter(w => w.kind === 'session' || w.kind === 'cardio' || !days.has(w.created_by + '|' + w.performed_on)).length > crewShown;
+  return shell(winList(wins, color, name, crewShown) + (more ? '<button class="btn block" style="margin-top:8px" data-crew-more>Show more</button>' : ''));
 }
 
 // ===========================================================================
