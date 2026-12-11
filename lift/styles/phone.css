@@ -30,7 +30,7 @@
 .lx-small .lx-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .lx-sum-mid { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .lx-sum-mid b { font-size: 16px; line-height: 1.2; }
-.lx-sum-mid small { font-size: 12.5px; opacity: .85; }
+.lx-sum-mid small { font-size: 13px; opacity: .85; }
 .lx-small .lx-gifts { display: grid; grid-template-columns: repeat(6, 12px); gap: 3px; margin: 0; flex: none; }
 .lx-small .lx-gift { width: 12px; height: 12px; border-radius: 3px; font-size: 0; animation: none; }
 .lx-small .lx-gift b { display: none; }
@@ -43,10 +43,10 @@
 /* ---------- crew feed: a workout as one line with a grid of its sets ---------- */
 .win-session.ws-small { padding: 0; }
 .ws-sum { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
-.ws-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.ws-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
 .ws-sum-mid { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .ws-sum-mid .win-body { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ws-sum-mid small { color: var(--muted); font-size: 12.5px; }
+.ws-sum-mid small { color: var(--muted); font-size: 13px; }
 .ws-grid { display: grid; gap: 2px; flex: none; width: 56px; }
 .ws-grid > span { display: flex; gap: 2px; }
 .ws-grid i { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); opacity: .8; }

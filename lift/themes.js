@@ -9,7 +9,7 @@ const PLAIN = {
   fonts: '', brandFont: 'var(--display)', headFont: 'var(--display)', brandWeight: 800, css: '',
   titles: { log: 'Today', routines: 'Routines', library: 'Library', history: 'Calendar', seasons: 'Seasons', progress: 'Progress' },
   tabs: { log: 'Log', routines: 'Routines', library: 'Library', history: 'Calendar', seasons: 'Seasons', progress: 'Progress' },
-  helloBig: 'Big day.', helloSome: 'In session.', helloNone: 'Today',
+  helloBig: 'Big day.', helloSome: 'In session.', helloNone: 'Ready when you are.',
   restUp: 'Rest’s up. Next set!',
   // Stamps: what a season gives you for its little achievements. The season decides each stamp's
   // name, mark and colour; the theme decides what they're called and the shape of the frame.
@@ -1100,8 +1100,33 @@ function chartColors(c) {
   [2, 3, 4, 5].forEach((k, i) => { out['seq-' + k] = 'color-mix(in srgb, ' + c.accent + ' ' + [28, 52, 76, 100][i] + '%, ' + (c.card || 'transparent') + ')'; });
   return { ...out, ...c };
 }
+// Readable small text in every theme: muted, gold and accent are used for 12–14px words (labels,
+// links, the Demo flag, PR chips), so each is nudged toward the ink colour, a step at a time, until
+// it reads at 4.5:1 or better on every surface it sits on. A colour that already passes is untouched,
+// so dark modes (which mostly pass) look the same. Only plain #rrggbb colours are adjusted.
+const hex = s => /^#[0-9a-f]{6}$/i.test(s || '') ? [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)) : null;
+const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const toHex = c => '#' + c.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+function readable(c, mode) {
+  const get = k => hex(c[k] || BASE[mode][k]), ink = get('ink'), out = { ...c };
+  const pairs = { muted: ['bg', 'card', 'chip'], gold: ['bg', 'card', 'gold-soft'], accent: ['bg', 'card', 'accent-soft'] };
+  for (const [k, under] of Object.entries(pairs)) {
+    const fg = get(k), bgs = under.map(get).filter(Boolean);
+    if (!fg || !ink || !bgs.length) continue;
+    let t = 0, cur = fg;
+    while (t < 0.7 && Math.min(...bgs.map(b => ratio(cur, b))) < 4.6) { t += 0.04; cur = fg.map((v, i) => v + (ink[i] - v) * t); }
+    // The accent is also the fill behind button text: leave it be if the change would make that unreadable.
+    const btnInk = k === 'accent' && hex(c['accent-ink'] || (mode === 'light' ? '#ffffff' : '#0a1222'));
+    if (btnInk && ratio(cur, btnInk) < Math.min(4.5, ratio(fg, btnInk))) continue;
+    if (t > 0) out[k] = toHex(cur);
+  }
+  return out;
+}
 export function applyTheme(id) {
-  const t0 = THEMES[id] || THEMES.plain, t = { ...t0, colors: { light: chartColors(t0.colors.light), dark: chartColors(t0.colors.dark) } };
+  const t00 = THEMES[id] || THEMES.plain;
+  const t0 = { ...t00, colors: { light: readable(t00.colors.light, 'light'), dark: readable(t00.colors.dark, 'dark') } };
+  const t = { ...t0, colors: { light: chartColors(t0.colors.light), dark: chartColors(t0.colors.dark) } };
   const v = t.colors, b = t.bar, root = document.documentElement, sel = ':root[data-skin="' + t.id + '"]';
   const bar = { 'bar-h': b.height, 'bar-track': b.track, 'bar-fill': b.fill, 'bar-texture': b.texture, 'bar-end': b.end ? JSON.stringify(b.end) : 'none', 'bar-goal': b.goal ? JSON.stringify(b.goal) : 'none', 'bar-flip': b.flip ? -1 : 1 };
   root.dataset.skin = t.id;

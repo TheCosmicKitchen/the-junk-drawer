@@ -1,0 +1,61 @@
+/* The small design system everything plugs into (themes keep their own fonts, colours and ornaments).
+   Type:    12 13 14 16 20 24 28 34 40 56 px, nothing in between.
+   Corners: 10px for controls, 18px (--radius) for cards and rows, a pill for chips.
+   Buttons: four kinds, in two heights (44px, and 36px in dense lists).
+     .btn.primary  the one next action on a screen
+     .btn          everything else you press
+     .linkbtn      quiet: text only, with a 40px-tall tap area
+     .chip         filters, quick picks and tags: a pill
+   Colour:  the accent marks the next action, live progress and the current tab; gold marks wins. */
+
+small { font-size: 13px; }
+h3 { font-size: 20px; }
+
+/* ---------- buttons ---------- */
+.btn { min-height: 44px; border-radius: 10px; padding: 10px 16px; font-size: 16px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+.btn.sm, .btn.lx-go-sm { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.btn.block { display: flex; width: 100%; padding: 14px; font-size: 16px; border-radius: 10px; }
+.btn.big, #saveBtn.big { border-radius: 10px; }
+.design-foot .btn { border-radius: 10px; font-size: 16px; }
+.finish-btn { display: flex; }
+
+/* Chips: pills, 36px tall when you can press them. */
+.chip, .lib-chip, .toggle, .rest-pick button, .yc-badge, .ws-stat, .tag, .demo-flag { border-radius: 99px; }
+button.chip, .lib-chip, .toggle, .rest-pick button, .yc-badge, .cardio-pick .chip { min-height: 36px; font-size: 14px; font-weight: 600; }
+.rest-pick button, .yc-badge { padding: 6px 12px; }
+
+/* Controls in a row of their own (segmented switches, day pickers, small icon buttons, step actions). */
+.seg button, .item-actions button, .pk-kind button, .mini-seg button { min-height: 36px; border-radius: 10px; font-size: 14px; }
+.seg { border-radius: 10px; }
+.week-days button { height: 36px; }
+.iconbtn.sm { width: 36px; height: 36px; }
+.days button { min-height: 36px; }
+
+/* Quiet buttons: a link inside a sentence keeps its look but gets a 40px-tall tap area, without
+   pushing the lines apart. */
+.linkbtn { font-size: 14px; font-weight: 600; }
+:is(.counts, .lg-title, p, .hint-line, .wins, .plan-card, .yc-stat, .tip, .ws-foot, .sz-mine) .linkbtn { padding-block: 10px; margin-block: -10px; }
+.linkbtn[data-bw-del] { padding: 10px 10px; margin: -10px -4px; color: var(--muted); }
+.yc-how summary { padding: 10px 0; }
+/* The lift's name in the logger opens the picker too: Change stretches its tap area over the title. */
+.lg-title { position: relative; }
+.lg-title .linkbtn[data-change]::after { content: ""; position: absolute; inset: -8px 0; }
+
+/* ---------- fixes from the design audit ---------- */
+/* A wide brand face (Arcade's pixel letters) wraps in the sidebar instead of running into the title. */
+.tabs .nav-brand { white-space: normal; line-height: 1.1; min-width: 0; }
+.nav-brand .brand-name { min-width: 0; overflow-wrap: break-word; }
+/* In a sheet the toast goes to the top of the screen, clear of the sheet's buttons; a full-screen page
+   keeps it at the bottom, clear of its ← Back. */
+dialog:not(:has(.sheet.page)) #toast { top: calc(14px + env(safe-area-inset-top)); bottom: auto; transform: translate(-50%, -20px); }
+dialog:not(:has(.sheet.page)) #toast.show { transform: translate(-50%, 0); }
+/* A season's own page: Edit season / Leave sit in the banner's colour, not in an empty white card. */
+.sbanner.big > .sb-body:has(> .actions:only-child) { background: var(--band); padding: 0 16px 16px; }
+.sbanner.big > .sb-body:has(> .actions:only-child) .actions { margin-top: 0; }
+.sbanner.big > .sb-body:has(> .actions:only-child) .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; }
+/* The plan designer: an empty day is blank, with a + when you point at it. */
+.pl-cell:not(.on) { align-items: center; }
+@media (hover: hover) { .pl-cell:not(.on):hover::after { content: "+"; font-size: 20px; color: var(--accent); } }
+/* The current tab: its icon in the accent, its name in ink, so it reads in every theme. */
+.tabs a[aria-current="page"] .tab-label { color: var(--ink); }
