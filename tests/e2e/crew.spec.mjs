@@ -24,3 +24,39 @@ test('a long feed shows more on a tap', async ({ page }) => {
   await expect(page.locator('#view #winsBox .win-list > li')).toHaveCount(30);
   expect(errors).toEqual([]);
 });
+
+test('a workout starts as one line with a grid of its sets; a tap opens it, and Settings can open them all', async ({ page }) => {
+  const errors = await openDemo(page);
+  const feed = page.locator('#view #winsBox');
+  const first = feed.locator('.win-session').first();
+  await expect(first).toHaveClass(/ws-small/);
+  await expect(first.locator('.ws-grid i').first()).toBeVisible();
+  await expect(first.locator('.ws-grid i.pr')).not.toHaveCount(0);   // the demo's latest workout has PRs
+  await first.locator('.ws-sum').click();
+  await expect(feed.locator('.win-session').first().locator('.ws-lifts')).toBeVisible();
+  await feed.locator('.win-session').first().locator('.ws-less').click();
+  await expect(feed.locator('.win-session').first()).toHaveClass(/ws-small/);
+  // Settings → Crew feed → Full: every workout opens, and it sticks.
+  await page.locator('#menuBtn').click();
+  await page.locator('#sheet [data-pref-feed="full"]').click();
+  await page.locator('#sheet [data-close]').first().click();
+  await expect(feed.locator('.ws-small')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#view #winsBox .win-session').first().locator('.ws-lifts')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('on a phone, the bar shows the tab’s own title and its buttons', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the desktop bar is unchanged');
+  const errors = await openDemo(page);
+  await expect(page.locator('#pageTitle')).toHaveText('Today');
+  await page.locator('nav.tabs a[href="#routines"]').click();
+  await expect(page.locator('#pageTitle')).toHaveText('Routines');
+  const add = page.locator('#view [data-new-any]');
+  const bar = await page.locator('header.top').boundingBox(), box = await add.boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(bar.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(bar.y + bar.height);
+  await add.click();
+  await expect(page.locator('#sheet')).toHaveAttribute('open');
+  expect(errors).toEqual([]);
+});

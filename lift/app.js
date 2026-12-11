@@ -645,6 +645,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.start) startFollowing(b.dataset.start);
   else if (b.hasAttribute('data-lx-open')) openLiftsmas();
   else if (b.dataset.lxToggle) lxToggle(b.dataset.lxToggle);
+  else if (b.hasAttribute('data-lx-fold')) { prefs.lxOpen = !prefs.lxOpen; savePrefs(); render(); }
   else if (b.hasAttribute('data-lx-no')) { prefs.lxNo = lxYear(); savePrefs(); render(); }
   else if (b.hasAttribute('data-lx-page')) { S.packOpen = b.dataset.pack; if (currentTab === 'seasons') renderSeasons(); else location.hash = '#seasons'; window.scrollTo(0, 0); }
   else if (b.dataset.pack) { S.packOpen = b.dataset.pack; renderSeasons(); window.scrollTo(0, 0); }
@@ -700,6 +701,7 @@ view.addEventListener('click', async e => {
   else if (b.hasAttribute('data-week-seen')) { try { localStorage.setItem('lift.weekSeen', b.dataset.weekSeen); } catch (e) {} render(); }
   else if (b.hasAttribute('data-crew-more')) { crewShown += CREW_STEP; refreshFeed(); }
   else if (b.hasAttribute('data-share-wins')) { prefs.shareWins = prefs.shareWins === false; savePrefs(); render(); toast(prefs.shareWins ? 'Your wins go to the crew again.' : 'Your wins stay private from now on.'); }
+  else if (b.dataset.winFold) { const k = b.dataset.winFold; if (winFlip.has(k)) winFlip.delete(k); else winFlip.add(k); if (currentTab === 'log') refreshFeed(); else render(); }
   else if (b.dataset.winDel) removeWin(b.dataset.winDel);
   else if (b.dataset.winShare) { const src = SHARE_SRC.get(b.dataset.winShare); if (src) shareWorkout(src.w, src.extras, b); }
   else if (b.dataset.trend) { S.trendEx = b.dataset.trend; S.hist = S.hist || new Map(); location.hash = '#progress'; setTimeout(() => { const t = $('trendBox'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200); }
@@ -3493,6 +3495,9 @@ function openSettings(note) {
       '<div class="field-label"><span>Default unit</span><span class="seg" role="group" aria-label="Default unit">' +
         ['lb', 'kg'].map(u => '<button type="button" data-pref-unit="' + u + '" aria-pressed="' + (prefs.unit === u) + '">' + u + '</button>').join('') + '</span></div>' +
       '<p class="hint-line">Each set keeps its own unit, and lb and kg totals are never mixed. This is just where new exercises start.</p>' +
+      '<div class="field-label" style="margin-top:22px"><span>Crew feed</span><span class="seg" role="group" aria-label="Crew feed">' +
+        [['compact', 'Compact'], ['full', 'Full']].map(([k, l]) => '<button type="button" data-pref-feed="' + k + '" aria-pressed="' + ((prefs.feed === 'full') === (k === 'full')) + '">' + l + '</button>').join('') + '</span></div>' +
+      '<p class="hint-line">Compact shows each workout as one line and a little grid; tap one to open it.</p>' +
       '<div class="field-label" style="margin-top:22px"><span>Theme</span><small>just for you, on this device</small></div>' +
       '<div class="skins" role="group" aria-label="Theme">' + ORDER.map(id => { const t = THEMES[id], c = swatch(id);
         return '<button type="button" class="skin" data-skin="' + id + '" aria-pressed="' + (T.id === id) + '"><span class="skin-sw" style="background:' + c[0] + '"><i style="background:' + c[1] + '"></i><i style="background:' + c[2] + '"></i></span>' +
@@ -3526,6 +3531,11 @@ inner.addEventListener('click', async e => {
   if (b.dataset.prefUnit) {
     prefs.unit = b.dataset.prefUnit; savePrefs();
     inner.querySelectorAll('[data-pref-unit]').forEach(x => x.setAttribute('aria-pressed', x.dataset.prefUnit === prefs.unit));
+  }
+  if (b.dataset.prefFeed) {
+    prefs.feed = b.dataset.prefFeed === 'full' ? 'full' : undefined; savePrefs(); winFlip.clear();
+    inner.querySelectorAll('[data-pref-feed]').forEach(x => x.setAttribute('aria-pressed', (prefs.feed === 'full') === (x.dataset.prefFeed === 'full')));
+    render();
   }
   if (b.dataset.skin) {
     prefs.theme = b.dataset.skin; savePrefs(); T = applyTheme(prefs.theme);
@@ -4389,11 +4399,15 @@ function liftsmasCard(slot) {
   const pack = PACKS[LX], run = liveRun(pack);
   if (slot === 'day') return run && run.starts_on <= today() ? (lxFont(), lxDayCard(pack, run)) : '';
   if (!run && lxInvite()) lxFont();
-  if (!run && lxInvite()) return '<section class="card lx-invite">' + lxLights() + '<div class="lx-in"><p class="lx-kick">It’s December</p>' +
+  if (!run && lxInvite() && !prefs.lxOpen) return '<section class="card lx-invite lx-small"><button class="lx-sum" data-lx-fold aria-expanded="false">' + lxGifts(null, -1) +
+    '<span class="lx-sum-mid"><b>The 12 Days of Liftsmas</b><small>Twelve little workouts, one a day, all December</small></span><span class="sf-chev" aria-hidden="true">›</span></button></section>';
+  if (!run && lxInvite()) return '<section class="card lx-invite">' + lxLights() + lxLess() + '<div class="lx-in"><p class="lx-kick">It’s December</p>' +
     '<h2 class="lx-title">The 12 Days<br>of Liftsmas</h2><p>Twelve wrapped workouts, one a day, on top of your own plan. About ten minutes each. Start any day this month.</p>' +
     lxGifts(null, -1) + '<div class="row"><button class="btn lx-go" data-lx-open>Unwrap it 🎁</button><button class="btn ghost" data-lx-no>Not this year</button></div></div></section>';
   return '';
 }
+// Liftsmas starts as one small line; this folds it back up once it's open.
+const lxLess = () => '<button class="iconbtn sm lx-less" data-lx-fold aria-expanded="true" aria-label="Show less">✕</button>';
 // Twelve gift boxes: done ones ticked, the one to do next bobbing, the rest still wrapped.
 function lxGifts(p, next) {
   return '<div class="lx-gifts" role="img" aria-label="' + (p ? p.doorsOpen + ' of 12 days unwrapped' : 'Twelve wrapped gifts') + '">' + Array.from({ length: 12 }, (_, i) =>
@@ -4402,14 +4416,19 @@ function lxGifts(p, next) {
 const lxLights = () => '<div class="lx-lights" aria-hidden="true">' + '<i></i>'.repeat(14) + '</div>';
 function lxDayCard(pack, run) {
   const p = packProgress(pack, run), n = Math.min(12, L.daysBetween(run.starts_on, today()) + 1);
-  if (p.doorsOpen === 12) return '<section class="card lx-day lx-done"><p class="lx-kick">The 12 Days of Liftsmas</p><h2 class="lx-title">All twelve unwrapped</h2>' + lxTree() +
+  if (p.doorsOpen === 12 && !prefs.lxOpen) return '<section class="card lx-day lx-done lx-small"><button class="lx-sum" data-lx-fold aria-expanded="false">' + lxGifts(p, -1) +
+    '<span class="lx-sum-mid"><b>All twelve unwrapped</b><small>The 12 Days of Liftsmas · the star is lit</small></span><span class="sf-chev" aria-hidden="true">›</span></button></section>';
+  if (p.doorsOpen === 12) return '<section class="card lx-day lx-done">' + lxLess() + '<p class="lx-kick">The 12 Days of Liftsmas</p><h2 class="lx-title">All twelve unwrapped</h2>' + lxTree() +
     '<p class="muted">The star is lit. ' + (pack.theme && prefs.festive && prefs.festive.skin !== undefined ? 'Your own theme comes back after ' + esc(fmtDay(runWindow(pack, run, L.addDays).to, { month: 'long', day: 'numeric' })) + '.' : 'Merry Liftsmas.') + '</p></section>';
   // Today's gift, or once it's done, the earliest day you missed.
   let i = n - 1;
   if (p.doorDone[i] != null) { const miss = pack.doors.findIndex((d, k) => k < n && p.doorDone[k] == null); i = miss; }
   const w = i >= 0 ? pack.workouts.find(x => x.key === pack.doors[i].workout) : null, t = w && packRoutine(pack, w);
   const head = i < 0 ? 'Day ' + n + ' unwrapped' : (i === n - 1 ? 'Day ' + n : 'Catching up · day ' + (i + 1)) + ' of 12';
-  return '<section class="card lx-day"><p class="lx-kick">🎁 The 12 Days of Liftsmas · ' + esc(head) + '</p>' +
+  if (!prefs.lxOpen) return '<section class="card lx-day lx-small"><button class="lx-sum" data-lx-fold aria-expanded="false">' + lxGifts(p, i) +
+      '<span class="lx-sum-mid"><b class="lx-title">' + esc(w ? w.name : 'See you tomorrow') + '</b><small>The 12 Days of Liftsmas · ' + esc(head) + '</small></span><span class="sf-chev" aria-hidden="true">›</span></button>' +
+    (t ? '<button class="btn primary sm lx-go-sm" data-add-today="' + esc(t.id) + '">Unwrap</button>' : '') + '</section>';
+  return '<section class="card lx-day">' + lxLess() + '<p class="lx-kick">🎁 The 12 Days of Liftsmas · ' + esc(head) + '</p>' +
     (w ? '<h2 class="lx-title">' + esc(w.name) + '</h2><p class="muted lx-steps">' + esc(w.steps.map(([names, sets, reps]) => stepName(names) + ' ' + (reps > 1 ? sets + '×' + reps : sets + (sets === 1 ? ' set' : ' sets'))).join(' · ')) + '</p>'
       : '<h2 class="lx-title">See you tomorrow</h2><p class="muted lx-steps">' + (n < 12 ? 'Day ' + (n + 1) + ' is still wrapped.' : '') + '</p>') +
     lxGifts(p, i) +
@@ -5327,6 +5346,21 @@ function winText(w) {
 // The daily card: the day's lifts with their top sets, the totals, and badges for what it earned.
 const verb = s => s.replace(/[:\s]+(the\s*)?$/, '');
 const ordinal = k => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] || 'th');
+// A finished workout in the feed, folded: who, what, the totals and a little grid, one row a lift
+// and a square a set, gold where it was a PR (like a Wordle share). Settings → Crew feed picks
+// whether workouts start folded or open; a tap flips one.
+const winFlip = new Set();
+const winOpen = w => (prefs.feed === 'full') !== winFlip.has(w.id);
+function sessionSummaryHtml(w, extra, whoTag, when) {
+  const m = w.summary || {}, items = Array.isArray(m.items) ? m.items : [];
+  const prs = Number(m.prs) || items.filter(it => it[6]).length;
+  const line = [m.lb ? C.compact(m.lb) + ' lb' : '', m.sets ? m.sets + (m.sets === 1 ? ' set' : ' sets') : '', prs ? prs + ' ' + (prs === 1 ? T.pr : T.prs) : '', when].filter(Boolean).join(' · ');
+  const grid = items.length ? '<span class="ws-grid" role="img" aria-label="' + items.length + ' lift' + (items.length === 1 ? '' : 's') + (prs ? ', ' + prs + ' ' + (prs === 1 ? T.pr : T.prs) : '') + '">' +
+    items.slice(0, 6).map(it => '<span>' + Array.from({ length: Math.max(1, Math.min(6, Number(it[1]) || 1)) }, () => '<i' + (it[6] ? ' class="pr"' : '') + '></i>').join('') + '</span>').join('') + '</span>' : '';
+  return '<button class="ws-sum" data-win-fold="' + esc(w.id) + '" aria-expanded="false">' + grid +
+    '<span class="ws-sum-mid"><span class="win-body">' + whoTag + ' ' + esc(w.title) + '</span><small>' + esc(line) + (extra.length ? ' · +' + extra.length : '') + '</small></span>' +
+    '<span class="sf-chev" aria-hidden="true">›</span></button>';
+}
 function sessionCardHtml(w, extra) {
   const m = w.summary || {}, items = Array.isArray(m.items) ? m.items : [];
   const names = new Set(items.map(it => String(it[0])));
@@ -5621,8 +5655,11 @@ function winList(wins, color, who, max) {
   const when = d => (dayLabel(d) === 'Today' ? 'Today' : d === L.addDays(today(), -1) ? 'Yesterday' : fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }));
   const del = w => (w.created_by === S.myId ? '<button class="iconbtn sm" data-win-del="' + esc(w.id) + '" aria-label="Remove this from the feed">✕</button>' : '');
   const whoTag = w => '<b><i style="background:' + color(w.created_by) + '"></i>' + esc(who(w.created_by)) + '</b>';
-  return '<ol class="win-list">' + list.map(w => (w.kind === 'session'
-    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.id) || [], del) + '</div>' + sessionCardHtml(w, folded.get(w.id) || []) + '</li>'
+  const less = w => '<button class="iconbtn sm ws-less" data-win-fold="' + esc(w.id) + '" aria-expanded="true" aria-label="Show less">⌃</button>';
+  return '<ol class="win-list">' + list.map(w => (w.kind === 'session' && !winOpen(w)
+    ? '<li class="win-session ws-small">' + sessionSummaryHtml(w, folded.get(w.id) || [], whoTag(w), when(w.performed_on)) + '</li>'
+    : w.kind === 'session'
+    ? '<li class="win-session"><div class="ws-head">' + whoTag(w) + '<small>' + esc(when(w.performed_on)) + '</small>' + sessionActs(w, folded.get(w.id) || [], del) + less(w) + '</div>' + sessionCardHtml(w, folded.get(w.id) || []) + '</li>'
     : '<li><span class="win-icon">' + (w.kind === 'cardio' ? '🏃' : WIN_ICON[w.kind] || '⭐') + '</span><span class="win-body">' + whoTag(w) + ' ' + esc(winText(w)) +
       '<small>' + esc(when(w.performed_on)) + '</small></span>' + del(w) + '</li>')).join('') + '</ol>';
 }

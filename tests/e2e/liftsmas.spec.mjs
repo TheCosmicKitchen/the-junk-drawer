@@ -10,6 +10,9 @@ test('December: join from the invite, go festive, and leaving puts your look bac
   const invite = page.locator('#view .lx-invite');
   await expect(invite).toContainText('The 12 Days');
   await expect(invite.locator('.lx-gift')).toHaveCount(12);
+  // It starts as one small line; a tap opens it.
+  await expect(invite).toHaveClass(/lx-small/);
+  await invite.locator('[data-lx-fold]').click();
   await invite.locator('[data-lx-open]').click();
   await expect(page.locator('#sheet .lx-hoho')).toBeVisible();
   await expect(page.locator('#sheet')).toContainText('Day 12 is December 16');
@@ -24,7 +27,8 @@ test('December: join from the invite, go festive, and leaving puts your look bac
   await expect(day.locator('.lx-title')).toHaveText('A Partridge in a Pear Tree');
   await expect(day.locator('.lx-gift.next')).toHaveCount(1);
 
-  // Its page has the switches; snow off, and it stays off.
+  // Opened once, it stays open; its page has the switches. Snow off, and it stays off.
+  await expect(day).not.toHaveClass(/lx-small/);
   await day.locator('[data-lx-page]').click();
   await expect(page).toHaveURL(/#seasons$/);
   await page.locator('#view [data-lx-toggle="snow"]').click();
@@ -49,6 +53,7 @@ test('unwrapping a day adds it to what you follow, and the log button stays', as
   const card = page.locator('#view .card.follow');
   await expect(card).toBeVisible();
   const own = await card.locator('.step-row').count();
+  await page.locator('#view .lx-invite [data-lx-fold]').click();
   await page.locator('#view .lx-invite [data-lx-open]').click();
   await page.locator('#sheet [data-lx-join]').click();
   await expect(page.locator('#sheet')).not.toHaveAttribute('open');
@@ -64,6 +69,7 @@ test('unwrapping a day adds it to what you follow, and the log button stays', as
 test('"Not this year" puts the invite away, and it is only there in December', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-05T12:00:00'));
   const errors = await openDemo(page);
+  await page.locator('#view .lx-invite [data-lx-fold]').click();
   await page.locator('#view .lx-invite [data-lx-no]').click();
   await expect(page.locator('#view .lx-invite')).toHaveCount(0);
   await page.reload();
@@ -80,5 +86,19 @@ test('no invite outside December', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-11-20T12:00:00'));
   const errors = await openDemo(page);
   await expect(page.locator('#view .lx-invite')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('Liftsmas folds back to one line, and stays how you left it', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-05T12:00:00'));
+  const errors = await openDemo(page);
+  const invite = page.locator('#view .lx-invite');
+  await invite.locator('[data-lx-fold]').click();
+  await expect(invite.locator('[data-lx-open]')).toBeVisible();
+  await invite.locator('.lx-less').click();
+  await expect(invite).toHaveClass(/lx-small/);
+  await expect(invite.locator('[data-lx-open]')).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('#view .lx-invite')).toHaveClass(/lx-small/);
   expect(errors).toEqual([]);
 });

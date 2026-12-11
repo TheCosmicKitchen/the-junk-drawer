@@ -1,0 +1,57 @@
+/* A tidier phone (under 960px; the desktop layout is unchanged).
+   1. Each tab's own title sits in the top bar, as on desktop, and the page's buttons sit beside it,
+      instead of the app's name in the bar and a second title row under it.
+   2. Liftsmas starts as one small line and opens on a tap.
+   3. The crew feed's workouts start as one line with a little grid of sets (Settings → Crew feed). */
+
+@media (max-width: 959.98px) {
+  .top { gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 0 8px; }
+  .top .brand { display: none; }
+  .page-title { display: block; flex: 1; margin: 0; font-size: 28px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top .demo-flag { flex: none; }
+
+  /* The title row's buttons ride in the bar: a row of no height, stuck at the bar's bottom edge and
+     lifted to its middle, so it stays there while the page scrolls. Its own title is hidden (the bar
+     has it). Progress keeps its period switch as a row of its own (too wide to share the bar), and
+     rows with no title (a season pack's ‹ Seasons) stay as they are. */
+  #view > .page-actions:has(> h2):not(.prog-head) {
+    position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 6; height: 0; margin: 0; padding: 0 52px 0 30%;
+    transform: translateY(-29px); display: flex; justify-content: flex-end; align-items: center; flex-wrap: nowrap; gap: 6px; pointer-events: none;
+  }
+  #view > .page-actions:has(> h2) > h2 { display: none; }
+  #view > .page-actions:has(> h2):not(.prog-head) > * { pointer-events: auto; }
+  #view > .page-actions:has(> h2):not(.prog-head) .btn { padding: 7px 12px; font-size: 14px; min-height: 36px; white-space: nowrap; }
+  #view > .prog-head { justify-content: flex-end; }
+}
+
+/* ---------- Liftsmas, folded ---------- */
+.lx-small { padding: 0; display: flex; align-items: center; gap: 8px; }
+.lx-small .lx-sum { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: inherit; }
+.lx-small .lx-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.lx-sum-mid { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.lx-sum-mid b { font-size: 16px; line-height: 1.2; }
+.lx-sum-mid small { font-size: 12.5px; opacity: .85; }
+.lx-small .lx-gifts { display: grid; grid-template-columns: repeat(6, 12px); gap: 3px; margin: 0; flex: none; }
+.lx-small .lx-gift { width: 12px; height: 12px; border-radius: 3px; font-size: 0; animation: none; }
+.lx-small .lx-gift b { display: none; }
+.lx-small .lx-gift.done { font-size: 0; }
+.lx-small .lx-go-sm { margin-right: 12px; flex: none; }
+.lx-small.lx-invite .lx-title, .lx-small .lx-title { font: inherit; font-weight: 700; }
+.lx-invite, .lx-day { position: relative; }
+.lx-less { position: absolute; top: 10px; right: 10px; z-index: 2; width: 32px; height: 32px; font-size: 13px; }
+
+/* ---------- crew feed: a workout as one line with a grid of its sets ---------- */
+.win-session.ws-small { padding: 0; }
+.ws-sum { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.ws-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.ws-sum-mid { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.ws-sum-mid .win-body { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ws-sum-mid small { color: var(--muted); font-size: 12.5px; }
+.ws-grid { display: grid; gap: 2px; flex: none; width: 56px; }
+.ws-grid > span { display: flex; gap: 2px; }
+.ws-grid i { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); opacity: .8; }
+.ws-grid i.pr { background: var(--gold); opacity: 1; }
+.ws-less { margin-left: 4px; width: 30px; height: 30px; font-size: 13px; }
+
+/* The demo flag sits right after the title (both sizes). */
+.top .page-title + .demo-flag { margin-left: 10px; margin-right: auto; }
