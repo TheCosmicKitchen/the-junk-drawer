@@ -402,7 +402,28 @@ function render() {
   else if (currentTab === 'routines') renderRoutines();
   else if (currentTab === 'library') renderLibrary();
   else renderLog();
+  fitTitle();
 }
+// On a phone the tab's title shares the top bar with the page's buttons, the Demo flag and Settings.
+// A long themed title (The Throne Room, Liturgical Seasons) steps down in size until it fits the room
+// left of them, to 18px at the least; past that it ends in an ellipsis.
+function fitTitle() {
+  const el = $('pageTitle');
+  el.style.fontSize = '';
+  if (innerWidth >= 960 || !el.textContent) return;
+  // The bar gives the title the room up to the Demo flag and Settings; the page's buttons float over its right end.
+  const box = el.getBoundingClientRect(), acts = document.querySelector('#view > .page-actions:not(.prog-head) .head-actions, #view > .page-actions:not(.prog-head) > .btn');
+  const room = Math.min(box.right, acts && acts.offsetParent ? acts.getBoundingClientRect().left - 10 : Infinity) - box.left;
+  if (room <= 0) return;
+  el.style.flex = '0 0 auto';   // its natural width, measured at each size until it fits
+  for (let size = 28; size > 18 && el.getBoundingClientRect().width > room; ) {
+    size = Math.max(18, Math.min(size - 1, Math.floor(size * room / el.getBoundingClientRect().width)));
+    el.style.fontSize = size + 'px';
+  }
+  el.style.flex = '';
+}
+window.addEventListener('resize', () => fitTitle());
+if (document.fonts) { document.fonts.ready.then(() => fitTitle()); document.fonts.addEventListener('loadingdone', () => fitTitle()); }   // a theme's own font can arrive later
 window.addEventListener('hashchange', route);
 // Links to things in the database: #r-<routine id> and #s-<season id>. Only signed-in crew can
 // open the app at all, and the database still decides what each person can see.
@@ -612,7 +633,7 @@ function emptyToday() {
     '<h2>' + esc(T.emptyH) + '</h2><p class="muted">' + esc(T.emptyP) + '</p>' +
     (recents.length ? '<div class="section-title" style="margin-top:14px">Pick up where you left off</div><div class="chips" style="justify-content:center">' +
       recents.map(id => '<button class="chip" data-more="' + esc(id) + '">' + esc(exName(id)) + '</button>').join('') + '</div>' : '') +
-    '<button class="btn" style="margin-top:14px" data-generate>🎲 Generate a workout</button>' +
+    '<button class="btn" style="margin-top:14px" data-generate>Generate a workout</button>' +
     '</section>';
 }
 view.addEventListener('click', async e => {
@@ -1880,7 +1901,7 @@ function renderRoutines() {
       '<button class="btn ghost" data-use="' + esc(t.id) + '" aria-label="More for ' + esc(t.name) + '">More ▾</button></div></section>';
   };
   view.innerHTML =
-    '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.routines) + '</h2><span class="head-actions"><button class="btn" data-starters>📚 Starters</button><button class="btn primary" data-new-any>+ New</button></span></div>' +
+    '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.routines) + '</h2><span class="head-actions"><button class="btn" data-starters>Starters</button><button class="btn primary" data-new-any>+ New</button></span></div>' +
     (S.rtQuery ? '' : weekCard() + programsSection()) +
     (S.templates.length > 8 ? '<input class="search rt-search" id="rtSearch" type="search" placeholder="Find a workout or block by name or exercise" autocomplete="off" aria-label="Find a workout or block" value="' + esc(S.rtQuery || '') + '">' : '') +
     (S.rtQuery && !everyone.length ? '<section class="card"><p class="muted" style="margin:0">Nothing matches “' + esc(S.rtQuery) + '”.</p></section>' : '') +
@@ -3137,7 +3158,7 @@ function calendarCard() {
     const cls = [lift || run ? 'done' : '', pr ? 'pr' : '', sched || plan ? 'planned' : '', iso === today() ? 'today' : '', iso === S.cal.day ? 'sel' : ''].filter(Boolean).join(' ');
     cells.push('<button class="' + cls + '" data-cal-day="' + iso + '" aria-pressed="' + (iso === S.cal.day) + '" aria-label="' + esc(fmtDay(iso, { weekday: 'long', month: 'long', day: 'numeric' })) +
       (lift ? ', lifted' : '') + (run ? ', cardio' : '') + (pr ? ', new PR' : '') + (sched || plan ? ', workout planned' : '') + '"><b>' + d + '</b>' +
-      (lift || run ? '<span class="cal-ico" aria-hidden="true">' + (lift ? '🏋️' : '') + (run ? '🏃' : '') + '</span>' : '') + '</button>');
+      (run ? '<span class="cal-ico" aria-hidden="true">🏃</span>' : '') + '</button>');
   }
   return '<section class="card cal-card"><div class="row"><button class="iconbtn" data-cal-move="-1" aria-label="Previous month">‹</button>' +
     '<h2>' + esc(L.fmtDate(first, { month: 'long', year: 'numeric' })) + '</h2><button class="iconbtn" data-cal-move="1" aria-label="Next month">›</button></div>' +
@@ -3979,7 +4000,7 @@ function drawPlanDesigner() {
     return '<div class="pl-grid"><button type="button" class="pl-wk" data-pl-week="' + w + '" aria-pressed="' + (o.week === w) + '" style="border-left-color:' + (ph ? phaseColor(ph) : 'var(--line)') + '"><b>Week ' + w + '</b><small' + (ph ? ' style="color:' + phaseColor(ph) + '"' : '') + '>' + esc(ph ? ph.name : '') + '</small></button>' +
       DAYS.map(d => { const k = o.cells.get(w + '|' + d), pct = k && o.progEx ? planPct(w) : null;
         return '<button type="button" class="pl-cell' + (k ? ' on' : '') + '" data-pl-cell="' + w + '|' + d + '" style="' + (k ? 'box-shadow: inset 3px 0 0 ' + plColor(k) : '') + '" aria-label="Week ' + w + ', ' + DAY_NAMES[d] + ': ' + esc(k ? wName(k) : 'rest') + '">' +
-          (k ? '<b>' + esc(wName(k)) + '</b>' + (pct != null && workoutHas(k, o.progEx) ? '<small>' + esc(shortName(o.progEx)) + ' ' + L.fmtNum(pct, 1) + '%</small>' : '') : '<small>Rest</small>') + '</button>'; }).join('') +
+          (k ? '<b>' + esc(wName(k)) + '</b>' + (pct != null && workoutHas(k, o.progEx) ? '<small>' + esc(shortName(o.progEx)) + ' ' + L.fmtNum(pct, 1) + '%</small>' : '') : '') + '</button>'; }).join('') +
       (w < o.weeks ? '<button type="button" class="iconbtn sm" data-pl-copy="' + w + '" aria-label="Copy week ' + w + ' to week ' + (w + 1) + '" title="Copy to the next week">↓</button>' : '<span></span>') + '</div>';
   }).join('');
   const orderList = '<div class="pl-order"><div class="row"><b>In this order, again and again</b><span class="pd-step"><button type="button" data-pl-per="-1" aria-label="Fewer a week">−</button><b>' + o.perWeek + ' a week</b><button type="button" data-pl-per="1" aria-label="More a week">+</button></span></div>' +
@@ -4658,7 +4679,7 @@ function renderSeasons() {
         '<div class="actions"><button class="btn primary" data-season="' + esc(x.id) + '">Open season</button>' +
         (phaseOf(x) === 'done' ? '<button class="btn" data-wrapped="' + esc(x.id) + '">✨ Wrapped</button>' : '') +
         (phaseOf(x) === 'done' && isMine(x) ? '<button class="btn ghost" data-rerun="' + esc(x.id) + '">↻ Again</button>' : '') +
-        (x.is_shared ? '<button class="btn ghost" data-link="s-' + esc(x.id) + '" aria-label="Copy a link to ' + esc(x.name) + '">🔗</button>' : '') + '</div></div></section>';
+        (x.is_shared ? '<button class="btn ghost" data-link="s-' + esc(x.id) + '" aria-label="Copy a link to ' + esc(x.name) + '">' + LINK_ICON + '</button>' : '') + '</div></div></section>';
   };
   const group = (title, list) => list.length ? '<h3 class="section-title">' + title + '</h3><div class="season-grid">' + list.map(card).join('') + '</div>' : '';
   const got = PACK_ORDER.reduce((n, k) => n + stampsEarned(k), 0), allStamps = PACK_ORDER.reduce((n, k) => n + PACKS[k].stamps.length, 0);
@@ -4715,11 +4736,13 @@ function seasonPeople(sn, st) {
   }).sort((a, b) => (a.user_id === S.myId ? -1 : b.user_id === S.myId ? 1 : String(a.display_name).localeCompare(b.display_name)))
     .map((p, i) => ({ ...p, color: personColor(i), name: p.user_id === S.myId ? 'You' : p.display_name }));
 }
+// Controls get line icons, the same style as the tab bar; emoji are kept for wins and celebrations.
+const LINK_ICON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>';
 function seasonHead(sn) {
   return '<button class="linkbtn back" data-season-back>← All seasons</button>' +
-    '<section class="card sbanner big">' + bannerHtml(sn, true) + '<div class="sb-body"><div class="actions">' +
+    '<section class="card sbanner big" style="--band:' + bannerOf(sn) + '">' + bannerHtml(sn, true) + '<div class="sb-body"><div class="actions">' +
       (isMine(sn) ? '<button class="btn" data-edit-season="' + esc(sn.id) + '">Edit season</button>' : '<button class="btn ghost" data-leave-season="' + esc(sn.id) + '">Leave</button>') +
-      (sn.is_shared ? '<button class="btn ghost" data-link="s-' + esc(sn.id) + '">🔗 Invite</button>' : '') + '</div></div></section>';
+      (sn.is_shared ? '<button class="btn ghost" data-link="s-' + esc(sn.id) + '">Invite</button>' : '') + '</div></div></section>';
 }
 function seasonLoading(sn, draw) {
   view.innerHTML = seasonHead(sn) + '<section class="card"><p class="muted" style="margin:0">Loading the season…</p></section>';
@@ -4770,11 +4793,12 @@ function renderSeasonPage(sn) {
     ? '<button class="sz-wrapped open" data-wrapped="' + esc(sn.id) + '"><span class="sz-wi" aria-hidden="true">✨</span><span><b>Wrapped is ready</b><small>The season in numbers, yours and everyone’s.</small></span></button>'
     : '<div class="sz-wrapped"><span class="sz-wi" aria-hidden="true">🔒</span><span><b>Wrapped opens ' + esc(after) + '</b><small>The season in numbers, yours and everyone’s.</small></span></div>';
   const hint = people.length < 2
-    ? 'Just you so far. ' + (sn.is_shared ? 'Send the invite link: anyone in the crew can join and pick their own program.' : 'Share the season (Edit season) so the crew can join.')
-    : shared.length ? '' : 'Nobody shares a program this time. When two of you do, a side-by-side for it shows up here.';
+    ? 'Just you so far. ' + (sn.is_shared ? esc('Send the invite link: anyone in the crew can join and pick their own program.')
+      : isMine(sn) ? '<button class="linkbtn" data-edit-season="' + esc(sn.id) + '">Share it with the crew</button> so they can join.' : '')
+    : shared.length ? '' : esc('Nobody shares a program this time. When two of you do, a side-by-side for it shows up here.');
   view.innerHTML = seasonHead(sn) + (ph === 'done' ? wrap : '') +
     '<h3 class="section-title">Who’s in</h3><div class="sz-people">' + people.map(card).join('') + '</div>' +
-    shared.map(sideBySide).join('') + (hint ? '<p class="sz-hint">' + esc(hint) + '</p>' : '') +
+    shared.map(sideBySide).join('') + (hint ? '<p class="sz-hint">' + hint + '</p>' : '') +
     seasonFeedCard(sn, st, people) + (ph !== 'done' ? wrap : '');
 }
 // The season's feed, a day at a time: this week's pulse, then today in full (with the moments the
@@ -5236,7 +5260,7 @@ function drawGenerator() {
         : '<p class="muted">Nothing in the catalogue fits this kind of day yet.</p>') +
       '<p class="hint-line">Built from the exercise list, mostly lifts you’ve done. ↻ swaps one. Weights come from your last time.</p>' +
       '<p class="warn" id="genErr" role="alert"></p></div>' +
-    '<div class="design-foot wz-foot"><button class="btn ghost" data-gen-shuffle>🎲 Shuffle</button>' +
+    '<div class="design-foot wz-foot"><button class="btn ghost" data-gen-shuffle>Shuffle</button>' +
       '<button class="btn primary" data-gen-go' + (GN.steps.length ? '' : ' disabled') + '>Start it</button></div>';
 }
 async function genClick(b) {
@@ -5768,13 +5792,18 @@ function openRecap() {
   const r = sessionSummary();
   if (!r) return toast('Log a set first.');
   LG.mode = 'recap';
-  const diff = r.prev ? Math.round((r.lb - lbOf(r.prev)) / Math.max(1, lbOf(r.prev)) * 100) : null;
+  // Compared with your last session only once this one is comparable (two thirds of its sets); before
+  // that, how many sets would match it, so the recap never opens with a big minus.
+  const prevSets = r.prev ? Number(r.prev.sets) || 0 : 0, comparable = !!r.prev && r.sets >= prevSets * 2 / 3;
+  const diff = comparable ? Math.round((r.lb - lbOf(r.prev)) / Math.max(1, lbOf(r.prev)) * 100) : null;
+  const toMatch = r.prev && !comparable ? prevSets - r.sets : 0;
   const posted = !!workoutOn().extend, nth = myCards(today()).length + (posted ? 0 : 1);   // carrying on a posted card, or the day's nth workout
   inner.innerHTML = '<div class="sheet-head"><div><small class="muted">' + esc(fmtDay(today(), { weekday: 'long', month: 'long', day: 'numeric' })) + (nth > 1 ? ' · ' + ordinal(nth) + ' workout' : '') + '</small><h2 id="sheetTitle">' + esc(r.title) + '</h2></div><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
     '<div class="sheet-body">' +
       '<div class="recap-grid"><div><b>' + C.compact(r.lb) + '</b><small>lb moved</small></div><div><b>' + r.sets + '</b><small>set' + (r.sets === 1 ? '' : 's') + '</small></div>' +
-        '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div><div><b>' + (r.minutes || '–') + '</b><small>minutes</small></div></div>' +
-      (diff != null ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' than your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>' : '') +
+        '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div>' + (r.minutes ? '<div><b>' + r.minutes + '</b><small>minutes</small></div>' : '') + '</div>' +
+      (diff != null ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' than your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>'
+        : toMatch > 0 ? '<p class="hint-line">' + toMatch + ' more set' + (toMatch === 1 ? '' : 's') + ' to match your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>' : '') +
       (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + (p.reps != null ? ' × ' + p.reps : '')) + '</div>').join('') + '</div>' : '') +
       '<div class="chips" style="margin-top:14px">' + r.exIds.map(id => '<span class="chip">' + esc(exName(id)) + '</span>').join('') + '</div>' +
       widgetRecaps() +

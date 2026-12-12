@@ -9,7 +9,7 @@
 .lx-invite .btn.lx-go { background: #fff; color: #b3261e; border-color: #fff; font-weight: 700; }
 .lx-invite .btn.ghost { color: #fff; border-color: rgba(255, 255, 255, .5); }
 .lx-invite .row { gap: 8px; justify-content: flex-start; }
-.lx-kick { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.lx-kick { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .lx-title { font-family: "Mountains of Christmas", var(--headfont); font-weight: 700; font-size: 28px; line-height: 1.05; margin: 4px 0 6px; color: var(--accent); }
 .lx-day { border: 2px solid var(--gold); background: color-mix(in srgb, var(--gold) 6%, var(--card)); }
 .lx-day .lx-steps { margin: 0; font-size: 13px; }
@@ -47,7 +47,7 @@
 #lxSnowfall { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
 #lxSnowfall .lx-lights { top: env(safe-area-inset-top); opacity: .9; }
 .lx-flakes i { position: absolute; top: -20px; color: #fff; font-style: normal; text-shadow: 0 0 2px rgba(80, 110, 140, .6); opacity: .8; animation: lx-fall linear infinite; }
-.lx-flakes i:nth-child(3n) { font-size: 10px; } .lx-flakes i:nth-child(3n+1) { font-size: 14px; } .lx-flakes i:nth-child(3n+2) { font-size: 18px; }
+.lx-flakes i:nth-child(3n) { font-size: 12px; } .lx-flakes i:nth-child(3n+1) { font-size: 14px; } .lx-flakes i:nth-child(3n+2) { font-size: 20px; }
 .lx-flakes i:nth-child(1) { left: 3%; animation-duration: 11s; animation-delay: -2s; } .lx-flakes i:nth-child(2) { left: 9%; animation-duration: 14s; animation-delay: -9s; }
 .lx-flakes i:nth-child(3) { left: 15%; animation-duration: 9s; animation-delay: -5s; } .lx-flakes i:nth-child(4) { left: 21%; animation-duration: 13s; animation-delay: -1s; }
 .lx-flakes i:nth-child(5) { left: 27%; animation-duration: 10s; animation-delay: -7s; } .lx-flakes i:nth-child(6) { left: 33%; animation-duration: 15s; animation-delay: -12s; }
