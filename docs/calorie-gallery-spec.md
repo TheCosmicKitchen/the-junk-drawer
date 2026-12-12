@@ -211,3 +211,7 @@ An optional helper for picking a calorie target. In Settings → Daily targets, 
 - Shows **about N kcal a day** (TDEE: Mifflin–St Jeor resting energy × a standard activity factor, rounded to 10) and the resting figure, noting that such formulas are usually within about 10% either way.
 - **Use as calorie target** fills the Calories target. Nothing typed in the sheet is saved: the app keeps no weight, height or age.
 - Adults only (18+). Offered only while calories are shown. No weight-loss or weight-gain presets: any adjustment is the person's own edit to the target.
+
+## Meal builder: staples (started 2026-12-11)
+
+The meal builder suggests meals that fill what is left of your targets, from what you usually eat, a mix, or new foods. When it reaches past your own foods it draws on `calorie-gallery/staples.js`: 20 each of protein foods, grains and starches, fruit, vegetables, and fats, nuts and seeds, plus 14 dairy foods and milks. Each is pinned to a USDA id with a short name and an everyday portion. Groups say what a food mostly brings, never whether it is "good". Tests check every id and portion exists in the food list and that each food sits in the group its macros match.
