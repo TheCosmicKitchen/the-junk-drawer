@@ -101,8 +101,10 @@ const COLUMNS = maskUrl('viewBox="0 0 120 20" preserveAspectRatio="none">' +
 // Colors: the gold, the shadow under the points, and the stones.
 const CROWN = (gold, shade, gem) =>
   '<path d="M8 28.5 L5.6 13.6 L13.4 20.4 L20 9.4 L26.6 20.4 L34.4 13.6 L32 28.5 Z" fill="' + gold + '"/><path d="M8 28.5 L32 28.5 L31.6 31 L8.4 31 Z" fill="' + shade + '"/><rect x="7.4" y="31" width="25.2" height="3.6" rx="1.4" fill="' + gold + '"/><circle cx="5.6" cy="12.6" r="2.1" fill="' + gold + '"/><circle cx="20" cy="8.2" r="2.4" fill="' + gold + '"/><circle cx="34.4" cy="12.6" r="2.1" fill="' + gold + '"/><path d="M20 19.2 L22.4 23 L20 26.8 L17.6 23 Z" fill="' + gem + '"/><circle cx="12.2" cy="24.6" r="1.4" fill="' + gem + '"/><circle cx="27.8" cy="24.6" r="1.4" fill="' + gem + '"/>';
-const CHURCH_COLORS = { bg: '#f4f6fb', card: '#ffffff', ink: '#14203a', muted: '#5b6782', line: '#dfe5f0', chip: '#ebeff7', accent: '#1d4fa3', 'accent-ink': '#ffffff', 'accent-soft': '#dfe8f8',
-  good: '#2f7a45', gold: '#a87a12', 'gold-soft': '#f6eccf', grid: '#e6ebf3', axis: '#c9d2e2' };
+// The old Catholic colours: white, Marian blue and liturgical red. Red for what you tap; blue takes
+// gold's place (trim, PRs, wins, the rosary bar); white vestments underneath.
+const CHURCH_COLORS = { bg: '#f5f7fc', card: '#ffffff', ink: '#13224a', muted: '#56627f', line: '#dde3ef', chip: '#ecf0f7', accent: '#b3202a', 'accent-ink': '#ffffff', 'accent-soft': '#f8e0e1',
+  good: '#2f7a45', gold: '#1d4fa3', 'gold-soft': '#e0e9f8', grid: '#e6ebf3', axis: '#c9d2e2' };
 const KING_COLORS = { bg: '#120c0d', card: '#1c1315', ink: '#f3e8dc', muted: '#b3a196', line: '#33211f', chip: '#28191a', accent: '#c8323f', 'accent-ink': '#ffffff', 'accent-soft': '#3a1519',
   good: '#7cc79a', gold: '#e4b649', 'gold-soft': '#33280f', grid: '#2a1b1c', axis: '#46302f' };
 
@@ -157,7 +159,7 @@ export const THEMES = {
     },
   }),
 
-  church: theme('church', 'Church of Iron', 'Gothic lettering, gold, candles and saints', {
+  church: theme('church', 'Church of Iron', 'White, Marian blue and red, Gothic lettering, candles and saints', {
     yearTitle: 'Your year of devotion', yearLevels: ['Seeker', 'Novice', 'Acolyte', 'Deacon', 'Priest', 'Canon', 'Bishop', 'Archbishop', 'Cardinal', 'Saint'],
     seasonWord: 'Pilgrimage', seasonsWord: 'Pilgrimages', eventWord: 'Feast day', eventsWord: 'Feast days',
     stamp: 'Seal', stamps: 'Seals', stampBook: 'The Book of Seals', stampFrame: '8px', stampToast: 'A seal for your book: ',
@@ -167,6 +169,7 @@ export const THEMES = {
     headFont: 'Cinzel, Georgia, "Times New Roman", serif', brandWeight: 400,
     logo: svg('<circle cx="20" cy="20" r="17.5" fill="none" stroke="var(--gold)" stroke-width="2.4"/><rect x="18.4" y="5" width="3.2" height="30" rx="1.6" fill="var(--accent)"/><rect x="7" y="13.4" width="26" height="3.2" rx="1.6" fill="var(--accent)"/><rect x="7.6" y="9.6" width="3.6" height="10.8" rx="1.4" fill="var(--ink)"/><rect x="28.8" y="9.6" width="3.6" height="10.8" rx="1.4" fill="var(--ink)"/><circle cx="20" cy="15" r="2.2" fill="var(--gold)"/>'),
     css: '.hero { border-radius: 160px 160px var(--radius) var(--radius) / 54px 54px var(--radius) var(--radius); padding-top: 26px; border-top: 3px solid var(--gold); }' +
+      '.hero::before { content: ""; display: block; height: 3px; width: 56px; margin: -14px auto 12px; border-radius: 3px; background: var(--accent); }' +
       '.hero.compact { border-radius: 160px 160px var(--radius) var(--radius) / 34px 34px var(--radius) var(--radius); }' +
       '.hero .date::before, .hero .date::after { content: " ✠ "; color: var(--gold); }',
     titles: { log: 'Today’s Mass', routines: 'Rites', history: 'The Calendar', seasons: 'Liturgical Seasons' },
@@ -196,8 +199,7 @@ export const THEMES = {
       '<rect x="' + (cx - 10) + '" y="76" width="20" height="34" rx="4" fill="var(--card)"/>' +
       '<path d="M' + cx + ' 76 V69" stroke="var(--muted)" stroke-width="1.6" stroke-linecap="round"/>' +
       (glow > 0.02 ? '<g opacity="' + glowOp(glow, next) + '" transform="translate(' + cx + ' 68) scale(' + (next ? (0.5 + glow * 0.5).toFixed(2) : 1) + ')">' +
-        '<path d="M0 -24 C 8 -14, 9 -6, 0 0 C -9 -6, -8 -14, 0 -24 Z" fill="var(--gold)"/><path d="M0 -13 C 4 -8, 4 -4, 0 -1 C -4 -4, -4 -8, 0 -13 Z" fill="#fff" opacity=".7"/></g>' : ''),
-    // Papal: white vestments and marble, gold leaf for trim and wins, and Marian blue for what you tap.
+        '<path d="M0 -24 C 8 -14, 9 -6, 0 0 C -9 -6, -8 -14, 0 -24 Z" fill="#e8a33a"/><path d="M0 -13 C 4 -8, 4 -4, 0 -1 C -4 -4, -4 -8, 0 -13 Z" fill="#fff" opacity=".7"/></g>' : ''),
     // White either way: the dark palette is the same, so the phone's dark mode doesn't turn it black.
     colors: { light: CHURCH_COLORS, dark: CHURCH_COLORS },
   }),

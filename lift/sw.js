@@ -5,7 +5,7 @@
 // background, so a new version of the app shows up on the next open. The background fetch asks the
 // server whether the file changed (not the browser's own 10-minute copy), and when one of the app's
 // files did change, the open page is told so it can offer a reload right away.
-const CACHE = 'lift-shell-v52';
+const CACHE = 'lift-shell-v53';
 const SCOPE = new URL('./', self.location).href;
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'logic.js', 'charts.js', 'starters.js', 'generate.js', 'share.js', 'library.js', 'tracking.js', 'plans.js', 'themes.js', 'seasons.js', 'widgets/index.js', 'widgets/pet.js', 'widgets/hats.js', 'widgets/treats.js', 'config.js', 'boot.js',
   'core/logic.js', 'core/tracking.js', 'core/plans.js', 'core/library.js', 'core/generate.js', 'core/seasons.js', 'core/year.js', 'core/pips.js', 'data/index.js', 'data/store.js', 'data/demo.js', 'data/outbox.js', 'data/snapshot.js', 'state/index.js', 'styles/liftsmas.css', 'styles/phone.css', 'styles/system.css',
