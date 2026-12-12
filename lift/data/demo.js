@@ -328,12 +328,14 @@ export class DemoStore {
   }
   async wins() {
     if (!this.winRows) {
-      const t = localDate(), at = d => new Date(d + 'T18:00:00').toISOString();
+      const t = localDate(), at = d => new Date(d + 'T18:00:00').toISOString(), xmas = t.slice(5, 7) === '12' ? ['present'] : [];
       this.winRows = [
         { id: uid(), kind: 'pr', performed_on: addDays(t, -1), title: 'Lat Pulldown PR', summary: { weight: 180, reps: 10, unit: 'lb' }, created_by: 'alex', created_at: at(addDays(t, -1)) },
         { id: uid(), kind: 'session', performed_on: addDays(t, -1), title: 'Alex’s pull day', created_by: 'alex', created_at: at(addDays(t, -1)),
           summary: { lb: 15400, sets: 18, minutes: 54, lifts: 5, prs: 1, streak: 6, nth: 3, where: 'Fall block · week 3',
-            items: [['Lat Pulldown', 4, 10, 180, 'lb', 0, 1], ['Seated Cable Row', 4, 10, 160, 'lb', 0, 0], ['Face Pull', 4, 15, 45, 'lb', 0, 0], ['Bicep Curl', 3, 10, 35, 'lb', 0, 0], ['Pull-up', 3, 8, 0, 'lb', 1, 0]] } },
+            // In December Alex added a Liftsmas gift too: its lifts (the last two) are presents.
+            items: [['Lat Pulldown', 4, 10, 180, 'lb', 0, 1], ['Seated Cable Row', 4, 10, 160, 'lb', 0, 0], ['Face Pull', 4, 15, 45, 'lb', 0, 0],
+              ['Bicep Curl', 3, 10, 35, 'lb', 0, 0, ...xmas], ['Pull-up', 3, 8, 0, 'lb', 1, 1, ...xmas]] } },
         { id: uid(), kind: 'quest', performed_on: addDays(t, -1), title: 'Show up three times', summary: {}, created_by: 'alex', created_at: at(addDays(t, -1)) },
         { id: uid(), kind: 'goal', performed_on: addDays(t, -1), title: 'Pull 60K · Fall block', summary: {}, created_by: 'alex', created_at: at(addDays(t, -1)) },
         { id: uid(), kind: 'club', performed_on: addDays(t, -3), title: '250K Club', summary: {}, created_by: 'alex', created_at: at(addDays(t, -3)) },

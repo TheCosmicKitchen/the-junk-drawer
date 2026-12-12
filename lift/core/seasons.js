@@ -124,6 +124,7 @@ export const PACKS = {
   // day unwraps one small workout after a gift from the carol; day twelve is one round of them all.
   liftsmas: {
     key: 'liftsmas', name: 'The 12 Days of Liftsmas', short: 'Liftsmas', theme: 'claus', kind: 'event', from: '12-01', to: '12-31', runDays: 12,
+    pips: 'present',   // lifts added through a gift show as presents in the crew feed, gold for a PR (core/pips.js)
     blurb: 'Twelve wrapped workouts, one a day, on top of your own plan. About ten minutes each, after the gifts in the carol. Start any day in December; a day you miss waits for you until day twelve.',
     calendar: { title: 'The twelve days', one: 'Day', many: 'Days' },
     // doors: one per workout, in order (set below the packs)

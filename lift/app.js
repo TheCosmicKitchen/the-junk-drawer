@@ -15,6 +15,7 @@ import { THEMES, ORDER, swatch, applyTheme } from './themes.js';
 import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates, joinable } from './core/seasons.js';
 import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
+import { pipAttrs } from './core/pips.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -5427,12 +5428,19 @@ const ordinal = k => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', '
 // whether workouts start folded or open; a tap flips one.
 const winFlip = new Set();
 const winOpen = w => (prefs.feed === 'full') !== winFlip.has(w.id);
+// One lift's row of pips, a square a set. A lift added through something special (a Liftsmas gift)
+// carries that thing's pip style in it[7]; everything else is the plain square (core/pips.js).
+function pipRow(it) {
+  const pip = pipAttrs(it[7]);
+  return '<span class="' + pip.cls + '"' + (pip.style ? ' style="' + esc(pip.style) + '"' : '') + '>' +
+    Array.from({ length: Math.max(1, Math.min(6, Number(it[1]) || 1)) }, () => '<i' + (it[6] ? ' class="pr"' : '') + '></i>').join('') + '</span>';
+}
 function sessionSummaryHtml(w, extra, whoTag, when) {
   const m = w.summary || {}, items = Array.isArray(m.items) ? m.items : [];
   const prs = Number(m.prs) || items.filter(it => it[6]).length;
   const line = [m.lb ? C.compact(m.lb) + ' lb' : '', m.sets ? m.sets + (m.sets === 1 ? ' set' : ' sets') : '', prs ? prs + ' ' + (prs === 1 ? T.pr : T.prs) : '', when].filter(Boolean).join(' · ');
   const grid = items.length ? '<span class="ws-grid" role="img" aria-label="' + items.length + ' lift' + (items.length === 1 ? '' : 's') + (prs ? ', ' + prs + ' ' + (prs === 1 ? T.pr : T.prs) : '') + '">' +
-    items.slice(0, 6).map(it => '<span>' + Array.from({ length: Math.max(1, Math.min(6, Number(it[1]) || 1)) }, () => '<i' + (it[6] ? ' class="pr"' : '') + '></i>').join('') + '</span>').join('') + '</span>' : '';
+    items.slice(0, 6).map(it => pipRow(it)).join('') + '</span>' : '';
   return '<button class="ws-sum" data-win-fold="' + esc(w.id) + '" aria-expanded="false">' + grid +
     '<span class="ws-sum-mid"><span class="win-body">' + whoTag + ' ' + esc(w.title) + '</span><small>' + esc(line) + (extra.length ? ' · +' + extra.length : '') + '</small></span>' +
     '<span class="sf-chev" aria-hidden="true">›</span></button>';
@@ -5815,13 +5823,33 @@ function sessionPost(r) {
     if (Number(x.weight) > Number(g.top.weight) || (Number(x.weight) === Number(g.top.weight) && x.reps > g.top.reps)) g.top = x;
     by.set(x.exercise_id, g);
   }
+  const special = specialPips(r.day);
   const items = [...by].slice(0, 10).map(([id, g]) => [exName(id).slice(0, 40), g.n, g.top.reps ?? mainText(g.top), Number(g.top.weight), g.top.unit,
-    g.top.count_bodyweight && !(Number(g.top.weight) > 0) ? 1 : 0, prEx.has(id) ? 1 : 0]);
+    g.top.count_bodyweight && !(Number(g.top.weight) > 0) ? 1 : 0, prEx.has(id) ? 1 : 0].concat(special.has(id) ? [special.get(id)] : []));
   const t = r.day, sn = (S.seasons || []).find(x => inSeason(x) && !isCore(x) && x.starts_on <= t && t <= x.ends_on);
   const where = sn ? sn.name + ' · week ' + (Math.floor((Date.parse(t) - Date.parse(sn.starts_on)) / 864e5 / 7) + 1) : '';
   const nth = S.days.filter(d => d.performed_on >= weekOf(t) && d.performed_on <= t && d.sets > 0).length;
   return { lb: Math.round(r.lb), sets: r.sets, minutes: r.minutes, lifts: r.exIds.length, prs: r.prs.length,
     items, streak: streakWeeks() || 0, nth, where: where.slice(0, 60), from: r.from, to: r.to };
+}
+// Lifts you added through something with its own pips (a pack's `pips:`, e.g. Liftsmas presents):
+// exercise id → pip style. A pack routine counts when you added it to that day (it's in what you're
+// following today) or finished its day then. Lifts you added yourself stay plain squares.
+function specialPips(day) {
+  const out = new Map(), f = day === today() ? following() : null;
+  for (const pack of PACK_ORDER.map(k => PACKS[k]).filter(p => p.pips && p.workouts)) {
+    const run = liveRun(pack);
+    if (!run) continue;
+    const p = pack.doors ? packProgress(pack, run) : null;
+    pack.workouts.forEach(w => {
+      const t = packRoutine(pack, w);
+      if (!t) return;
+      const door = pack.doors ? pack.doors.findIndex(d => d.workout === w.key) : -1;
+      const added = (f && f.ids.includes(t.id)) || (p && door >= 0 && p.doorDone[door] === day);
+      if (added) routineItems(t.id).forEach(it => { if (it.exercise_id && !out.has(it.exercise_id)) out.set(it.exercise_id, pack.pips); });
+    });
+  }
+  return out;
 }
 // Finished? Every working set today is in a card (any device) or a private finish on this phone.
 // Log more after finishing and Finish comes back: to update that card if you carried on, or for a
