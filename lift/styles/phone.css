@@ -144,3 +144,15 @@
   .season-grid .sbanner .actions .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
   .pfold-head { justify-content: space-between; }
 }
+
+/* ---------- crew feed pips: a lift's row of squares, by style (core/pips.js) ---------- */
+.ws-grid .pip-dot i { border-radius: 50%; }
+.ws-grid:has(.pip-present) { width: auto; }
+.ws-grid .pip-present i {
+  --b: var(--pip-box, var(--accent)); --r: var(--pip-ribbon, var(--card));
+  width: 7px; height: 7px; border-radius: 1.5px; opacity: 1;
+  background: linear-gradient(var(--r), var(--r)) center / 1.5px 100% no-repeat, linear-gradient(var(--r), var(--r)) center / 100% 1.5px no-repeat, var(--b);
+}
+.ws-grid .pip-present i:nth-child(3n+2) { --b: var(--pip-box2, var(--pip-box, var(--accent))); }
+.ws-grid .pip-present i:nth-child(3n) { --b: var(--pip-box3, var(--pip-box, var(--accent))); }
+.ws-grid .pip-present i.pr { --b: var(--pip-pr-box, var(--gold)); --r: var(--pip-pr-ribbon, var(--card)); }
