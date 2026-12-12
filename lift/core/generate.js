@@ -21,8 +21,8 @@ const RULES = [
   ['shrug', /shrug/],
   ['shoulder_press', /overhead press|shoulder press|arnold|landmine press/],
   ['chest_fly', /fly|cable cross|\bpec\b|svend|crossover/],
-  ['chest_press', /bench|push-?ups?|pushups?|hex press|chest press/],
-  ['vert_pull', /pull-?ups?|chin-?ups?|pulldown|straight-arm/],
+  ['chest_press', /bench|push[- ]?ups?|hex press|chest press/],
+  ['vert_pull', /pull[- ]?ups?|chin[- ]?ups?|pulldown|straight-arm/],
   ['horiz_row', /\brows?\b/],
 ];
 export function slotOf(name) {
