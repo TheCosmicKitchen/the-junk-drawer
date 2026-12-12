@@ -178,6 +178,9 @@
   .day .ex { margin-top: 12px; }
   .day .ex b { font-size: 16px; }
   .month { font-family: var(--display); font-size: 20px; margin: 26px 4px 0; }
+  /* The Calendar's day list: its cards sit in the page grid as if the wrapper weren't there. */
+  .recent-days, .rt-sec { display: contents; }
+  .cal-sum { margin: 10px 0 0; font-size: 14px; }
 
   /* ---------- progress ---------- */
   .candles { width: 100%; height: auto; display: block; margin: 4px 0 6px; }
@@ -214,6 +217,8 @@
   .lib-name { display: flex; flex-direction: column; min-width: 0; }
   .lib-sub { display: block; font-weight: 500; font-size: 13px; color: var(--muted); margin-top: 1px; }
   .lib-me { display: block; font-weight: 600; font-size: 13px; color: var(--accent); margin-top: 2px; }
+  .lib-best { flex: none; display: flex; flex-direction: column; align-items: flex-end; font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .lib-best small { font-size: 13px; }
   .results li button .tickbox + .lib-name { display: inline-flex; }
   .ex-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .add-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
@@ -284,7 +289,7 @@
   .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--line); margin: 8px auto 0; }
   .results { list-style: none; padding: 0; margin: 10px 0 0; }
   /* Long lists (the library, the picker, past days): rows off screen aren't laid out until you scroll to them. */
-  .results li, #view > .card.day { content-visibility: auto; contain-intrinsic-size: auto 66px; }
+  .results li, .recent-days > .card.day { content-visibility: auto; contain-intrinsic-size: auto 66px; }
   /* The charts on Progress, the same way: the ones below the fold wait until you scroll to them. */
   #view > .card:is(.c-wide, .c-side, .c-half, .c-full) { content-visibility: auto; contain-intrinsic-size: auto 360px; }
   .results li button { width: 100%; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 13px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-weight: 600; }
@@ -982,8 +987,8 @@
     /* The view becomes a 12-column grid. Everything spans the full width unless it's a card that reads
        well side by side. */
     #view { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 18px; align-items: start; }
-    #view > * { grid-column: 1 / -1; margin-top: 0; }
-    #view > .section-title, #view > h2.month { margin: 12px 4px -6px; }
+    #view > *, #view > .recent-days > *, #view > .rt-sec > * { grid-column: 1 / -1; margin-top: 0; }
+    #view > .section-title, #view > h2.month, .recent-days > .section-title, .recent-days > h2.month, .rt-sec > .section-title { margin: 12px 4px -6px; }
     #view > .hero { grid-column: span 7; }
     #view > .hero:only-of-type, #view > .seg + .hero { grid-column: 1 / -1; }
     #view > .hero + .plan-card, #view > .hero + .follow, #view > .hero + .card.empty, #view > .hero + .weekly { grid-column: span 5; }
@@ -994,7 +999,7 @@
     #view > .year-card { grid-column: span 7; }
     #view > .year-chapters { grid-column: span 5; }
     #view > .plan-card + .plan-card { grid-column: span 5; }
-    #view > .ex-card, #view > .routine, #view > .season, #view > .day { grid-column: span 6; }
+    #view > .ex-card, #view > .routine, #view > .season, #view > .day, #view > .recent-days > .day, #view > .rt-sec > .routine { grid-column: span 6; }
     #view > .cal-card { grid-column: span 7; }
     #view > .cal-day { grid-column: span 5; }
     .lib-row { flex-wrap: wrap; overflow: visible; }
@@ -1099,7 +1104,7 @@
     .rest-bar { left: calc(50% + var(--side) / 2); bottom: 28px; }
   }
   @media (min-width: 1360px) {
-    #view > .routine, #view > .season { grid-column: span 4; }
+    #view > .routine, #view > .season, #view > .rt-sec > .routine { grid-column: span 4; }
   }
 
   /* ---------- toast ---------- */

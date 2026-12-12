@@ -113,9 +113,9 @@ test('undo: a deleted set comes back with its weight and reps', async ({ page })
 test('a season’s page opens from Seasons, and back returns to the list', async ({ page }) => {
   const errors = await openDemo(page);
   await tab(page, 'seasons').click();
-  const first = page.locator('#view [data-season]').first();
-  const name = (await first.innerText()).split('\n')[0].trim();
-  await first.click();
+  const card = page.locator('#view .sbanner', { has: page.locator('[data-season]') }).first();
+  const name = (await card.locator('.band h2').innerText()).trim();
+  await card.locator('[data-season]').click();
   await expect(page.locator('#view .band h1')).toBeVisible();
   await expect(page.locator('#view .band')).toContainText(name.slice(0, 12));
   await page.locator('#view [data-season-back]').first().click();
@@ -144,7 +144,9 @@ test('calendar: move between months and open a day with sets', async ({ page }) 
 test('routine editor: add exercises, superset two, reorder, and it saves', async ({ page }) => {
   const errors = await openDemo(page);
   await tab(page, 'routines').click();
-  await page.locator('#view [data-design]').first().click();
+  // Edit is in a routine's ⋯ menu (and on the card itself on a wide screen).
+  const edit = async () => { await page.locator('#view .routine [data-use]').first().click(); await page.locator('#sheet [data-design]').click(); };
+  await edit();
   const items = page.locator('#rtItems > li.item');
   await expect(items.first()).toBeVisible();
   const n = await items.count();
@@ -168,7 +170,7 @@ test('routine editor: add exercises, superset two, reorder, and it saves', async
   await expect(items.nth(n).locator('.item-sum b').first()).toHaveText(lastName);
   // Close and reopen: it kept all of it.
   await page.locator('#sheet [data-close]').first().click();
-  await page.locator('#view [data-design]').first().click();
+  await edit();
   await expect(items).toHaveCount(n + 2);
   await expect(items.nth(n).locator('.item-sum b').first()).toHaveText(lastName);
   await expect(items.first()).toHaveClass(/ss/);

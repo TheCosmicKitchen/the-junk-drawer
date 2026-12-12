@@ -3,7 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { openDemo, tab } from './helpers.mjs';
 
-test('Seasons opens with your year: a level, points to the next, and a finished season as a chapter', async ({ page }) => {
+test('Seasons opens with your year: a level, points to the next, and a finished season as a chapter', async ({ page }, info) => {
   await page.clock.setFixedTime(new Date('2026-06-15T12:00:00'));   // mid-year, so every demo season falls inside it
   const errors = await openDemo(page);
   await tab(page, 'seasons').click();
@@ -13,7 +13,9 @@ test('Seasons opens with your year: a level, points to the next, and a finished 
   await expect(card.locator('.yc-level')).toContainText(/Level \d+/);
   await expect(card.locator('.yc-next')).toContainText(/\d+ points to Level \d+/);
   await expect(card).toContainText('week streak');
-  // The October block ended: it's a chapter, and tapping it opens its Wrapped.
+  // The October block ended: it's a chapter, and tapping it opens its Wrapped. (A phone has no
+  // Chapters card: its season list is the chapters.)
+  if (info.project.name === 'phone') { await expect(page.locator('#view .year-chapters')).toBeHidden(); expect(errors).toEqual([]); return; }
   const oct = page.locator('#view .yc-chapters li.done', { hasText: 'October block' });
   await expect(oct).toContainText(/Finished · \d+ gym days/);
   await expect(page.locator('#view .yc-chapters li.live', { hasText: 'Fall block' })).toBeVisible();

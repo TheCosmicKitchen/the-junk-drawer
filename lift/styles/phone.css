@@ -55,3 +55,92 @@
 
 /* The demo flag sits right after the title (both sizes). */
 .top .page-title + .demo-flag { margin-left: 10px; margin-right: auto; }
+
+/* Phone-only pieces: the Routines filters, the ⋯ label and the empty Crew note. */
+.rt-filter, .more-d, .rt-only-phone { display: none; }
+
+/* ---------- the phone review, part two: shorter tabs ----------
+   Calendar: the month is the list (tap a day), smaller cells. Routines: one list at a time.
+   Seasons: no Chapters card (the season list is the chapters). Progress: the long charts fold.
+   Library: one line per lift. */
+@media (max-width: 959.98px) {
+  .recent-days { display: none; }
+  .cal-grid button { aspect-ratio: auto; height: 44px; }
+}
+@media (max-width: 959.98px) {
+  /* Routines: four filters, one list at a time; each routine one short row with Start and ⋯. */
+  .rt-filter { display: flex; width: 100%; margin-top: 14px; }
+  .rt-filter button { flex: 1; padding-inline: 6px; }
+  .rt-filter small { font-size: 13px; opacity: .7; }
+  .rt-off { display: none; }
+  .rt-only-phone { display: block; }
+  .card.routine { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 12px 14px; }
+  .card.routine > .row { grid-column: 1; min-width: 0; flex-wrap: nowrap; gap: 8px; }
+  .card.routine h3 { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+  .card.routine > p { display: none; }
+  .card.routine .chips { grid-column: 1; flex-wrap: nowrap; overflow: hidden; margin-top: 6px; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .card.routine .chips .chip { flex: none; }
+  .card.routine .actions { grid-column: 2; grid-row: 1 / span 2; margin: 0; flex-wrap: nowrap; gap: 6px; }
+  .card.routine .actions [data-design] { display: none; }
+  .card.routine .actions [data-use] { min-width: 44px; padding-inline: 10px; }
+  .more-w { display: none; }
+  .more-d { display: inline; font-size: 20px; line-height: 1; }
+}
+@media (max-width: 959.98px) {
+  /* Seasons: the season list is the year's chapters, so the Chapters card goes; the explainer lives
+     in the New season sheet; each season is a row with a colour edge instead of a colour banner. */
+  .year-chapters, .seasons-about { display: none; }
+  .yc-level span { display: inline; font-size: inherit; margin: 0 0 0 4px; }
+  .yc-stat b { font-size: 20px; }
+  .season-grid { gap: 10px; }
+  .season-grid .sbanner { border-left: 6px solid var(--band); }
+  .season-grid .sbanner .band { background: none; color: var(--ink); padding: 12px 14px 0; display: flex; flex-direction: column; }
+  .season-grid .sbanner .band h2 { order: -1; margin: 0 0 4px; font-size: 20px; color: var(--ink); }
+  .season-grid .sbanner .band p, .season-grid .sbanner .band-who, .season-grid .sbanner .elapsed { display: none; }
+  .season-grid .sbanner .pill { padding: 0; background: none; color: var(--muted); font-weight: 600; font-size: 13px; }
+  .season-grid .sb-body { padding: 4px 14px 12px; }
+  .season-grid .sb-body > .hint-line { margin: 0; }
+  .season-grid .sb-stats { display: flex; gap: 14px; }
+  .season-grid .sb-stats b { display: inline; font-size: 16px; margin-right: 4px; }
+  .season-grid .sbanner .actions { margin-top: 8px; }
+}
+@media (max-width: 959.98px) {
+  /* Progress: four numbers in one strip (the fun lines live on wider screens); the long cards fold. */
+  .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .kpi { padding: 10px 4px; text-align: center; }
+  .kpi b { order: -1; font-size: 20px; margin: 0; white-space: nowrap; }
+  .kpi small { font-size: 12px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+  .kpi .kpi-sub, .kpi svg { display: none; }
+  .pfold:not(.open) > :not(:first-child) { display: none; }
+  .pfold-head { cursor: pointer; display: flex; align-items: center; gap: 8px; margin: -14px -16px; padding: 14px 16px; min-height: 44px; }
+  .pfold:not(.open) .pfold-head { margin-bottom: -14px; }
+  .pfold.open .pfold-head { margin-bottom: 4px; }
+  .pfold-head > :first-child { flex: 1; }
+  .pfold-head::after { content: "›"; font-size: 22px; line-height: 1; color: var(--muted); transition: transform .2s; }
+  .pfold.open .pfold-head::after { transform: rotate(90deg); }
+  .pfold-head:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 10px; }
+  .pfold:not(.open) .pfold-head small { display: none; }
+  /* Muscles: what's missing and the top three, with Show all. */
+  .muscles:not(.mus-open) .mus-row:not(.mus-top) { display: none; }
+  .muscles .hint-line { display: none; }
+  .mus-all { margin-top: 10px; }
+  .muscles.mus-open .mus-all { display: none; }
+}
+.mus-all { display: none; }
+@media (max-width: 959.98px) { .mus-all { display: inline-flex; } .muscles.mus-open .mus-all { display: none; } }
+@media (max-width: 959.98px) {
+  /* Library: search and filters sit on the page; the lifts are one list, a line each. */
+  .lib-card { background: none; border: 0; box-shadow: none; padding: 0; }
+  .lib-list { background: var(--card); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; margin-top: 8px; }
+  .lib-list li button { border: 0; border-radius: 0; margin: 0; padding: 11px 14px; background: none; min-height: 60px; }
+  .lib-list li + li button { border-top: 1px solid var(--line); }
+  .lib-list li { contain-intrinsic-size: auto 61px; }
+}
+@media (max-width: 959.98px) {
+  .week-about.has-rows { display: none; }
+  .card.routine h3 { flex: 0 0 auto; max-width: 100%; }
+  .card.routine .tag { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .season-grid .sbanner .actions { flex-wrap: nowrap; gap: 6px; }
+  .season-grid .sbanner .actions .btn { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+  .pfold-head { justify-content: space-between; }
+}

@@ -35,7 +35,7 @@ const EQUIP_RULES = [
   ['cable', /cable|pulldown|pushdown|face pull|pallof|woodchopper|crossover|pull through|rope/],
   ['machine', /machine|pec deck|leg press|leg curl|leg extension|hack|smith|assisted|seated calf|reverse pec|abduction|adduction|chest press/],
   ['barbell', /barbell|ez-?bar|trap-?bar|hex bar|deadlift|bench press|overhead press|push press|good morning|rack pull|squat|\brow\b|pendlay|seal row|landmine|hip thrust|shrug|lunge|skull|zercher|svend/],
-  ['bodyweight', /push-?ups?|pull-?ups?|chin-?ups?|\bdips?\b|plank|sit-?ups?|leg raise|dead bug|bird dog|nordic|inverted row|bridge|bodyweight|pistol|skater|jump|back extension|hanging|crunch|ab wheel|towel row|step-? ?ups?/],
+  ['bodyweight', /push[- ]?ups?|pull[- ]?ups?|chin[- ]?ups?|\bdips?\b|plank|sit-?ups?|leg raise|dead bug|bird dog|nordic|inverted row|bridge|bodyweight|pistol|skater|jump|back extension|hanging|crunch|ab wheel|towel row|step-? ?ups?/],
 ];
 export function equipmentOf(name, supportsBodyweight) {
   const n = String(name || '').toLowerCase();

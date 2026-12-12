@@ -52,7 +52,7 @@ test('a duplicate lift merges: its sets move to the other one, with their bests'
   await expect(page.locator('#sheetTitle')).toHaveText('Lateral Raise');
   await expect(page.locator('#sheet')).toContainText('Your bests');
   await page.locator('#sheet .sheet-head [data-close]').click();
-  await expect(row('Lateral Raise')).toContainText('best 55 lb');
+  await expect(row('Lateral Raise').locator('.lib-best')).toContainText('55 lb');
   await expect(row('Bicep Curl')).not.toContainText('best');
   expect(errors).toEqual([]);
 });

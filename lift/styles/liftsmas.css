@@ -28,6 +28,7 @@
 .lx-gift.done { border: 1.5px dashed var(--good); color: var(--good); font-weight: 700; }
 .lx-gift.next { outline: 2.5px solid #d9a520; outline-offset: 2px; animation: lx-bob 1.2s ease-in-out infinite alternate; }
 .lx-invite .lx-gift.done { color: #fff; border-color: #fff; }
+.lx-invite .lx-gift.w0 { background: #fbf3e4; color: #b3261e; } .lx-invite .lx-gift.w0 b { text-shadow: none; }
 
 /* A string of lights: on the invite, the join sheet, and along the top of the app while it's on. */
 .lx-lights { position: absolute; top: 0; left: 0; right: 0; height: 22px; display: flex; justify-content: space-around; pointer-events: none;

@@ -731,9 +731,11 @@ view.addEventListener('click', async e => {
   else if (b.hasAttribute('data-generate')) openGenerator();
   else if (b.dataset.progAll) {
     (S.progAll = S.progAll || new Set()).add(b.dataset.progAll);
-    if (b.dataset.progAll === 'bests') drawBests(); else if (b.dataset.progAll === 'records') drawRecords(); else renderProgress();
+    if (b.dataset.progAll === 'bests') drawBests(); else if (b.dataset.progAll === 'records') { drawRecords(); foldProgress(); } else renderProgress();
   }
   else if (b.dataset.rtAll) { (S.rtAll = S.rtAll || new Set()).add(b.dataset.rtAll); renderRoutines(); }
+  else if (b.dataset.rtTab) { S.rtTab = b.dataset.rtTab; renderRoutines(); }
+  else if (b.hasAttribute('data-mus-all')) { const box = $('musclesBox'); if (box) box.classList.add('mus-open'); }
   else if (b.hasAttribute('data-packs-toggle')) { S.packsOpen = !S.packsOpen; renderSeasons(); }
   else if (b.dataset.calMove) { const [y, mo] = S.cal.month.split('-').map(Number); const d = new Date(y, mo - 1 + Number(b.dataset.calMove), 1); S.cal.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); renderHistory(); }
   else if (b.dataset.calDay) selectCalDay(b.dataset.calDay);
@@ -1898,21 +1900,29 @@ function renderRoutines() {
     (t.notes ? '<p class="muted" style="margin:6px 0 0">' + esc(t.notes) + '</p>' : '') +
     '<div class="chips">' + (chipsOf(t.id) || '<span class="muted">No exercises yet</span>') + '</div>' +
     '<div class="actions">' + start(t) + (isMine(t) ? '<button class="btn" data-design="' + esc(t.id) + '">Edit</button>' : '') +
-      '<button class="btn ghost" data-use="' + esc(t.id) + '" aria-label="More for ' + esc(t.name) + '">More ▾</button></div></section>';
+      '<button class="btn ghost" data-use="' + esc(t.id) + '" aria-label="More for ' + esc(t.name) + '"><span class="more-w">More ▾</span><span class="more-d" aria-hidden="true">⋯</span></button></div></section>';
   };
+  // On a phone the lists are four filters, one list at a time (Mine · Crew · Blocks · Plans); a
+  // search shows everything. Wider screens show every section, as before: rt-off only hides on a phone.
+  const tab = S.rtQuery ? null : (S.rtTab || 'mine');
+  const sec = (k, html) => html ? '<div class="rt-sec' + (tab && tab !== k ? ' rt-off' : '') + '" data-sec="' + k + '">' + html + '</div>' : '';
+  const counts = { mine: mine.length + subscribed.length, crew: shared.length, blocks: blocks.length, plans: (S.programs || []).length };
+  const filters = S.rtQuery ? '' : '<div class="seg rt-filter" role="group" aria-label="Show">' + [['mine', 'Mine'], ['crew', 'Crew'], ['blocks', 'Blocks'], ['plans', 'Plans']].map(([k, l]) =>
+    '<button type="button" data-rt-tab="' + k + '" aria-pressed="' + (tab === k) + '">' + l + (counts[k] ? ' <small>' + counts[k] + '</small>' : '') + '</button>').join('') + '</div>';
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.routines) + '</h2><span class="head-actions"><button class="btn" data-starters>Starters</button><button class="btn primary" data-new-any>+ New</button></span></div>' +
-    (S.rtQuery ? '' : weekCard() + programsSection()) +
+    (S.rtQuery ? '' : weekCard()) + filters + (S.rtQuery ? '' : sec('plans', programsSection())) +
     (S.templates.length > 8 ? '<input class="search rt-search" id="rtSearch" type="search" placeholder="Find a workout or block by name or exercise" autocomplete="off" aria-label="Find a workout or block" value="' + esc(S.rtQuery || '') + '">' : '') +
     (S.rtQuery && !everyone.length ? '<section class="card"><p class="muted" style="margin:0">Nothing matches “' + esc(S.rtQuery) + '”.</p></section>' : '') +
-    (S.rtQuery && !mine.length ? '' : '<h3 class="section-title">Workouts</h3>') +
-    (mine.length ? rtList('mine', mine, card)
-      : S.rtQuery ? '' : '<section class="card empty"><h2>No workouts yet.</h2><p class="muted">Tap <b>+ New</b> to build one from the library, or subscribe to one the crew shares.</p></section>') +
-    (subscribed.length ? '<h3 class="section-title">Subscribed</h3>' + rtList('subs', subscribed, card) : '') +
-    (shared.length ? '<h3 class="section-title">Shared by the crew</h3><p class="hint-line" style="margin-top:-4px">Try one with Start, or <b>More › Subscribe</b> to keep it.</p>' + rtList('shared', shared, card) : '') +
-    (S.rtQuery && !blocks.length ? '' : '<h3 class="section-title">Blocks</h3><p class="hint-line" style="margin-top:-4px">Small chunks you reuse, like “Bench & triceps”. Drop one into a workout with <b>+ Blocks</b> in the workout editor.</p>') +
-    (blocks.length ? rtList('blocks', blocks.sort((a, b) => Number(isMine(b)) - Number(isMine(a)) || a.name.localeCompare(b.name)), card)
-      : S.rtQuery ? '' : '<section class="card"><p class="muted" style="margin:0">No blocks yet. Tap <b>+ New</b> › A block to make one.</p></section>');
+    sec('mine', (S.rtQuery && !mine.length ? '' : '<h3 class="section-title">Workouts</h3>') +
+      (mine.length ? rtList('mine', mine, card)
+        : S.rtQuery ? '' : '<section class="card empty"><h2>No workouts yet.</h2><p class="muted">Tap <b>+ New</b> to build one from the library, or subscribe to one the crew shares.</p></section>') +
+      (subscribed.length ? '<h3 class="section-title">Subscribed</h3>' + rtList('subs', subscribed, card) : '')) +
+    sec('crew', shared.length ? '<h3 class="section-title">Shared by the crew</h3><p class="hint-line" style="margin-top:-4px">Try one with Start, or <b>More › Subscribe</b> to keep it.</p>' + rtList('shared', shared, card)
+      : S.rtQuery ? '' : '<section class="card rt-only-phone"><p class="muted" style="margin:0">Nothing shared by the crew yet.</p></section>') +
+    sec('blocks', (S.rtQuery && !blocks.length ? '' : '<h3 class="section-title">Blocks</h3><p class="hint-line" style="margin-top:-4px">Small chunks you reuse, like “Bench & triceps”. Drop one into a workout with <b>+ Blocks</b> in the workout editor.</p>') +
+      (blocks.length ? rtList('blocks', blocks.sort((a, b) => Number(isMine(b)) - Number(isMine(a)) || a.name.localeCompare(b.name)), card)
+        : S.rtQuery ? '' : '<section class="card"><p class="muted" style="margin:0">No blocks yet. Tap <b>+ New</b> › A block to make one.</p></section>'));
 }
 view.addEventListener('input', e => {
   if (e.target.id !== 'libSearch') return;
@@ -2029,7 +2039,8 @@ function todayList() {
   if (tp && tp.entry) add(tp.entry.template_id, (isCore(tp.season) ? 'your week' : tp.season.name) + ', ' + tp.why);
   return out;
 }
-const todayRow = x => '<div class="row day-row"><span><b>Today</b> · ' + esc(tplById(x.tid).name) + ' <small class="muted">· ' + esc(x.why) + '</small></span><span>' +
+// bare: under a heading that already says Today (the Calendar's day card), so it doesn't say it twice.
+const todayRow = (x, bare) => '<div class="row day-row"><span>' + (bare ? '' : '<b>Today</b> · ') + esc(tplById(x.tid).name) + ' <small class="muted">· ' + esc(x.why) + '</small></span><span>' +
   (x.following ? '<span class="tag">Now</span>' : '<button class="btn primary sm" data-start="' + esc(x.tid) + '">Start</button>') +
   (x.wday ? '<button class="iconbtn sm" data-unday="' + esc(x.wday.id) + '" aria-label="Take ' + esc(tplById(x.tid).name) + ' off today">✕</button>' : '') + '</span></div>';
 // More: everything you can do with a routine, in one list, the same for every card.
@@ -2978,7 +2989,7 @@ function goalsCard() {
 function weekCard() {
   const c = coreNow(), plan = c ? planFor(c.id).filter(p => tplById(p.template_id)) : [];
   const days = p => (p.weekdays ? [1, 2, 3, 4, 5, 6, 0].filter(d => p.weekdays & (1 << d)).map(d => DAY_NAMES[d].slice(0, 3)).join(' · ') : 'takes turns');
-  const now = todayList().map(todayRow).join(''), ahead = comingRows(), pn = planNow();
+  const now = todayList().map(x => todayRow(x)).join(''), ahead = comingRows(), pn = planNow();
   return '<section class="card week-home"><div class="card-head"><h3 class="card-title">Your week</h3>' +
       '<button class="btn sm" data-core-edit>' + (plan.length ? 'Edit' : '+ Plan it') + '</button></div>' +
     (pn ? '<div class="row day-row plan-line"><span><b>' + esc(pn.p.name) + '</b> <small class="muted">· ' + esc(planWhere(pn)) + '</small></span>' +
@@ -2986,7 +2997,7 @@ function weekCard() {
     now + ahead +
     (plan.length ? (now || ahead ? '<div class="field-label" style="margin-top:12px"><span>Every week</span></div>' : '') +
         '<div class="week-list">' + plan.map(p => '<div class="row"><b>' + esc(tplById(p.template_id).name) + '</b><span class="muted">' + esc(days(p)) + '</span></div>').join('') + '</div>'
-      : '<p class="muted" style="margin:' + (now || ahead ? '10px' : '0') + ' 0 0">Put routines on days (Push on Mondays) or let them take turns, and the Log tab suggests today’s. Or use <b>More › Schedule</b> on any routine.</p>') + '</section>';
+      : '<p class="muted week-about' + (now || ahead ? ' has-rows' : '') + '" style="margin:' + (now || ahead ? '10px' : '0') + ' 0 0">Put routines on days (Push on Mondays) or let them take turns, and the Log tab suggests today’s. Or use <b>More › Schedule</b> on any routine.</p>') + '</section>';
 }
 
 function openSeasonSheet(id) {
@@ -2998,6 +3009,7 @@ function openSeasonSheet(id) {
   inner.innerHTML =
     '<div class="sheet-head"><h2 id="sheetTitle">' + (core ? 'Your goals and week' : id ? 'Edit season' : 'New season') + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
     '<div class="sheet-body">' + (core ? '<p class="hint-line" style="margin-top:0">Goals count from January 1st. Changes save as you make them.</p>' :
+      (id ? '' : '<p class="hint-line" style="margin-top:0">A season is a group lifting over the same dates. Everyone picks their own program, or none, and everything you log in between counts. Wrapped comes at the end.</p>') +
       '<div class="field-label"><span>Name</span></div><input class="plain-input" id="snName" maxlength="60" value="' + esc(s.name) + '" placeholder="e.g. Winter bulk">' +
       '<div class="grid2"><div><div class="field-label"><span>Starts</span></div><input class="plain-input" id="snStart" type="date" value="' + esc(s.starts_on) + '"></div>' +
         '<div><div class="field-label"><span>Ends</span></div><input class="plain-input" id="snEnd" type="date" value="' + esc(s.ends_on) + '"></div></div>' +
@@ -3164,7 +3176,15 @@ function calendarCard() {
     '<h2>' + esc(L.fmtDate(first, { month: 'long', year: 'numeric' })) + '</h2><button class="iconbtn" data-cal-move="1" aria-label="Next month">›</button></div>' +
     '<div class="cal-grid cal-head">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(x => '<span>' + x + '</span>').join('') + '</div>' +
     '<div class="cal-grid">' + cells.join('') + '</div>' +
-    '<p class="cal-key"><span>🏋️ lifted</span><span>🏃 cardio</span><span><i class="k-pr"></i> PR</span><span><i class="k-plan"></i> planned</span></p></section>' + calDayDetail();
+    calMonthLine(S.cal.month, logged, prs) + '<p class="cal-key"><span><i class="k-done"></i> lifted</span><span>🏃 cardio</span><span><i class="k-pr"></i> PR</span><span><i class="k-plan"></i> planned</span></p></section>' + calDayDetail();
+}
+// One line under the month: how many days you lifted, how many had a PR, and the pounds.
+function calMonthLine(month, logged, prs) {
+  const rows = S.days.filter(d => d.sets > 0 && d.performed_on.startsWith(month));
+  if (!rows.length) return '';
+  const pr = rows.filter(d => prs.has(d.performed_on)).length, lb = rows.reduce((a, d) => a + lbOf(d), 0);
+  return '<p class="cal-sum">' + (month === today().slice(0, 7) ? 'This month' : 'That month') + ': <b>' + rows.length + ' day' + (rows.length === 1 ? '' : 's') + '</b>' +
+    (pr ? ' · ' + pr + ' with PRs' : '') + (lb ? ' · ' + esc(C.compact(lb)) + ' lb' : '') + '</p>';
 }
 // A day's workout cards, as the feed showed them (one per workout). The last three weeks are already
 // on the phone with the feed; an older day asks the database once.
@@ -3189,7 +3209,7 @@ function calDayDetail() {
   if (row) html += '<p class="hint-line">' + row.sets + ' sets · ' + esc(volLabel(row)) + '</p>' + calCards(d) + dayBody(d);
   if (d === today()) {   // today: the same list the Log tab and Routines show
     const now = todayList();
-    html += now.map(todayRow).join('');
+    html += now.map(x => todayRow(x, true)).join('');
     if (!row && !now.length) html += '<p class="muted" style="margin:6px 0 0">Nothing planned yet.</p>';
     return html + '<button class="btn" style="margin-top:12px" data-cal-schedule="' + d + '">📅 Put a workout on this day</button></section>';
   }
@@ -3239,7 +3259,8 @@ async function pickWkClick(b) {
 function renderHistory() {
   if (!S.cal) S.cal = { month: today().slice(0, 7), day: today() };
   const days = S.days.filter(d => d.sets > 0);
-  let html = calendarCard() + '<h2 class="month" style="margin-top:26px">Recent days</h2>', month = '';
+  // On a phone the month above is the list: tap a day to see it. The longer list stays on wider screens.
+  let html = calendarCard() + '<div class="recent-days"><h2 class="month" style="margin-top:26px">Recent days</h2>', month = '';
   // Which of your workouts each recent day was (the one its lifts cover best), so the list reads "Push day".
   const rot = S.templates.filter(t => !isBlock(t) && (isMine(t) || subFor(t.id)) && routineItems(t.id).length).map(t => ({ template_id: t.id }));
   const wk = {}, exs = rotExercises(rot);
@@ -3260,7 +3281,7 @@ function renderHistory() {
       (open ? '<div class="body">' + dayBody(d.performed_on) + '</div>' : '') + '</section>';
   }
   if (days.length > S.historyLimit) html += '<button class="btn block" style="margin-top:14px" id="moreDays">Show older days</button>';
-  view.innerHTML = html;
+  view.innerHTML = html + '</div>';
 }
 function dayBody(day) {
   localDay(day);
@@ -3317,14 +3338,17 @@ function musclesCard() {
   const { sets, groups } = weekCoverage(start), top = Math.max(10, ...groups.map(g => g.sets));
   const names = v => groups.filter(g => g.verdict === v).map(g => g.name);
   const missing = names('missing'), light = names('light');
+  // A phone shows the top three (and what's missing) until you ask for all of them.
+  const top3 = new Set(groups.filter(g => g.sets > 0).sort((a, b) => b.sets - a.sets).slice(0, 3).map(g => g.name));
   const seg = '<span class="seg" role="group" aria-label="Which week">' + [['this', 'This week'], ['last', 'Last week']].map(([k, l]) =>
     '<button type="button" data-mus-week="' + k + '" aria-pressed="' + (S.musWeek === k) + '">' + l + '</button>').join('') + '</span>';
   return '<section class="card c-half muscles" id="musclesBox"><div class="card-head"><h3 class="card-title">Muscles</h3>' + seg + '</div>' +
     (!sets.length ? '<p class="muted">No sets ' + (S.musWeek === 'last' ? 'last week' : 'yet this week') + '. Everything’s still to hit.</p>' :
       '<p class="mus-sum">' + (missing.length ? '<b>Missing:</b> ' + esc(missing.join(', ')) : '<b>Every muscle hit.</b>') +
         (light.length ? '<br><b>Light:</b> ' + esc(light.join(', ')) : '') + '</p>' +
-      '<div class="mus-list">' + groups.map(g => '<div class="mus-row ' + g.verdict + '"><span>' + esc(g.name) + '</span>' +
+      '<div class="mus-list">' + groups.map(g => '<div class="mus-row ' + g.verdict + (top3.has(g.name) ? ' mus-top' : '') + '"><span>' + esc(g.name) + '</span>' +
         '<div class="bar" style="--p:' + (g.sets / top * 100).toFixed(1) + '%"><i></i></div><small>' + (g.sets ? L.fmtNum(g.sets, 1) : '–') + '</small></div>').join('') + '</div>' +
+      '<button type="button" class="linkbtn mus-all" data-mus-all>Show all ' + groups.length + '</button>' +
       '<p class="hint-line">Hard sets: 1 for a lift’s main muscles, ½ for the ones it also works. Six or more a week counts as hit.</p>') +
   '</section>';
 }
@@ -3373,12 +3397,12 @@ function renderProgress() {
       kpi('Personal bests', L.fmtNum(prs, 0), 'set ' + (from ? 'in this period' : 'all time'), null) +
     '</div>' +
     '<section class="card c-wide"><div class="card-head"><h3 class="card-title">' + vol.title + '</h3><small class="muted">Warm-ups excluded</small></div>' + vol.html + '</section>' +
-    '<section class="card c-side"><div class="card-head"><h3 class="card-title">Training calendar</h3><small class="muted">26 weeks</small></div>' + C.heatmap({ values: heatVals, end: today(), label: 'Days lifted in the last 26 weeks, shaded by pounds moved' }) +
+    '<section class="card c-side p-cal"><div class="card-head"><h3 class="card-title">Training calendar</h3><small class="muted">26 weeks</small></div>' + C.heatmap({ values: heatVals, end: today(), label: 'Days lifted in the last 26 weeks, shaded by pounds moved' }) +
       '<p class="hint-line">Best of the last 12 weeks: week of ' + esc(fmtDay(best.start, { month: 'short', day: 'numeric' })) + ', <b>' + C.compact(best.lb) + ' lb</b> over ' + best.visits + ' days.</p></section>' +
     musclesCard() +
     '<section class="card c-wide" id="trendBox"></section>' +
     '<section class="card c-full" id="recordsBox"></section>' +
-    '<section class="card c-side"><div class="card-head"><h3 class="card-title">Top lifts</h3><small class="muted">by estimated 1-rep max</small></div>' +
+    '<section class="card c-side p-bests"><div class="card-head"><h3 class="card-title">Top lifts</h3><small class="muted">by estimated 1-rep max</small></div>' +
       '<input class="search" id="bestSearch" type="search" placeholder="Find a lift" value="' + esc(S.bestQuery) + '" aria-label="Find a lift"><div id="bestsBox"></div></section>' +
     '<section class="card c-half clubs"><div class="card-head"><h3 class="card-title">' + esc(T.clubs) + '</h3><small class="muted">' + esc(T.clubsSub(ms.count)) + '</small></div>' +
       candlesSVG(ms.count, ms.ratio, T.clubsLabel(ms.count, ms.next ? ms.next.title : 'top')) +
@@ -3393,7 +3417,35 @@ function renderProgress() {
   drawBests();
   drawTrend();
   drawRecords();
+  foldProgress();
 }
+// On a phone the three charts that change week to week stay open (pounds, muscles, lift trend);
+// the rest start as one line each and open on a tap, remembered on this device. Wider screens
+// show everything: the fold only applies under 960px (styles/phone.css).
+const PROG_FOLDS = [['cal', '.p-cal'], ['records', '#recordsBox'], ['bests', '.p-bests'], ['clubs', '.clubs'], ['bw', '.bw']];
+function foldProgress() {
+  const open = new Set(prefs.progOpen || []);
+  for (const [k, sel] of PROG_FOLDS) {
+    const box = view.querySelector(sel), head = box && box.firstElementChild;
+    if (!head) continue;
+    box.classList.add('pfold'); box.classList.toggle('open', open.has(k)); box.dataset.fold = k;
+    head.classList.add('pfold-head'); head.tabIndex = 0; head.setAttribute('role', 'button'); head.setAttribute('aria-expanded', open.has(k));
+  }
+}
+function toggleFold(box) {
+  const k = box.dataset.fold, open = new Set(prefs.progOpen || []);
+  if (open.has(k)) open.delete(k); else open.add(k);
+  prefs.progOpen = [...open]; savePrefs();
+  foldProgress();
+}
+view.addEventListener('click', e => {
+  const head = e.target.closest('.pfold-head');
+  if (!head || e.target.closest('button, input, a, select') || window.matchMedia('(min-width: 960px)').matches) return;
+  toggleFold(head.parentElement);
+});
+view.addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('pfold-head') && !window.matchMedia('(min-width: 960px)').matches) { e.preventDefault(); toggleFold(e.target.parentElement); }
+});
 // Long lists on Progress show their top few, with a button for the rest (remembered while the app is open).
 const PROG_SHOW = { bests: 5, records: 5, badges: 4 };
 const progAll = k => !!(S.progAll && S.progAll.has(k));
@@ -4672,7 +4724,7 @@ function renderSeasons() {
   const mine = all.filter(inSeason), invites = all.filter(x => !inSeason(x) && phaseOf(x) !== 'done');
   const card = x => {
     const m = seasonM(x);
-    return '<section class="card sbanner">' + bannerHtml(x) +
+    return '<section class="card sbanner" style="--band:' + bannerOf(x) + '">' + bannerHtml(x) +
       '<div class="sb-body"><div class="sb-stats">' +
         '<div><b>' + m.visits + '</b><small>your gym days</small></div><div><b>' + C.compact(L.lbEquivalent(m.volume)) + '</b><small>lb moved</small></div>' +
         '</div>' +
@@ -4695,9 +4747,9 @@ function renderSeasons() {
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2><span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span></div>' +
     yearHtml() +
-    '<p class="hint-line" style="margin-top:0">A season is a group lifting over the same dates. Everyone picks their own program, or none, and everything you log in between counts. Wrapped comes at the end.</p>' +
+    '<p class="hint-line seasons-about" style="margin-top:0">A season is a group lifting over the same dates. Everyone picks their own program, or none, and everything you log in between counts. Wrapped comes at the end.</p>' +
     group('Live now', mine.filter(x => phaseOf(x) === 'live')) +
-    (invites.length ? '<h3 class="section-title">Join the crew</h3><div class="season-grid">' + invites.map(x => '<section class="card sbanner">' + bannerHtml(x) +
+    (invites.length ? '<h3 class="section-title">Join the crew</h3><div class="season-grid">' + invites.map(x => '<section class="card sbanner" style="--band:' + bannerOf(x) + '">' + bannerHtml(x) +
       '<div class="sb-body">' + (seasonGoals(x).length ? '<p class="hint-line" style="margin-top:0">Goals: ' + esc(seasonGoals(x).map(g => g.name).join(', ')) + '</p>' : '') + planLine(x) +
       '<div class="actions"><button class="btn primary" data-join-season="' + esc(x.id) + '">Join season</button></div></div></section>').join('') + '</div>' : '') +
     group('Coming up', mine.filter(x => phaseOf(x) === 'upcoming')) +
@@ -5490,10 +5542,13 @@ function libListHtml() {
   return '<div class="row lib-count"><span class="muted">' + list.length + ' exercise' + (list.length === 1 ? '' : 's') + '</span>' + sort + '</div>' +
     '<ul class="results lib-list">' + shown.map(e => {
       const r = st.get(e.id);
-      const mine = r && r.best ? 'best ' + (r.best.w > 0 ? L.fmtLoad(r.best.w) + ' ' + r.best.unit + ' × ' + r.best.reps : r.best.reps + ' reps') : TR.featLine(e.id, S.feats, TRO());
-      const when = r && r.last ? (r.days.size > 1 ? r.days.size + ' days lately · ' : '') + 'last ' + fmtDay(r.last, { month: 'short', day: 'numeric' }) : '';
-      return '<li><button data-lib-ex="' + esc(e.id) + '"><span class="lib-name">' + esc(e.name) + '<small class="lib-sub">' + esc(akaTag(f.q, e) + libTag(e)) + '</small>' +
-        (mine || when ? '<small class="lib-me">' + esc([mine, when].filter(Boolean).join(' · ')) + '</small>' : '') + '</span><span class="chev" aria-hidden="true">›</span></button></li>';
+      // Your best sits on the right, where the eye lands; when you last did it joins the tags.
+      const best = r && r.best ? (r.best.w > 0 ? L.fmtLoad(r.best.w) + ' ' + r.best.unit + ' × ' + r.best.reps : r.best.reps + ' reps') : '';
+      const feat = best ? '' : TR.featLine(e.id, S.feats, TRO());
+      const when = r && r.last ? 'last ' + fmtDay(r.last, { month: 'short', day: 'numeric' }) : '';
+      return '<li><button data-lib-ex="' + esc(e.id) + '"><span class="lib-name">' + esc(e.name) + '<small class="lib-sub">' + esc([akaTag(f.q, e) + libTag(e), when].filter(Boolean).join(' · ')) + '</small>' +
+        (feat ? '<small class="lib-me">' + esc(feat) + '</small>' : '') + '</span>' +
+        (best ? '<span class="lib-best">' + esc(best) + '<small>best</small></span>' : '<span class="chev" aria-hidden="true">›</span>') + '</button></li>';
     }).join('') + '</ul>' +
     (shown.length < list.length ? '<button class="btn ghost block" data-lib-all>Show all ' + list.length + '</button>' : '');
 }
@@ -5863,7 +5918,7 @@ async function loadRecords() {
   S.recordsLoading = true;
   try { S.records = await store.crewRecords(); S.recordsAt = Date.now(); } catch (x) { S.records = S.records || []; }
   S.recordsLoading = false;
-  if (currentTab === 'progress') drawRecords();
+  if (currentTab === 'progress') { drawRecords(); foldProgress(); }
 }
 const e1lb = (w, r, u) => Number(w) * (1 + r / 30) * (u === 'kg' ? L.LB_PER_KG : 1);
 function myBestE1(exId) {
