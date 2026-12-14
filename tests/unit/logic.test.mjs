@@ -98,6 +98,27 @@ test('a set stands as its day’s PR only while it holds the best and beat what 
   assert.equal(L.standsAsPr(s({ exercise_id: 'row', reps: 10, weight: 180, performed_on: '2026-11-20' }), bests, on), true);
 });
 
+test('every screen counts PRs the crown\'s way: once per lift per day, no lighter set at more reps', () => {
+  const b = (id, reps, w, d, unit = 'lb') => ({ exercise_id: id, unit, reps, heaviest: w, first_lifted_on: d });
+  const rows = [
+    b('ohp', 6, 80, '2026-12-01'),
+    b('ohp', 8, 70, '2026-12-14'),    // lighter at a new rep count: a rep record, not a PR
+    b('pec', 10, 60, '2026-12-14'),   // first time: a PR
+    b('pec', 8, 65, '2026-12-14'),    // also a PR, same lift and day: counts once
+    b('row', 10, 180, '2026-11-20'),
+    b('row', 8, 170, '2026-11-27'),   // 180 × 10 came first
+  ];
+  const prs = L.crownPrs(rows);
+  assert.deepEqual(prs.map(p => p.exercise_id + ' ' + p.performed_on), ['row 2026-11-20', 'ohp 2026-12-01', 'pec 2026-12-14']);
+  assert.equal(prs[2].weight, 65);   // the heaviest of the day
+  assert.equal(L.crownPrs(rows), prs);   // worked out once per list
+  assert.equal(L.crownPrsIn(rows, '2026-12-01', '2026-12-31').length, 2);
+  assert.equal(L.crownPrsIn(rows, '2026-12-02').length, 1);
+  const days = [{ performed_on: '2026-12-14', sets: 6, volume_lb: 3000, volume_kg: 0 }];
+  assert.equal(L.seasonMetrics(days, rows, '2026-12-01', '2026-12-31').bests, 2);
+  assert.deepEqual(L.crownPrs(null), []);
+});
+
 test('PRs in a window count against everything before it, in the order lifted', () => {
   const s = (d, t, w, o) => ({ exercise_id: 'bench', unit: 'lb', reps: 5, weight: w, performed_on: d, logged_at: t, ...o });
   const before = [s('2026-01-01', '10:00', 200)];
