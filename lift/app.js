@@ -3161,7 +3161,7 @@ function calendarCard() {
   const first = new Date(y, mo - 1, 1), daysIn = new Date(y, mo, 0).getDate();
   const logged = new Set(S.days.filter(d => d.sets > 0).map(d => d.performed_on));
   const cardio = new Set((S.cardio || []).map(r => r.performed_on));
-  const prs = new Set((S.bestRows || []).map(r => r.first_lifted_on));   // a day with a new best goes gold
+  const prs = new Set(L.crownPrs(S.bestRows).map(p => p.performed_on));   // a day with a PR goes gold
   const cells = [];
   for (let i = 0; i < (first.getDay() + 6) % 7; i++) cells.push('<span></span>');   // weeks start on Monday
   for (let d = 1; d <= daysIn; d++) {
@@ -3357,7 +3357,7 @@ function renderProgress() {
   if (!['all', 'year', '30'].includes(S.period)) S.period = 'all';
   const from = S.period === 'year' ? L.addDays(today(), -364) : S.period === '30' ? L.addDays(today(), -29) : null;
   const t = totals(from), lbEq = L.lbEquivalent(t.volume);
-  const prs = S.bestRows.filter(r => !from || r.first_lifted_on >= from).length;
+  const prs = L.crownPrsIn(S.bestRows, from).length;
   const w12 = weekly(12);
   const cmp = L.compareTo(lbEq);
   // Volume chart: daily for 30 days, weekly for a year, monthly for all time.
@@ -4671,7 +4671,7 @@ function yearFacts() {
   if (log !== logs[S.myId]) { logs[S.myId] = log; savePrefs(); }
   return {
     days: S.days.filter(d => d.sets > 0).map(d => d.performed_on),
-    prs: (S.bestRows || []).map(r => r.first_lifted_on),
+    prs: L.crownPrs(S.bestRows).map(p => p.performed_on),
     workouts: Y.fromLog(log, 'w:'), challenges: Y.fromLog(log, 'q:'), goals: Y.fromLog(log, 'g:'),
     stamps: (S.stampRows || []).filter(x => x.created_by === S.myId).map(x => x.earned_on),
     seasons: mine.filter(sn => !isCore(sn) && sn.ends_on < t && seasonM(sn).visits > 0).map(sn => sn.ends_on),
@@ -5062,7 +5062,7 @@ function mySeason(sn) {
   const earlier = new Set(before.map(x => x.exercise_id));
   for (const r of S.bestRows) if (r.first_lifted_on < sn.starts_on) earlier.add(r.exercise_id);
   const fresh = [...count.keys()].filter(id => !earlier.has(id));
-  const prs = L.prSets(inside.filter(x => x.reps != null && Number(x.weight) > 0), before);
+  const prs = L.crownPrsIn(S.bestRows, sn.starts_on, sn.ends_on).filter(p => p.weight > 0);
   return { faves, fresh, prs, sets: inside.length };
 }
 function renderWrapped(sn) {
@@ -5922,7 +5922,7 @@ function weeklyCard() {
   if (seen === lastWeek) return '';
   const [w0, w1] = weekly(3);
   if (!w1.visits && !w0.visits) return '';
-  const prs = S.bestRows.filter(r => r.first_lifted_on >= lastWeek && r.first_lifted_on < thisWeek).length;
+  const prs = L.crownPrsIn(S.bestRows, lastWeek, L.addDays(thisWeek, -1)).length;
   const diff = w0.lb ? Math.round((w1.lb - w0.lb) / w0.lb * 100) : null;
   const live = (S.seasons || []).filter(x => inSeason(x) && !isCore(x) && phaseOf(x) === 'live');
   const sabbath = streakWeeks() >= 6 && w1.visits >= 3;
@@ -6026,7 +6026,7 @@ function weekSets() { const w = weekOf(today()); return S.recent.filter(x => x.p
 const QUESTS = [
   { id: 'days3', name: 'Show up three times', need: () => 3, have: ws => new Set(ws.map(x => x.performed_on)).size },
   { id: 'newlift', name: 'Try a lift you haven’t done in a month', need: () => 1, have: ws => { const w = weekOf(today()), old = new Set(S.recent.filter(x => x.performed_on < w && x.performed_on >= L.addDays(w, -30)).map(x => x.exercise_id)); return new Set(ws.map(x => x.exercise_id).filter(id => !old.has(id))).size ? 1 : 0; } },
-  { id: 'pr', name: 'Set a PR', need: () => 1, have: () => S.bestRows.filter(r => r.first_lifted_on >= weekOf(today())).length ? 1 : 0 },
+  { id: 'pr', name: 'Set a PR', need: () => 1, have: () => L.crownPrsIn(S.bestRows, weekOf(today())).length ? 1 : 0 },
   { id: 'reps100', name: '100 reps of one lift', need: () => 100, have: ws => { const m = new Map(); for (const x of ws) m.set(x.exercise_id, (m.get(x.exercise_id) || 0) + (x.reps || 0)); return Math.max(0, ...m.values()); } },
   { id: 'volume', name: 'Move a mountain', need: () => Math.max(10000, niceRound(weekly(9).slice(0, 8).reduce((a, w) => a + w.lb, 0) / 8 * 1.1)), have: ws => Math.round(L.lbEquivalent(L.volumeByUnit(ws))), fmt: v => C.compact(v) + ' lb' },
   { id: 'plan', name: 'Finish a planned workout', need: () => 1, have: () => { const w = weekOf(today()), days = [...new Set(S.recent.filter(x => x.performed_on >= w).map(x => x.performed_on))];

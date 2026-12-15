@@ -199,6 +199,28 @@ export function standsAsPr(set, bests, bestOn) {
   if (bests.get(k) !== w || bestOn.get(k) !== set.performed_on) return false;
   return beatsBar(w, prBar(set, bests, bestOn, set.performed_on));
 }
+// Every PR the app counts, the crown's way (the same rule as the 🏆 on the Log tab and in the crew
+// feed): each stored best that still stands as its day's PR, once per lift per day (its heaviest
+// set that day). From lift_bests rows → [{ exercise_id, performed_on, unit, reps, weight }], oldest
+// first. Progress, the calendar, seasons, Wrapped, Your Year and the weekly recap all count these.
+const crownCache = new WeakMap();
+export function crownPrs(bestRows) {
+  if (!bestRows) return [];
+  if (crownCache.has(bestRows)) return crownCache.get(bestRows);
+  const bests = bestsMap(bestRows), bestOn = bestDaysMap(bestRows), byDay = new Map();
+  const lb = x => x.weight * (x.unit === 'kg' ? 2.20462 : 1);
+  for (const r of bestRows) {
+    const s = { exercise_id: r.exercise_id, unit: r.unit, reps: r.reps, weight: Number(r.heaviest), performed_on: r.first_lifted_on };
+    if (!standsAsPr(s, bests, bestOn)) continue;
+    const k = s.exercise_id + '|' + s.performed_on, cur = byDay.get(k);
+    if (!cur || lb(s) > lb(cur)) byDay.set(k, s);
+  }
+  const out = [...byDay.values()].sort((a, b) => a.performed_on.localeCompare(b.performed_on));
+  crownCache.set(bestRows, out);
+  return out;
+}
+// PRs between two days (either may be null), the crown's way.
+export const crownPrsIn = (bestRows, from, to) => crownPrs(bestRows).filter(p => (!from || p.performed_on >= from) && (!to || p.performed_on <= to));
 // PR count in a window, the same way the app counts a season: a set is a PR when it beats every
 // earlier set (including ones before the window) for that exercise, unit and rep count, or when
 // it's the first ever at that rep count. `before` = sets from before the window.
@@ -252,14 +274,14 @@ export function targetText(item, bestRows, unitShown = true) {
 }
 
 // ---------- seasons ----------
-// Totals for a date range from the per-day rows (lift_days); "bests set" counts rep-count bests
-// first reached inside the season that still stand.
+// Totals for a date range from the per-day rows (lift_days); "bests set" counts PRs the crown's
+// way (crownPrs) set inside the season that still stand.
 export function seasonMetrics(days, bestRows, from, to) {
   const inside = days.filter(d => d.performed_on >= from && d.performed_on <= to && d.sets > 0);
   const volume = { lb: 0, kg: 0 };
   let sets = 0;
   for (const d of inside) { volume.lb += Number(d.volume_lb); volume.kg += Number(d.volume_kg); sets += Number(d.sets); }
-  const bests = bestRows.filter(r => r.first_lifted_on >= from && r.first_lifted_on <= to).length;
+  const bests = crownPrsIn(bestRows, from, to).length;
   return { volume, visits: inside.length, sets, bests };
 }
 export function goalProgress(goal, m) {

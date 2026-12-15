@@ -5,7 +5,7 @@
 //
 // facts (all time, every list a list of ISO dates, one entry per thing earned):
 //   days       gym days (a day with at least one working set)
-//   prs        bests, by the day they were first lifted (lift_bests.first_lifted_on)
+//   prs        PRs the crown's way, once per lift per day (logic.crownPrs)
 //   workouts   days a planned workout was done
 //   challenges weekly challenges done, by the day they were done
 //   stamps     stamps earned
