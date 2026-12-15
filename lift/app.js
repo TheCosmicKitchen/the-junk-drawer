@@ -16,6 +16,7 @@ import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates, j
 import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
 import { pipAttrs } from './core/pips.js';
+import * as FT from './core/features.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +31,8 @@ const prefs = (() => {
   catch (e) { return { unit: 'lb', bodyweight: null }; }
 })();
 const savePrefs = () => { try { localStorage.setItem('lift.prefs', JSON.stringify(prefs)); } catch (e) {} };
+// The extras (core/features.js): on unless switched off in Settings → Features.
+const on = id => FT.isOn(prefs.features, id);
 // The theme: look and words. T is read at render time, so switching re-renders in the new voice.
 let T = applyTheme(prefs.theme);
 const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
@@ -265,6 +268,7 @@ async function afterSignIn() {
     if (snap) { replay(); S.winsAt = 0; S.recordsAt = 0; render(); }
     else { restoreOutbox(); showApp(); }
     writeSnap();
+    syncFeatures();
   } catch (x) {
     if (!snap) throw x;   // nothing to show: the start screen explains
     toast('No signal. Showing what you had; new sets are kept until you’re back.');
@@ -287,10 +291,25 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); writeSnap(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < 15 * 60000 || refreshing || store.demo) return;
   refreshing = true;
-  try { applyData(await fetchAll()); S.fresh = true; replay(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); } catch (x) { /* keep what's on screen */ }
+  try { applyData(await fetchAll()); S.fresh = true; replay(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); syncFeatures(); } catch (x) { /* keep what's on screen */ }
   refreshing = false;
 });
 window.addEventListener('pagehide', () => { if (store && S.myId) writeSnap(); });
+
+// Features follow your account: the account's choice wins when the app loads, unless a change made
+// here hasn't reached it yet (no signal when you flipped it), which is sent up instead.
+async function syncFeatures() {
+  try {
+    if (prefs.featuresDirty) { await store.saveFeatures(FT.tidy(prefs.features)); delete prefs.featuresDirty; savePrefs(); return; }
+    const acct = await store.features();
+    if (acct == null || FT.same(acct, prefs.features)) return;
+    prefs.features = FT.tidy(acct); savePrefs(); route();
+  } catch (e) { /* offline: the copy on this device stands */ }
+}
+async function setFeatures(f) {
+  prefs.features = FT.tidy(f); prefs.featuresDirty = true; savePrefs();
+  try { await store.saveFeatures(prefs.features); delete prefs.featuresDirty; savePrefs(); } catch (e) { /* sent next time the app loads */ }
+}
 
 function fetchAll() {
   return Promise.all([
@@ -386,18 +405,22 @@ let currentTab = null;
 function route() {
   const h = location.hash.slice(1);
   if (/^[rs]-[A-Za-z0-9-]+$/.test(h)) return openLink(h);
-  const tab = ['log', 'routines', 'library', 'history', 'seasons', 'progress'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'log';
+  const seasonsTab = on('seasons') || on('year') || on('holidays');
+  const sa = document.querySelector('.tabs a[href="#seasons"]'); if (sa) sa.hidden = !seasonsTab;
+  const tab = ['log', 'routines', 'library', 'history', 'progress', 'settings'].concat(seasonsTab ? ['seasons'] : []).includes(h) ? h : 'log';
   document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + tab ? 'page' : 'false'));
   if (tab !== currentTab) window.scrollTo(0, 0);
   $('fab').hidden = tab !== 'log';   // only on Log, so it never covers buttons elsewhere
   currentTab = tab;
-  $('pageTitle').textContent = T.titles[tab];
+  $('pageTitle').textContent = T.titles[tab] || 'Settings';
+  $('menuBtn').setAttribute('aria-pressed', tab === 'settings');
   render();
 }
 function render() {
   festiveSync();
   shareState();
-  if (currentTab === 'history') renderHistory();
+  if (currentTab === 'settings') renderSettings();
+  else if (currentTab === 'history') renderHistory();
   else if (currentTab === 'progress') renderProgress();
   else if (currentTab === 'seasons') renderSeasons();
   else if (currentTab === 'routines') renderRoutines();
@@ -458,17 +481,17 @@ function renderLog() {
   clearTimeout(LOG_LATER); LOG_LATER = null;
   const sets = todaySets();
   const groups = groupByExercise(sets);
-  view.innerHTML = themeHint() + liftsmasCard('top') + heroHtml(sets, groups) +
+  view.innerHTML = themeHint() + (on('holidays') ? liftsmasCard('top') : '') + heroHtml(sets, groups) +
     widgetCards('log') +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
     (todaysDays().length ? dayCard() : planCard()) +
     followCard() +
-    liftsmasCard('day') +
+    (on('holidays') ? liftsmasCard('day') : '') +
     cardioCard() +
     (groups.length ? groups.map(exCard).join('') + (following() ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
-    weeklyCard() +   // the week's bulletin and quests come after today's logging
-    questsCard() +
-    winsCard();
+    (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
+    (on('quests') ? questsCard() : '') +
+    (on('feed') ? winsCard() : '');
   loadWins();
   loadRecords();
   tickClock();
@@ -648,7 +671,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.themeHint) {
     prefs.themeHint = 1; savePrefs();
     const card = view.querySelector('.theme-hint'); if (card) card.remove();
-    if (b.dataset.themeHint === 'open') { openSettings(); const sk = inner.querySelector('.skins'); if (sk) sk.scrollIntoView({ block: 'start' }); }
+    if (b.dataset.themeHint === 'open') { openSettings(); const sk = view.querySelector('[aria-label="Theme"]'); if (sk) sk.scrollIntoView({ block: 'start' }); }
   }
   else if (b.dataset.libMus != null) { S.lib.mus = b.dataset.libMus || null; if (!S.lib.mus) { S.lib.eq = null; S.lib.mine = false; } S.libAll = false; drawLib(); }
   else if (b.dataset.libEq) { S.lib.eq = S.lib.eq === b.dataset.libEq ? null : b.dataset.libEq; S.libAll = false; drawLib(); }
@@ -1055,6 +1078,7 @@ function raiseBest(t) {
 // edit, a delete or a reload. Only the first of equal sets that day gets it. Holds and carries (no
 // reps) keep what was decided when they were logged.
 function prOf(s) {
+  if (!on('prs')) return false;
   if (s.reps == null) return !!s._pr;
   if (s._sync === 'gone' || !L.standsAsPr(s, S.bests, S.bestOn)) return false;
   const k = L.bestKey(s), w = Number(s.weight), at = String(s.logged_at || '');
@@ -1087,9 +1111,9 @@ function applyNewSet(t) {
   else raiseBest(t);
   const after = lbEqAll();
   t._crossed = L.MILESTONES.filter(m => before < m.lb && after >= m.lb).pop();
-  vibrate(t._pr || t._crossed ? [20, 40, 20] : 12);
+  vibrate((t._pr && on('prs')) || (t._crossed && on('fun')) ? [20, 40, 20] : 12);
   checkGoalWins();
-  checkQuestWins();
+  if (on('quests')) checkQuestWins();
   prefs.unit = t.unit;
   if (t.count_bodyweight) prefs.bodyweight = Number(t.bodyweight);
   savePrefs();
@@ -1099,10 +1123,10 @@ function afterLogToast(saved) {
   const list = Array.isArray(saved) ? saved : [saved];
   const first = list[0], n = list.length;
   const undo = { label: 'Undo', run: () => (n === 1 ? removeSet(first, true) : removeSets(list)) };
-  const crossed = list.map(x => x._crossed).filter(Boolean).pop();
+  const crossed = on('fun') && list.map(x => x._crossed).filter(Boolean).pop();
   const what = (n > 1 ? n + ' × ' : '') + setText(first);
   if (crossed) toast(T.clubToast + crossed.title, undo);
-  else if (list.some(x => x._pr)) toast(T.prToast + what + ' on ' + exName(first.exercise_id), undo);
+  else if (on('prs') && list.some(x => x._pr)) toast(T.prToast + what + ' on ' + exName(first.exercise_id), undo);
   else toast('Logged ' + what, undo);
 }
 // Deleting works the same way as logging: gone from the screen at once and into the outbox. A set
@@ -1517,12 +1541,12 @@ function updateLive() {
   if (probe.reps != null) {
     const prev = S.bests.get(L.bestKey(probe)), est = prev != null ? L.e1rm(prev, probe.reps) : null;
     const bar = L.prBar(probe, S.bests);   // the same rule as the crown: your best at this many reps or more
-    flag.innerHTML = live && bar.weight != null && L.isPr(probe, S.bests) ? '<div class="pr-flag">' + T.icons.pr + ' ' + esc(T.prFlag(bar.reps, L.fmtLoad(bar.weight) + ' ' + s.unit)) + '</div>' : '';
+    flag.innerHTML = on('prs') && live && bar.weight != null && L.isPr(probe, S.bests) ? '<div class="pr-flag">' + T.icons.pr + ' ' + esc(T.prFlag(bar.reps, L.fmtLoad(bar.weight) + ' ' + s.unit)) + '</div>' : '';
     if ($('bestLine')) $('bestLine').innerHTML = prev != null ? '<p class="hint-line">Best at ' + probe.reps + ' reps: <b>' + esc(L.fmtLoad(prev) + ' ' + s.unit) + '</b>' +
       (est ? ' · estimated 1-rep max ' + esc(L.fmtLoad(Math.round(est))) + ' ' + s.unit : '') + '</p>' : '';
   } else {
     const beats = TR.featsOf(probe).some(([m, u, v]) => { const p = S.feats.get(TR.featKey(LG.exId, m, u)); return p != null && v > p; });
-    flag.innerHTML = live && beats ? '<div class="pr-flag">' + T.icons.pr + ' A new best</div>' : '';
+    flag.innerHTML = on('prs') && live && beats ? '<div class="pr-flag">' + T.icons.pr + ' A new best</div>' : '';
     const line = TR.featLine(LG.exId, S.feats, TRO());
     if ($('bestLine')) $('bestLine').innerHTML = line ? '<p class="hint-line">Your bests: <b>' + esc(line) + '</b></p>' : '';
   }
@@ -3161,7 +3185,7 @@ function calendarCard() {
   const first = new Date(y, mo - 1, 1), daysIn = new Date(y, mo, 0).getDate();
   const logged = new Set(S.days.filter(d => d.sets > 0).map(d => d.performed_on));
   const cardio = new Set((S.cardio || []).map(r => r.performed_on));
-  const prs = new Set(L.crownPrs(S.bestRows).map(p => p.performed_on));   // a day with a PR goes gold
+  const prs = new Set(on('prs') ? L.crownPrs(S.bestRows).map(p => p.performed_on) : []);   // a day with a PR goes gold
   const cells = [];
   for (let i = 0; i < (first.getDay() + 6) % 7; i++) cells.push('<span></span>');   // weeks start on Monday
   for (let d = 1; d <= daysIn; d++) {
@@ -3390,9 +3414,9 @@ function renderProgress() {
     '<div class="row page-actions prog-head"><h2 style="font-size:28px">' + esc(T.titles.progress) + '</h2>' +
     '<div class="seg" role="group" aria-label="Period">' +
       [['all', 'All time'], ['year', 'Past year'], ['30', '30 days']].map(([k, l]) => '<button data-period="' + k + '" aria-pressed="' + (S.period === k) + '">' + l + '</button>').join('') + '</div></div>' +
-    (hasYearGoals() ? goalsCard() : '') +   // your vows up top once you have some; the empty prompt waits at the bottom
+    (on('year') && hasYearGoals() ? goalsCard() : '') +   // your vows up top once you have some; the empty prompt waits at the bottom
     '<div class="kpis">' +
-      kpi('Pounds moved', C.compact(lbEq) + ' lb', lbEq > 0 ? 'about ' + esc(L.fmtNum(cmp.times, cmp.times < 10 ? 1 : 0)) + ' × a ' + esc(cmp.thing) : 'nothing yet', w12.map(w => w.lb)) +
+      kpi('Pounds moved', C.compact(lbEq) + ' lb', lbEq > 0 ? (on('fun') ? 'about ' + esc(L.fmtNum(cmp.times, cmp.times < 10 ? 1 : 0)) + ' × a ' + esc(cmp.thing) : 'in this period') : 'nothing yet', w12.map(w => w.lb)) +
       kpi('Gym days', L.fmtNum(t.visits, 0), streakWeeks() ? T.icons.streak + ' ' + streakWeeks() + ' ' + T.streak : 'no streak going', w12.map(w => w.visits)) +
       kpi('Sets', L.fmtNum(t.sets, 0), t.visits ? Math.round(t.sets / t.visits) + ' a session' : '', w12.map(w => w.sets)) +
       kpi('Personal bests', L.fmtNum(prs, 0), 'set ' + (from ? 'in this period' : 'all time'), null) +
@@ -3405,14 +3429,14 @@ function renderProgress() {
     '<section class="card c-full" id="recordsBox"></section>' +
     '<section class="card c-side p-bests"><div class="card-head"><h3 class="card-title">Top lifts</h3><small class="muted">by estimated 1-rep max</small></div>' +
       '<input class="search" id="bestSearch" type="search" placeholder="Find a lift" value="' + esc(S.bestQuery) + '" aria-label="Find a lift"><div id="bestsBox"></div></section>' +
-    '<section class="card c-half clubs"><div class="card-head"><h3 class="card-title">' + esc(T.clubs) + '</h3><small class="muted">' + esc(T.clubsSub(ms.count)) + '</small></div>' +
+    (!on('fun') ? '' : '<section class="card c-half clubs"><div class="card-head"><h3 class="card-title">' + esc(T.clubs) + '</h3><small class="muted">' + esc(T.clubsSub(ms.count)) + '</small></div>' +
       candlesSVG(ms.count, ms.ratio, T.clubsLabel(ms.count, ms.next ? ms.next.title : 'top')) +
       (ms.next ? '<div class="row" style="font-size:14px;font-weight:700"><span>' + (ms.earned ? esc(ms.earned.title) : 'Start') + '</span><span>' + esc(ms.next.title) + '</span></div>' +
         '<div class="bar" style="margin-top:6px;--p:' + (ms.ratio * 100).toFixed(1) + '%"><i></i></div><p class="hint-line">' + esc(L.fmtNum(Math.ceil(ms.remaining), 0)) + ' lb to go</p>' : '<p><b>Every club unlocked.</b> Legend.</p>') +
       badgesHtml(earned.filter(a => !a.milestone).concat(earned.filter(a => a.milestone).slice(-4)).concat(nextClub ? [nextClub] : []).map(a =>
-        '<div class="badge' + (a.earned ? ' got' : '') + '" title="' + esc(T.ach[a.id] || a.desc) + '"><div class="medal">' + medal(a) + '</div>' + esc(T.achTitle[a.id] || a.title) + '</div>')) + '</section>' +
+        '<div class="badge' + (a.earned ? ' got' : '') + '" title="' + esc(T.ach[a.id] || a.desc) + '"><div class="medal">' + medal(a) + '</div>' + esc(T.achTitle[a.id] || a.title) + '</div>')) + '</section>') +
     bodyweightCard() +
-    (hasYearGoals() ? '' : goalsCard());
+    (!on('year') || hasYearGoals() ? '' : goalsCard());
   const input = $('bestSearch');
   input.addEventListener('input', () => { S.bestQuery = input.value; drawBests(); });
   drawBests();
@@ -3560,33 +3584,44 @@ function drawBests() {
 // ===========================================================================
 $('menuBtn').addEventListener('click', () => openSettings());
 // note: shown at the top, e.g. after signing in from an email link, with the password box ready.
+// Settings is a page of its own (#settings, from the menu button), not a tab.
 function openSettings(note) {
-  LG.mode = 'menu';
-  inner.innerHTML =
-    '<div class="sheet-head"><h2 id="sheetTitle">' + esc(me ? me.display_name : 'You') + '</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
-    '<div class="sheet-body">' +
-      (note ? '<div class="pr-flag" style="background:var(--accent-soft);color:var(--ink);animation:none">' + esc(note) + '</div>' : '') +
-      '<div class="field-label"><span>Default unit</span><span class="seg" role="group" aria-label="Default unit">' +
+  S.settingsNote = note || null;
+  if (sheet.open) sheet.close();
+  if (location.hash !== '#settings') history.pushState(null, '', '#settings');
+  route();
+}
+function renderSettings() {
+  const note = S.settingsNote; S.settingsNote = null;
+  const f = prefs.features, plain = FT.allOff(f), fun = FT.FEATURES.every(x => on(x.id));
+  const sw = (attr, id, pressed, name, blurb) => '<button type="button" class="skin widget-opt" ' + attr + '="' + id + '" aria-pressed="' + pressed + '">' +
+    '<span class="widget-switch" aria-hidden="true"><i></i></span><span><b>' + esc(name) + '</b><small>' + esc(blurb) + '</small></span></button>';
+  const card = (title, sub, body) => '<section class="card set-card"><div class="card-head"><h3 class="card-title">' + esc(title) + '</h3>' + (sub ? '<small class="muted">' + esc(sub) + '</small>' : '') + '</div>' + body + '</section>';
+  view.innerHTML =
+    '<div class="row page-actions"><h2 style="font-size:28px">' + esc(me ? me.display_name : 'You') + '</h2></div>' +
+    (note ? '<div class="pr-flag" style="background:var(--accent-soft);color:var(--ink);animation:none">' + esc(note) + '</div>' : '') +
+    '<div class="settings">' +
+    card('What you see', 'follows your account', '<div class="presets" role="group" aria-label="Presets">' +
+        '<button type="button" class="preset" data-preset="plain" aria-pressed="' + plain + '"><b>Just logging</b><small>Sets, routines, your calendar and progress. Nothing else.</small></button>' +
+        '<button type="button" class="preset" data-preset="fun" aria-pressed="' + fun + '"><b>The fun stuff</b><small>Everything: the crew, PRs, seasons, challenges and events.</small></button></div>' +
+      '<p class="hint-line">Or pick and choose. Switching something off only hides it for you; nothing is deleted.</p>' +
+      '<div class="skins widgets-list" role="group" aria-label="Features">' + FT.FEATURES.map(x => sw('data-feature', x.id, on(x.id), x.name, x.blurb)).join('') + '</div>') +
+    card('Theme', 'just for you, on this device', '<div class="skins" role="group" aria-label="Theme">' + ORDER.map(id => { const t = THEMES[id], c = swatch(id);
+        return '<button type="button" class="skin" data-skin="' + id + '" aria-pressed="' + (T.id === id) + '"><span class="skin-sw" style="background:' + c[0] + '"><i style="background:' + c[1] + '"></i><i style="background:' + c[2] + '"></i></span>' +
+          '<span><b>' + esc(t.name) + '</b><small>' + esc(t.blurb) + '</small></span></button>'; }).join('') + '</div>') +
+    card('Logging', '', '<div class="field-label"><span>Default unit</span><span class="seg" role="group" aria-label="Default unit">' +
         ['lb', 'kg'].map(u => '<button type="button" data-pref-unit="' + u + '" aria-pressed="' + (prefs.unit === u) + '">' + u + '</button>').join('') + '</span></div>' +
       '<p class="hint-line">Each set keeps its own unit, and lb and kg totals are never mixed. This is just where new exercises start.</p>' +
-      '<div class="field-label" style="margin-top:22px"><span>Crew feed</span><span class="seg" role="group" aria-label="Crew feed">' +
+      (on('feed') ? '<div class="field-label" style="margin-top:18px"><span>Crew feed</span><span class="seg" role="group" aria-label="Crew feed">' +
         [['compact', 'Compact'], ['full', 'Full']].map(([k, l]) => '<button type="button" data-pref-feed="' + k + '" aria-pressed="' + ((prefs.feed === 'full') === (k === 'full')) + '">' + l + '</button>').join('') + '</span></div>' +
-      '<p class="hint-line">Compact shows each workout as one line and a little grid; tap one to open it.</p>' +
-      '<div class="field-label" style="margin-top:22px"><span>Theme</span><small>just for you, on this device</small></div>' +
-      '<div class="skins" role="group" aria-label="Theme">' + ORDER.map(id => { const t = THEMES[id], c = swatch(id);
-        return '<button type="button" class="skin" data-skin="' + id + '" aria-pressed="' + (T.id === id) + '"><span class="skin-sw" style="background:' + c[0] + '"><i style="background:' + c[1] + '"></i><i style="background:' + c[2] + '"></i></span>' +
-          '<span><b>' + esc(t.name) + '</b><small>' + esc(t.blurb) + '</small></span></button>'; }).join('') + '</div>' +
-      '<div class="field-label" style="margin-top:22px"><span>Widgets</span><small>opt-in extras, on this device</small></div>' +
-      '<div class="skins widgets-list" role="group" aria-label="Widgets">' + WIDGETS.map(w =>
-        '<button type="button" class="skin widget-opt" data-widget-toggle="' + w.id + '" aria-pressed="' + widgetOn(w.id) + '">' +
-          '<span class="widget-switch" aria-hidden="true"><i></i></span><span><b>' + esc(w.name) + '</b><small>' + esc(w.blurb) + '</small></span></button>').join('') + '</div>' +
-      (store.demo ? '<p class="hint-line"><b>This is the demo.</b> Nothing is saved; reload to start over.</p>'
-        : '<div class="field-label" style="margin-top:22px"><span>Change password</span><small>12+ characters</small></div>' +
+        '<p class="hint-line">Compact shows each workout as one line and a little grid; tap one to open it.</p>' : '')) +
+    card('Widgets', 'opt-in extras, on this device', '<div class="skins widgets-list" role="group" aria-label="Widgets">' + WIDGETS.map(w => sw('data-widget-toggle', w.id, widgetOn(w.id), w.name, w.blurb)).join('') + '</div>') +
+    card('Account', '', (store.demo ? '<p class="hint-line"><b>This is the demo.</b> Nothing is saved; reload to start over.</p>'
+        : '<div class="field-label"><span>Change password</span><small>12+ characters</small></div>' +
           '<form id="pwForm"><input class="plain-input" id="newPw" type="password" autocomplete="new-password" minlength="12" required aria-label="New password">' +
           '<button class="btn block" style="margin-top:8px" type="submit">Change password</button><p class="warn" id="pwMsg" role="alert"></p></form>') +
-      '<button class="btn block" style="margin-top:18px" id="signOutBtn">' + (store.demo ? 'Leave the demo' : 'Sign out') + '</button>' +
+      '<button class="btn block" style="margin-top:18px" id="signOutBtn">' + (store.demo ? 'Leave the demo' : 'Sign out') + '</button>') +
     '</div>';
-  openSheet();
   const form = $('pwForm');
   if (form) form.addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -3599,23 +3634,24 @@ function openSettings(note) {
   });
   if (note && $('newPw')) setTimeout(() => $('newPw').focus(), 80);
 }
-inner.addEventListener('click', async e => {
+view.addEventListener('click', async e => {
+  if (currentTab !== 'settings') return;
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.preset) { await setFeatures(b.dataset.preset === 'plain' ? FT.loggerOnly() : {}); route(); return; }
+  if (b.dataset.feature) { await setFeatures({ ...prefs.features, [b.dataset.feature]: !on(b.dataset.feature) }); route(); return; }
   if (b.dataset.prefUnit) {
     prefs.unit = b.dataset.prefUnit; savePrefs();
-    inner.querySelectorAll('[data-pref-unit]').forEach(x => x.setAttribute('aria-pressed', x.dataset.prefUnit === prefs.unit));
+    view.querySelectorAll('[data-pref-unit]').forEach(x => x.setAttribute('aria-pressed', x.dataset.prefUnit === prefs.unit));
   }
   if (b.dataset.prefFeed) {
     prefs.feed = b.dataset.prefFeed === 'full' ? 'full' : undefined; savePrefs(); winFlip.clear();
-    inner.querySelectorAll('[data-pref-feed]').forEach(x => x.setAttribute('aria-pressed', (prefs.feed === 'full') === (x.dataset.prefFeed === 'full')));
-    render();
+    view.querySelectorAll('[data-pref-feed]').forEach(x => x.setAttribute('aria-pressed', (prefs.feed === 'full') === (x.dataset.prefFeed === 'full')));
   }
   if (b.dataset.skin) {
     prefs.theme = b.dataset.skin; savePrefs(); T = applyTheme(prefs.theme);
-    inner.querySelectorAll('[data-skin]').forEach(x => x.setAttribute('aria-pressed', x.dataset.skin === T.id));
-    if (currentTab) $('pageTitle').textContent = T.titles[currentTab];
-    render();
+    $('pageTitle').textContent = T.titles.settings || 'Settings';
+    const y = window.scrollY; render(); window.scrollTo(0, y);
   }
   if (b.dataset.widgetToggle) {
     const w = widgetById(b.dataset.widgetToggle);
@@ -3624,9 +3660,8 @@ inner.addEventListener('click', async e => {
     if (prefs.widgets[w.id] && !(prefs.widgetData && prefs.widgetData[w.id])) widgetCtx(w).save(w.start(widgetCtx(w)));
     savePrefs();
     b.setAttribute('aria-pressed', widgetOn(w.id));
-    render();
   }
-  if (b.id === 'signOutBtn') { sheet.close(); await store.signOut(); if (!store.demo) { S.recent = []; showSignIn(); } }
+  if (b.id === 'signOutBtn') { await store.signOut(); if (!store.demo) { S.recent = []; showSignIn(); } }
 });
 
 // ===========================================================================
@@ -4552,7 +4587,7 @@ function festiveSync() {
   // Over once its last day has passed, or once the database (not the copy on the phone) no longer has the run.
   const on = !!(f && f.to >= today() && (!S.fresh || !S.runs || S.runs.some(r => r.id === f.run)));
   if (f && !on && (f.to < today() || S.fresh)) festiveEnd();
-  const snow = on && f.snow;
+  const snow = on && f.snow && FT.isOn(prefs.features, 'holidays');
   if (snow !== (root.dataset.festive === 'snow')) {
     if (snow) { root.dataset.festive = 'snow'; if (!$('lxSnowfall')) document.body.insertAdjacentHTML('beforeend', '<div id="lxSnowfall" aria-hidden="true">' + lxLights() + '<div class="lx-flakes">' + '<i>❄</i>'.repeat(18) + '</div></div>'); }
     else { delete root.dataset.festive; const el = $('lxSnowfall'); if (el) el.remove(); }
@@ -4745,9 +4780,10 @@ function renderSeasons() {
       '<span class="sf-chev" aria-hidden="true">›</span></button></section>' +
     (packsOpen ? '<h3 class="section-title">' + esc(T.eventsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Back at the same time every year.</p><div class="season-grid">' + kinds('event') + '</div>' +
       '<h3 class="section-title">' + esc(T.seasonsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Start any time, at your own pace.</p><div class="season-grid">' + kinds('season') + '</div>' : '');
+  const sOn = on('seasons');
   view.innerHTML =
-    '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2><span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span></div>' +
-    yearHtml() +
+    '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2>' + (sOn ? '<span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span>' : '') + '</div>' +
+    (on('year') ? yearHtml() : '') + (!sOn ? '' :
     '<p class="hint-line seasons-about" style="margin-top:0">A season is a group lifting over the same dates. Everyone picks their own program, or none, and everything you log in between counts. Wrapped comes at the end.</p>' +
     group('Live now', mine.filter(x => phaseOf(x) === 'live')) +
     (invites.length ? '<h3 class="section-title">Join the crew</h3><div class="season-grid">' + invites.map(x => '<section class="card sbanner" style="--band:' + bannerOf(x) + '">' + bannerHtml(x) +
@@ -4756,7 +4792,7 @@ function renderSeasons() {
     group('Coming up', mine.filter(x => phaseOf(x) === 'upcoming')) +
     group('Finished', mine.filter(x => phaseOf(x) === 'done')) +
     (mine.length || invites.length ? '' : '<section class="card empty"><h2>No seasons yet.</h2><p class="muted">Start one with the crew for a week, a month or a training block. Everyone lifts their own way; the season keeps the feed and the Wrapped.</p><div class="actions"><button class="btn primary" data-new-season>+ New season</button></div></section>') +
-    '<div style="margin-top:22px">' + packs + '</div>';
+    '') + (on('holidays') ? '<div style="margin-top:22px">' + packs + '</div>' : '');
 }
 // One season: a group lifting over the same dates. Who's in and what they're on (a program, or
 // none), a side-by-side for anyone who happens to share a program, the season's own feed, and
@@ -5887,7 +5923,7 @@ function openRecap() {
         '<div><b>' + r.exIds.length + '</b><small>lift' + (r.exIds.length === 1 ? '' : 's') + '</small></div>' + (r.minutes ? '<div><b>' + r.minutes + '</b><small>minutes</small></div>' : '') + '</div>' +
       (diff != null ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' than your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>'
         : toMatch > 0 ? '<p class="hint-line">' + toMatch + ' more set' + (toMatch === 1 ? '' : 's') + ' to match your last session (' + esc(fmtDay(r.prev.performed_on, { month: 'short', day: 'numeric' })) + ').</p>' : '') +
-      (r.prs.length ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + (p.reps != null ? ' × ' + p.reps : '')) + '</div>').join('') + '</div>' : '') +
+      (r.prs.length && on('prs') ? '<div class="recap-prs">' + r.prs.map(p => '<div class="pr-flag" style="animation:none">' + T.icons.pr + ' ' + esc(exName(p.exercise_id)) + ' ' + esc(L.fmtLoad(Number(p.heaviest)) + ' ' + p.unit + (p.reps != null ? ' × ' + p.reps : '')) + '</div>').join('') + '</div>' : '') +
       '<div class="chips" style="margin-top:14px">' + r.exIds.map(id => '<span class="chip">' + esc(exName(id)) + '</span>').join('') + '</div>' +
       widgetRecaps() +
       '<button class="btn primary block big" id="recapFinish" style="margin-top:18px">' + esc(shareOn() ? (posted ? T.updateFeed : T.finishFeed) : T.finishPrivate) + '</button>' +

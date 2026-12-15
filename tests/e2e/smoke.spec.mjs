@@ -33,7 +33,7 @@ test('a first visit mentions the themes once; "Keep it plain" puts it away for g
 test('"See themes" opens the theme list, and picking one changes the look', async ({ page }) => {
   await openDemo(page, { prefs: {} });
   await page.getByRole('button', { name: 'See themes' }).click();
-  const king = page.locator('#sheet [data-skin="king"]');
+  const king = page.locator('#view [data-skin="king"]');
   await expect(king).toBeVisible();
   await king.click();
   await expect(page.locator('html')).toHaveAttribute('data-skin', 'king');

@@ -7,7 +7,7 @@
 const PLAIN = {
   brand: 'The Church of Iron', motto: 'SHOW UP · LIFT · WRITE IT DOWN', tagline: 'Log the set.',
   fonts: '', brandFont: 'var(--display)', headFont: 'var(--display)', brandWeight: 800, css: '',
-  titles: { log: 'Today', routines: 'Routines', library: 'Library', history: 'Calendar', seasons: 'Seasons', progress: 'Progress' },
+  titles: { log: 'Today', routines: 'Routines', library: 'Library', history: 'Calendar', seasons: 'Seasons', progress: 'Progress', settings: 'Settings' },
   tabs: { log: 'Log', routines: 'Routines', library: 'Library', history: 'Calendar', seasons: 'Seasons', progress: 'Progress' },
   helloBig: 'Big day.', helloSome: 'In session.', helloNone: 'Ready when you are.',
   restUp: 'Rest’s up. Next set!',

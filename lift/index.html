@@ -851,6 +851,15 @@
   .widget-switch i { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
   .widget-opt[aria-pressed="true"] .widget-switch { background: var(--accent); border-color: var(--accent); }
   .widget-opt[aria-pressed="true"] .widget-switch i { transform: translateX(18px); background: var(--accent-ink); }
+  /* Settings page (#settings): cards in a column; on a wide screen, two columns. */
+  .settings { display: grid; gap: 14px; }
+  .settings .set-card { margin: 0; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .preset { text-align: left; padding: 12px 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--card); color: var(--ink); font: inherit; cursor: pointer; }
+  .preset b { display: block; font-size: 16px; }
+  .preset small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .preset[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  @media (min-width: 960px) { .settings { grid-template-columns: 1fr 1fr; align-items: start; } .settings .set-card:first-child { grid-row: span 2; } }
   /* Kintoremon (lift/widgets/pet.js): a lizard, green in every theme (the theme's own green, softened
      into its card colour), with the theme's accent for crest and wings. */
   .pet-card { display: flex; gap: 14px; align-items: center; }

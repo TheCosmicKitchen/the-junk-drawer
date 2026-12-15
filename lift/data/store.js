@@ -35,6 +35,9 @@ export class SupaStore {
   async verifyTotp(factorId, code) { must(await this.sb.auth.mfa.challengeAndVerify({ factorId, code })); }
   async me() { return must(await this.sb.rpc('me'))[0] || null; }
   async updatePassword(password) { must(await this.sb.auth.updateUser({ password })); }
+  // Which extras are switched off (core/features.js), kept on the account itself: null when never set.
+  async features() { const u = must(await this.sb.auth.getUser()).user; return (u && u.user_metadata && u.user_metadata.lift_features) || null; }
+  async saveFeatures(f) { must(await this.sb.auth.updateUser({ data: { lift_features: f } })); }
 
   // ----- reads -----
   async all(build) {   // PostgREST returns at most 1000 rows per request
