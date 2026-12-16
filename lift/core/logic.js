@@ -207,10 +207,16 @@ const crownCache = new WeakMap();
 export function crownPrs(bestRows) {
   if (!bestRows) return [];
   if (crownCache.has(bestRows)) return crownCache.get(bestRows);
-  const bests = bestsMap(bestRows), bestOn = bestDaysMap(bestRows), byDay = new Map();
+  // Each lift's bests on their own: prBar only ever looks at one lift, and scanning every lift's bests
+  // for every best made this grow with the square of your history (half a second on a phone).
+  const byLift = new Map();
+  for (const r of bestRows) { let g = byLift.get(r.exercise_id); if (!g) byLift.set(r.exercise_id, g = []); g.push(r); }
+  const maps = new Map([...byLift].map(([id, rows]) => [id, { bests: bestsMap(rows), bestOn: bestDaysMap(rows) }]));
+  const byDay = new Map();
   const lb = x => x.weight * (x.unit === 'kg' ? 2.20462 : 1);
   for (const r of bestRows) {
     const s = { exercise_id: r.exercise_id, unit: r.unit, reps: r.reps, weight: Number(r.heaviest), performed_on: r.first_lifted_on };
+    const { bests, bestOn } = maps.get(r.exercise_id);
     if (!standsAsPr(s, bests, bestOn)) continue;
     const k = s.exercise_id + '|' + s.performed_on, cur = byDay.get(k);
     if (!cur || lb(s) > lb(cur)) byDay.set(k, s);
