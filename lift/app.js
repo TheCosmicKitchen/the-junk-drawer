@@ -923,6 +923,7 @@ function bumpDay(s, sign) {
   if (s.is_warmup === true) return;
   let d = S.days.find(x => x.performed_on === s.performed_on);
   if (!d) { d = { performed_on: s.performed_on, sets: 0, exercises: 0, volume_lb: 0, volume_kg: 0 }; S.days.push(d); S.days.sort((a, b) => b.performed_on.localeCompare(a.performed_on)); }
+  WEEKLY.days = null;   // the week totals change with it
   d.sets = Number(d.sets) + sign;
   d['volume_' + s.unit] = Number(d['volume_' + s.unit]) + sign * L.setVolume(s);
   const pool = S.dayCache.get(s.performed_on) || recentOn(s.performed_on);
@@ -3397,7 +3398,16 @@ async function toggleDay(day) {
 // a trend for any lift, your best lifts, the clubs, and bodyweight.
 const lbOf = d => L.lbEquivalent({ lb: Number(d.volume_lb) || 0, kg: Number(d.volume_kg) || 0 });
 const weekOf = iso => L.addDays(iso, -((L.parseDate(iso).getDay() + 6) % 7));   // Monday
+// Week totals, worked out again only when your days, the day or n change (Today asks for 104 weeks
+// on every draw, for the streak). Callers get copies, so changing one never touches the cache.
+const WEEKLY = { days: null, len: -1, key: '', out: new Map() };
 function weekly(n) {
+  const key = today() + '|' + weekOf(today());
+  if (WEEKLY.days !== S.days || WEEKLY.len !== S.days.length || WEEKLY.key !== key) { WEEKLY.days = S.days; WEEKLY.len = S.days.length; WEEKLY.key = key; WEEKLY.out.clear(); }
+  if (!WEEKLY.out.has(n)) WEEKLY.out.set(n, weeklyOf(n));
+  return WEEKLY.out.get(n).map(w => ({ ...w }));
+}
+function weeklyOf(n) {
   const start = L.addDays(weekOf(today()), -7 * (n - 1)), out = [];
   for (let i = 0; i < n; i++) out.push({ start: L.addDays(start, 7 * i), lb: 0, visits: 0, sets: 0 });
   for (const d of S.days) {
