@@ -17,6 +17,7 @@ import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
 import { pipAttrs } from './core/pips.js';
 import * as FT from './core/features.js';
+import { AVATARS, avatarOf } from './core/avatars.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -42,7 +43,7 @@ const S = {
   exercises: [], byId: new Map(), aliases: new Map(),
   recent: [],          // own sets from the last RECENT_DAYS days, newest first
   days: [],            // lift_days: one row per day ever
-  bests: new Map(), bestOn: new Map(), bestRows: [],
+  bests: new Map(), bestOn: new Map(), bestRows: [], avatars: new Map(),
   dayCache: new Map(), open: new Set(), historyLimit: 40,
   period: 'all', bestQuery: '',
 };
@@ -344,6 +345,7 @@ function applyData({ cat, recent, days, bests, routines, seasons, names, myId, w
   S.standings = S.standings || {};   // kept across refreshes: a season shows what you last saw while it refreshes
   S.seasonAt = {};
   S.names = new Map(names.map(n => [n.user_id, n.display_name]));
+  S.avatars = new Map(names.filter(n => n.avatar).map(n => [n.user_id, n.avatar]));
   S.myId = myId;
   S.exercises = cat.exercises.filter(e => e.kind !== 'cardio');
   S.activities = cat.exercises.filter(e => e.kind === 'cardio' && !e.deleted_at);
@@ -414,7 +416,16 @@ function route() {
   currentTab = tab;
   $('pageTitle').textContent = T.titles[tab] || 'Settings';
   $('menuBtn').setAttribute('aria-pressed', tab === 'settings');
+  meFace();
   render();
+}
+// Your avatar on the Settings button, in place of the person outline.
+function meFace() {
+  const btn = $('menuBtn'), e = S.myId ? avatarFor(S.myId) : null;
+  let span = btn.querySelector('.av-me');
+  if (e && !span) { span = document.createElement('span'); span.className = 'av-me'; span.setAttribute('aria-hidden', 'true'); btn.appendChild(span); }
+  if (span) span.textContent = e || '';
+  btn.classList.toggle('has-av', !!e);
 }
 function render() {
   festiveSync();
@@ -3620,6 +3631,9 @@ function renderSettings() {
         : '<div class="field-label"><span>Change password</span><small>12+ characters</small></div>' +
           '<form id="pwForm"><input class="plain-input" id="newPw" type="password" autocomplete="new-password" minlength="12" required aria-label="New password">' +
           '<button class="btn block" style="margin-top:8px" type="submit">Change password</button><p class="warn" id="pwMsg" role="alert"></p></form>') +
+      '<div class="field-label" style="margin-top:18px"><span>Your avatar</span><small>the crew sees it next to your name</small></div>' +
+      '<div class="avatars" role="group" aria-label="Avatar"><button type="button" class="av-pick none" data-avatar="" aria-pressed="' + !avatarFor(S.myId) + '" aria-label="No avatar, just initials">' + esc(initials(me ? me.display_name : '')) + '</button>' +
+        AVATARS.map(([k, e]) => '<button type="button" class="av-pick" data-avatar="' + k + '" aria-pressed="' + (S.avatars && S.avatars.get(S.myId) === k) + '" aria-label="' + k + '">' + e + '</button>').join('') + '</div>' +
       '<button class="btn block" style="margin-top:18px" id="signOutBtn">' + (store.demo ? 'Leave the demo' : 'Sign out') + '</button>') +
     '</div>';
   const form = $('pwForm');
@@ -3638,6 +3652,14 @@ view.addEventListener('click', async e => {
   if (currentTab !== 'settings') return;
   const b = e.target.closest('button');
   if (!b) return;
+  if (b.dataset.avatar !== undefined) {
+    const key = b.dataset.avatar || null, was = S.avatars.get(S.myId) || null;
+    if (key) S.avatars.set(S.myId, key); else S.avatars.delete(S.myId);
+    view.querySelectorAll('[data-avatar]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.avatar || null) === key));
+    meFace();
+    try { await store.setAvatar(key); } catch (x) { if (was) S.avatars.set(S.myId, was); else S.avatars.delete(S.myId); meFace(); toast(x.message); render(); }
+    return;
+  }
   if (b.dataset.preset) { await setFeatures(b.dataset.preset === 'plain' ? FT.loggerOnly() : {}); route(); return; }
   if (b.dataset.feature) { await setFeatures({ ...prefs.features, [b.dataset.feature]: !on(b.dataset.feature) }); route(); return; }
   if (b.dataset.prefUnit) {
@@ -4377,6 +4399,9 @@ function elapsedOf(sn) {
   return Math.min(1, Math.max(0, (L.daysBetween(sn.starts_on, today()) + 1) / total));
 }
 const initials = n => String(n || '?').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+// What goes in someone's circle: the avatar they picked (core/avatars.js), else their initials.
+const avatarFor = id => avatarOf(S.avatars && S.avatars.get(id));
+const face = (id, name) => { const e = avatarFor(id); return e ? '<span class="av-e">' + e + '</span>' : esc(initials(name)); };
 function goalsDone(sn) {
   const m = seasonM(sn);
   const list = goalsFor(sn, S.myId);
@@ -4851,7 +4876,7 @@ function renderSeasonPage(sn) {
   const ph = phaseOf(sn), people = seasonPeople(sn, st), weeks = seasonWeeks(sn);
   const card = p => {
     const me = p.user_id === S.myId;
-    return '<div class="sz-person"><div class="sz-who"><i style="background:' + p.color + '">' + esc(initials(p.display_name)) + '</i><b>' + esc(p.name) + '</b></div>' +
+    return '<div class="sz-person"><div class="sz-who"><i style="background:' + p.color + '">' + face(p.user_id, p.display_name) + '</i><b>' + esc(p.name) + '</b></div>' +
       '<p class="sz-prog">' + (p.prog ? 'on <b>' + esc(p.prog.program_name) + '</b>' : 'no program') + '</p>' +
       (me ? '<div class="sz-mine"><button class="linkbtn" data-season-prog="' + esc(sn.id) + '">' + (p.prog ? 'Change' : 'Pick a program') + '</button>' +
         (p.prog && progById(p.prog.program_id) ? '<button class="linkbtn" data-prog-use="' + esc(p.prog.program_id) + '">Put it in my week</button>' : '') + '</div>' : '') +
@@ -4952,7 +4977,7 @@ function seasonFeedCard(sn, st, people, opts) {
         for (const [d, x] of days) if (d >= from && d <= to && x.lifted.has(p.user_id)) { done++; lb += x.lifted.get(p.user_id); }
         const planned = p.prog ? p.prog.days_a_week || 0 : 0, segs = Math.max(planned, done);
         const label = planned ? done + ' of ' + planned + ' ' + p.prog.program_name + ' days' : done + ' day' + (done === 1 ? '' : 's') + ' lifted';
-        return '<div class="sf-row"><i class="sf-av" style="background:' + p.color + '">' + esc(initials(p.display_name)) + '</i><div class="sf-mid"><span><b>' + esc(p.name) + '</b> · ' + esc(label) + '</span>' +
+        return '<div class="sf-row"><i class="sf-av" style="background:' + p.color + '">' + face(p.user_id, p.display_name) + '</i><div class="sf-mid"><span><b>' + esc(p.name) + '</b> · ' + esc(label) + '</span>' +
           (segs ? '<span class="sf-segs" role="img" aria-label="' + esc(label) + '">' + Array.from({ length: segs }, (_, i) => '<i' + (i < done ? ' style="background:' + p.color + '"' : '') + '></i>').join('') + '</span>' : '') + '</div>' +
           '<span class="sf-lb"><b>' + C.compact(lb) + '</b><small>lb</small></span></div>';
       }).join('') + '</div>';
@@ -4981,7 +5006,7 @@ function seasonFeedCard(sn, st, people, opts) {
       const x = days.get(d), key = sn.id + '|' + d, open = feedOpen.has(key), mo = x.moments.map(m => m.text).join(' ');
       html += '<button class="sf-fold" data-feed-day="' + esc(key) + '" aria-expanded="' + open + '">' +
         '<span class="sf-date"><small>' + esc(fmtDay(d, { weekday: 'short' })) + '</small><b>' + esc(fmtDay(d, { day: 'numeric' })) + '</b></span>' +
-        '<span class="sf-fold-mid"><span class="sf-avs">' + [...x.lifted.keys()].map(id => '<i class="sf-av sm" style="background:' + color(id) + '">' + esc(initials((by.get(id) || {}).display_name)) + '</i>').join('') + '</span>' +
+        '<span class="sf-fold-mid"><span class="sf-avs">' + [...x.lifted.keys()].map(id => '<i class="sf-av sm" style="background:' + color(id) + '">' + face(id, (by.get(id) || {}).display_name) + '</i>').join('') + '</span>' +
           '<span>' + esc(summary(d) || 'No lifting') + '</span>' + (mo && !open ? '<small>' + esc(mo) + '</small>' : '') + '</span>' +
         '<span class="sf-chev" aria-hidden="true">›</span></button>' + (open ? '<div class="sf-open">' + body(d, x) + '</div>' : '');
     }
@@ -5114,7 +5139,7 @@ function renderWrapped(sn) {
     if (!planned) return 'Lifted on ' + p.visits + ' day' + (p.visits === 1 ? '' : 's') + '.';
     return p.visits >= planned ? 'Kept all ' + planned + ' ' + p.prog.program_name + ' days.' : p.visits + ' of ' + planned + ' ' + p.prog.program_name + ' days.';
   };
-  const pcard = p => '<div class="wr-card"><div class="sz-who"><i style="background:' + p.color + '">' + esc(initials(p.display_name)) + '</i><b>' + esc(p.name) + '</b></div>' +
+  const pcard = p => '<div class="wr-card"><div class="sz-who"><i style="background:' + p.color + '">' + face(p.user_id, p.display_name) + '</i><b>' + esc(p.name) + '</b></div>' +
     '<div class="wr-nums">' + num(p.visits, p.visits === 1 ? 'session' : 'sessions') + num(L.fmtNum(p.sets, 0), 'sets') + num(C.compact(p.lb), 'lb moved') + num(p.user_id === S.myId ? Math.max(myPrs, prs.filter(w => w.created_by === p.user_id).length) : prs.filter(w => w.created_by === p.user_id).length, 'new bests') + '</div>' +
     '<p class="wr-foot">' + esc(kept(p)) + '</p></div>';
   // Each person's top lift: the heaviest for its reps (estimated one-rep max).
@@ -5777,7 +5802,7 @@ function winList(wins, color, who, max) {
   const list = wins.filter(w => w.kind === 'session' || w.kind === 'cardio' || !sessions.has(w.created_by + '|' + w.performed_on)).slice(0, max || 25);
   const when = d => (dayLabel(d) === 'Today' ? 'Today' : d === L.addDays(today(), -1) ? 'Yesterday' : fmtDay(d, { weekday: 'short', month: 'short', day: 'numeric' }));
   const del = w => (w.created_by === S.myId ? '<button class="iconbtn sm" data-win-del="' + esc(w.id) + '" aria-label="Remove this from the feed">✕</button>' : '');
-  const whoTag = w => '<b><i style="background:' + color(w.created_by) + '"></i>' + esc(who(w.created_by)) + '</b>';
+  const whoTag = w => '<b>' + (avatarFor(w.created_by) ? '<span class="av-tag">' + avatarFor(w.created_by) + '</span>' : '<i style="background:' + color(w.created_by) + '"></i>') + esc(who(w.created_by)) + '</b>';
   const less = w => '<button class="iconbtn sm ws-less" data-win-fold="' + esc(w.id) + '" aria-expanded="true" aria-label="Show less">⌃</button>';
   return '<ol class="win-list">' + list.map(w => (w.kind === 'session' && !winOpen(w)
     ? '<li class="win-session ws-small">' + sessionSummaryHtml(w, folded.get(w.id) || [], whoTag(w), when(w.performed_on)) + '</li>'

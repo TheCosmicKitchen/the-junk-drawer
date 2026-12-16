@@ -851,6 +851,15 @@
   .widget-switch i { position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .2s, background .2s; }
   .widget-opt[aria-pressed="true"] .widget-switch { background: var(--accent); border-color: var(--accent); }
   .widget-opt[aria-pressed="true"] .widget-switch i { transform: translateX(18px); background: var(--accent-ink); }
+  /* Avatars (core/avatars.js): an emoji in the same circle as initials, a bigger one on Settings. */
+  .av-e { font-size: 1.35em; line-height: 1; font-weight: 400; }
+  .av-tag { margin-right: 2px; font-size: 1.1em; }
+  #menuBtn.has-av svg { display: none; }
+  .av-me { font-size: 20px; line-height: 1; }
+  .avatars { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; margin-top: 10px; }
+  .av-pick { aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--line); background: var(--chip); font-size: 22px; line-height: 1; cursor: pointer; padding: 0; }
+  .av-pick.none { font-size: 13px; font-weight: 700; color: var(--muted); font-family: inherit; }
+  .av-pick[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   /* Settings page (#settings): cards in a column; on a wide screen, two columns. */
   .settings { display: grid; gap: 14px; }
   .settings .set-card { margin: 0; }

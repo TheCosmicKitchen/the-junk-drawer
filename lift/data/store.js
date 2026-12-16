@@ -105,6 +105,7 @@ export class SupaStore {
   // ----- people -----
   async userId() { const s = await this.session(); return s && s.user.id; }
   async memberNames() { return must(await this.sb.rpc('member_names')); }
+  async setAvatar(key) { must(await this.sb.rpc('set_avatar', { key: key || '' })); }   // one of core/avatars.js, or none
 
   // ----- routines (lift_templates) -----
   // Returns your own routines plus everything the other person shares (the rules decide),
