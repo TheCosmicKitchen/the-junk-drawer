@@ -1,5 +1,8 @@
 /* The small design system everything plugs into (themes keep their own fonts, colours and ornaments).
    Type:    12 13 14 16 20 24 28 34 40 56 px, nothing in between.
+   Jobs:    card titles 20px in the theme's heading face; eyebrows 12px 700 capitals; body 16px;
+            lines, chips and links 14px (chips and links 600); captions 13px 400. Weights 400, 600, 700.
+            Cards have 16px of padding, so text lines up from card to card.
    Corners: 10px for controls, 18px (--radius) for cards and rows, a pill for chips.
    Buttons: four kinds, in two heights (44px, and 36px in dense lists).
      .btn.primary  the one next action on a screen

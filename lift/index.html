@@ -124,14 +124,15 @@
 
   /* ---------- cards & bits ---------- */
   .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-top: 14px; box-shadow: var(--lift); }
-  .hero { padding: 18px; }
-  .hero .date { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .hero { padding: 16px; }
+  .hero .date { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .hero h1 { font-size: 40px; font-weight: 800; margin-top: 4px; }
   /* No padding of its own: themes pad the hero to make room for their bands and skylines. */
   .hero.compact .date { font-size: 12px; }
   .hero-line { margin: 4px 0 0; font-size: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .hero-line b { color: var(--ink); font-weight: 700; }
   .hero.compact .counts, .hero.compact .sess-clock { margin-top: 4px; font-size: 14px; }
+  .hero.compact .sess-clock { font-weight: 600; }
   /* Compact: the clock and what it counts toward share one line. */
   .hero.compact .sess-clock, .hero.compact .counts { display: inline; }
   .hero.compact .sess-clock + .counts::before { content: " · "; }
@@ -139,7 +140,7 @@
   .hero.compact .finish-btn { margin-top: 10px; padding: 10px 14px; }
   .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
   .stat b { display: block; font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
-  .stat small { color: var(--muted); font-size: 13px; font-weight: 600; letter-spacing: .02em; }
+  .stat small { color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: .02em; }
   .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--chip); border-radius: 10px; padding: 5px 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; border: 0; }
   .chip.pr { background: var(--gold-soft); color: var(--gold); }
   .cd-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
@@ -150,10 +151,11 @@
   .cardio-pick .chip { min-height: 38px; padding: 6px 12px; cursor: pointer; }
   .chip.dup { background: var(--accent); color: var(--accent-ink); min-width: 44px; justify-content: center; cursor: pointer; }
   .chip.warm { opacity: .6; }
-  .chip small { font-weight: 500; color: var(--muted); }
+  .chip small { font-weight: 400; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .ex-card h3 { font-size: 20px; }
+  .ex-card .row > .num { font-size: 14px; }   /* the lift's volume, the same size as its set chips */
   .ex-card .actions { display: flex; gap: 8px; margin-top: 12px; }
   .btn { border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 10px 14px; font-weight: 700; transition: background .15s, border-color .15s, transform .1s; }
   .btn:active { transform: scale(.98); }
@@ -227,7 +229,7 @@
   .add-tile b { font-size: 16px; color: var(--accent); }
   .add-tile small { color: var(--muted); font-size: 13px; }
   .add-tile:hover { border-color: var(--accent); }
-  .rest-card { padding: 10px 14px; }
+  .rest-card { padding: 12px 16px; }
   /* Supersets: a bracket down the left of paired steps, labelled A1, A2… */
   .item.ss, .step-row.ss { box-shadow: inset 3px 0 0 var(--accent); }
   .item.ss:not(.ss-first) { margin-top: -4px; border-top-left-radius: 6px; border-top-right-radius: 6px; }
@@ -357,7 +359,7 @@
   .ms button { border: 0; background: transparent; width: 34px; height: 38px; font-size: 20px; font-weight: 600; }
   .ms input { width: 52px; height: 38px; border: 0; background: transparent; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
   .mini-seg button { padding: 7px 9px; font-size: 13px; }
-  .plan-card h2 { font-size: 24px; margin: 2px 0 0; }
+  .plan-card h2 { font-size: 20px; margin: 2px 0 0; }
   .plan-card .linkbtn { padding: 0; font-size: inherit; }
   .plan-row { padding: 10px 0; border-top: 1px solid var(--line); }
   .plan-row:first-child { border-top: 0; }
@@ -371,7 +373,7 @@
   .chunk { margin-top: 14px; }
   .chunk h3 { margin: 0; font-size: 16px; }
   .counts { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
-  .counts .linkbtn { padding: 0; font-size: 14px; color: var(--accent); font-weight: 700; }
+  .counts .linkbtn { padding: 0; font-size: 14px; color: var(--accent); font-weight: 600; }
   .flash { animation: flash 2.4s ease-out; }
   @keyframes flash { 0%, 30% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
   .starter-btn { margin-top: 12px; }
@@ -508,15 +510,15 @@
   .good-tag { font-size: 12px; font-weight: 700; color: var(--good); }
   .linkish { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
   .rest-pick { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-  .rest-pick span { color: var(--muted); font-size: 14px; font-weight: 700; margin-right: 2px; }
+  .rest-pick span { color: var(--muted); font-size: 14px; font-weight: 600; margin-right: 2px; }
   .rest-pick button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: 700 14px/1 var(--body); }
   .rest-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .rest-pick button:active { transform: scale(.96); }
   .next-pick { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
-  .next-pick span { color: var(--muted); font-size: 14px; font-weight: 700; margin-right: 2px; }
-  .next-pick button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: 700 14px/1 var(--body); min-height: 36px; }
+  .next-pick span { color: var(--muted); font-size: 14px; font-weight: 600; margin-right: 2px; }
+  .next-pick button { border: 0; background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: 600 14px/1 var(--body); min-height: 36px; }   /* a chip, like the set chips */
   .next-pick button:active { transform: scale(.96); }
-  .next-card { padding: 10px 14px; }
+  .next-card { padding: 12px 16px; }
   .next-card .next-pick { margin: 0; }
   .up-next { font-weight: 700; color: var(--accent); }
   dialog .rest-bar { bottom: calc(16px + env(safe-area-inset-bottom)); }
@@ -681,8 +683,8 @@
   .elapsed { --bar-h: 6px; --bar-track: rgba(255,255,255,.25); --bar-fill: #fff; margin-top: 12px; }
   .sb-body { padding: 14px 16px 16px; }
   .sb-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .sb-stats b { display: block; font-family: var(--display); font-size: 28px; font-weight: 800; line-height: 1.05; }
-  .sb-stats small { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .sb-stats b { display: block; font-family: var(--display); font-size: 28px; font-weight: 700; line-height: 1.05; }
+  .sb-stats small { color: var(--muted); font-size: 13px; font-weight: 400; }
   .sbanner .actions { margin-top: 12px; }
   .sbanner.big { margin-top: 10px; }
   /* Your Year (year.js): the year's level at the top of Seasons, its chapters beside or under it. */
@@ -823,7 +825,7 @@
   .ws-badge small { font-weight: 500; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ws-badge.new { box-shadow: 0 0 0 2px var(--gold); }
   .ws-foot { margin-top: 8px; font-size: 12px; color: var(--muted); }
-  .wins .linkbtn { padding: 0; color: var(--muted); font-size: 13px; }
+  .wins .linkbtn { padding: 0; color: var(--muted); font-size: 14px; }
   .recap-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
   .recap-grid div { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 8px; text-align: center; }
   .recap-grid b { display: block; font-family: var(--display); font-size: 28px; font-weight: 800; line-height: 1.05; }
@@ -837,7 +839,7 @@
   .brand-logo { display: flex; flex: none; }
   .card-title, .section-title, .page-title, .sheet-head h2, .hero h1, .sbanner .band h1, .sbanner .band h2 { font-family: var(--headfont); letter-spacing: .02em; }
   /* Names (pages, routines, days) are set in the theme's heading face too; the condensed face is kept for numbers. */
-  .page-actions h2, .follow h2, .plan-card h2, .card.routine h3, .cal-day h3, .sf-day h4, .month { font-family: var(--headfont); letter-spacing: .02em; }
+  .page-actions h2, .follow h2, .plan-card h2, .ex-card h3, .card.routine h3, .cal-day h3, .sf-day h4, .month { font-family: var(--headfont); letter-spacing: .02em; }
   .card-title { font-size: 20px; }
   .section-title { font-size: 14px; }
   .card-head small.muted { display: block; font-size: 13px; }

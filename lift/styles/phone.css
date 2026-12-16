@@ -26,7 +26,7 @@
 
 /* ---------- Liftsmas, folded ---------- */
 .lx-small { padding: 0; display: flex; align-items: center; gap: 8px; }
-.lx-small .lx-sum { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: inherit; }
+.lx-small .lx-sum { flex: 1; display: flex; align-items: center; gap: 12px; padding: 12px 16px; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: inherit; }
 .lx-small .lx-sum:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
 .lx-sum-mid { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .lx-sum-mid b { font-size: 16px; line-height: 1.2; }
