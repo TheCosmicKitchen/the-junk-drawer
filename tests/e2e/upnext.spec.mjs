@@ -30,3 +30,20 @@ test('the picker starts with how you usually open; after a lift, what usually fo
   await expect(page.locator('#exResults [data-pick]').first()).toContainText('usually next');
   expect(errors).toEqual([]);
 });
+
+test('initials find a lift, and the muscle chips lead with what you likely train next', async ({ page }) => {
+  const errors = await openDemo(page);
+  await openPicker(page);
+  await page.locator('#exSearch').fill('bp');
+  await expect(page.locator('#exResults [data-pick]').first()).toContainText('Bench Press');
+
+  await page.locator('#exSearch').fill('');
+  // Likely muscles come right after "All", outlined; tapping one lists that muscle's lifts.
+  const chips = page.locator('#pkFilters [data-pk-mus]');
+  await expect(chips.nth(1)).toHaveClass(/likely/);
+  const label = await chips.nth(1).innerText();
+  await chips.nth(1).click();
+  await expect(chips.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#resTitle')).toContainText(label);
+  expect(errors).toEqual([]);
+});

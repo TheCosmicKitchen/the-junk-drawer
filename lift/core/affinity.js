@@ -45,14 +45,16 @@ export function buildAffinity(sets, today) {
 
 // done: today's lifts in the order you started them. Returns up to `limit` exercise ids, best first.
 // opts.today ('YYYY-MM-DD') picks the weekday for a day with nothing done yet; opts.skip drops ids.
-export function suggestNext(aff, done, opts = {}) {
-  const limit = opts.limit ?? 3, skip = new Set([...(done || []), ...(opts.skip || [])]);
+// How likely each lift is to come next, as a Map id -> score (higher is likelier). opts.minDays
+// overrides MIN_DAYS (muscles can use thinner evidence than exact lifts).
+export function scoreNext(aff, done, opts = {}) {
+  const skip = new Set([...(done || []), ...(opts.skip || [])]), min = opts.minDays ?? MIN_DAYS;
   const score = new Map();
   const add = (m, key, k) => {
     const inner = m.get(key); if (!inner) return;
-    for (const [b, c] of inner) if (c.days >= MIN_DAYS && !skip.has(b)) score.set(b, (score.get(b) || 0) + c.w * k);
+    for (const [b, c] of inner) if (c.days >= min && !skip.has(b)) score.set(b, (score.get(b) || 0) + c.w * k);
   };
-  if (!aff) return [];
+  if (!aff) return score;
   if (done && done.length) {
     // What usually follows the lift you just did counts most; what goes with the rest of today helps.
     add(aff.next, done[done.length - 1], 3);
@@ -61,5 +63,22 @@ export function suggestNext(aff, done, opts = {}) {
     add(aff.first, 'any', 1);
     if (opts.today) add(aff.first, new Date(opts.today + 'T00:00:00Z').getUTCDay(), 2);
   }
-  return [...score].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, limit).map(x => x[0]);
+  return score;
+}
+
+export function suggestNext(aff, done, opts = {}) {
+  const limit = opts.limit ?? 3;
+  return [...scoreNext(aff, done, opts)].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, limit).map(x => x[0]);
+}
+
+// The muscle groups you're likeliest to train next, best first. muscleOf(id) gives a lift's group;
+// groups already trained today drop down the list rather than out of it.
+export function suggestMuscles(aff, done, muscleOf, opts = {}) {
+  const by = new Map();
+  for (const [id, s] of scoreNext(aff, done, { ...opts, minDays: opts.minDays ?? 1 })) {
+    const m = muscleOf(id); if (m) by.set(m, (by.get(m) || 0) + s);
+  }
+  const doneMus = new Set((done || []).map(muscleOf));
+  return [...by].sort((a, b) => (doneMus.has(a[0]) - doneMus.has(b[0])) || b[1] - a[1] || String(a[0]).localeCompare(String(b[0])))
+    .slice(0, opts.limit ?? 3).map(x => x[0]);
 }

@@ -319,6 +319,8 @@ export function searchExercises(query, exercises, aliasesById, recentIds = []) {
   const live = exercises.filter(e => !e.deleted_at);
   if (!q) return recentIds.map(id => live.find(e => e.id === id)).filter(Boolean);
   const words = q.split(' '), compact = q.replace(/[^a-z0-9]/g, '');
+  // Initials: "tp" is Tricep Pushdown, "dbp" Dumbbell Bench Press. One short word of letters only.
+  const inits = /^[a-z]{2,4}$/.test(q) ? q : null;
   const scored = [];
   for (const e of live) {
     const names = [e.name, ...(aliasesById.get(e.id) || [])].map(norm);
@@ -328,7 +330,8 @@ export function searchExercises(query, exercises, aliasesById, recentIds = []) {
       if (words.every(w => n.includes(w))) {
         s = 1;
         if (n === q) s = 100; else if (n.startsWith(q)) s = 50; else if (n.split(/[^a-z0-9]+/).some(t => t.startsWith(words[0]))) s = 20;
-      } else if (compact.length >= 4 && n.replace(/[^a-z0-9]/g, '').includes(compact)) s = 10;   // "latpulldown", "pull down"
+      } else if (inits && initialsOf(n).startsWith(inits)) s = initialsOf(n) === inits ? 25 : 12;   // "tp", "dbp"
+      else if (compact.length >= 4 && n.replace(/[^a-z0-9]/g, '').includes(compact)) s = 10;   // "latpulldown", "pull down"
       else {
         // A letter wrong, missing, extra or swapped: each word close to a word of the name. Below
         // any exact match, fewer typos first.
@@ -351,6 +354,8 @@ export function searchExercises(query, exercises, aliasesById, recentIds = []) {
   }
   return scored.sort((a, b) => b.s - a.s).slice(0, 40).map(x => x.e);
 }
+// "Tricep Pushdown" -> "tp". Words split on spaces and punctuation; a hyphen starts a word too.
+const initialsOf = n => n.split(/[^a-z0-9]+/).filter(Boolean).map(w => w[0]).join('');
 // How many typos a typed word is from the nearest word of a name (or from the start of one, for a
 // word still being typed), or null if none is close. Short words must be exact: "row" isn't "bow".
 function nearWord(w, toks) {

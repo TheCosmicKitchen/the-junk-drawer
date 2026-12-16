@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAffinity, suggestNext } from '../../lift/core/affinity.js';
+import { buildAffinity, suggestNext, suggestMuscles } from '../../lift/core/affinity.js';
 
 // A day of lifts in order: one set each, a minute apart.
 const day = (d, ids) => ids.map((id, i) => ({ exercise_id: id, performed_on: d, logged_at: d + 'T10:0' + i + ':00Z' }));
@@ -48,4 +48,18 @@ test('leaves out today, done lifts and skipped ids, and handles no history', () 
   assert.deepEqual(suggestNext(aff, ['bench', 'row']), ['curl']);
   assert.deepEqual(suggestNext(buildAffinity([], TODAY), ['bench']), []);
   assert.deepEqual(suggestNext(null, []), []);
+});
+
+test('suggests the muscle you usually train next, and moves today\'s muscles down', () => {
+  const mus = { squat: 'legs', rdl: 'posterior', calf: 'calves', lunge: 'legs', bench: 'chest', row: 'back', fly: 'chest' };
+  const sets = [
+    ...day('2026-12-14', ['squat', 'rdl', 'calf']),
+    ...day('2026-12-09', ['squat', 'lunge', 'rdl']),
+    ...day('2026-12-07', ['bench', 'row', 'fly']),
+  ];
+  const aff = buildAffinity(sets, TODAY);
+  const m = suggestMuscles(aff, ['squat'], id => mus[id]);
+  assert.equal(m[0], 'posterior');
+  assert.ok(m.indexOf('legs') === -1 || m.indexOf('legs') > m.indexOf('posterior'));
+  assert.deepEqual(suggestMuscles(aff, ['bench'], id => mus[id]).slice(0, 1), ['back'], 'one day is enough for a muscle');
 });
