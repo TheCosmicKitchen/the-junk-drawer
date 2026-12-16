@@ -48,6 +48,8 @@ test('opening a lift fills in last time straight away, and logging puts the set 
   await expect(page.locator('#sheet')).not.toHaveAttribute('open', '');
   await expect(page.locator('#view .hero')).toContainText('600');   // 200 × 3 lb moved today
   await expect(page.locator('#view')).toContainText('Bench Press');
+  // The rest timer is switched off for now: no rest row under the logger or on today.
+  await expect(page.locator('.rest-pick, .rest-card')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
