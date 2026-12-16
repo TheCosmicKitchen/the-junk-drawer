@@ -77,9 +77,9 @@ test('settings: in kg, a lift you have never done starts in kg, and the choice s
   await page.locator('#sheet [data-close]').first().click();
 
   await page.locator('#menuBtn').click();
-  await page.locator('#sheet [data-pref-unit="kg"]').click();
-  await expect(page.locator('#sheet [data-pref-unit="kg"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#sheet [data-close]').first().click();
+  await page.locator('#view [data-pref-unit="kg"]').click();
+  await expect(page.locator('#view [data-pref-unit="kg"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.tabs a[href="#log"]').click();
   await openFresh();
   await expect(page.locator('#sheet [data-unit="kg"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#sheet [data-close]').first().click();

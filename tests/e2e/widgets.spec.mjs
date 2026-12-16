@@ -4,10 +4,14 @@ import { test, expect } from '@playwright/test';
 import { openDemo, openPicker } from './helpers.mjs';
 
 const petCard = page => page.locator('#view .pet-card');
-const petSwitch = page => page.locator('#sheet [data-widget-toggle="pet"]');
+const petSwitch = page => page.locator('#view [data-widget-toggle="pet"]');
 async function settings(page) {
   await page.locator('#menuBtn').click();
   await expect(petSwitch(page)).toBeVisible();
+}
+async function leaveSettings(page) {
+  await page.locator('.tabs a[href="#log"]').click();
+  await expect(page.locator('#view .settings')).toHaveCount(0);
 }
 async function closeSheet(page) {
   await page.locator('#sheet [data-close]').first().click();
@@ -22,7 +26,7 @@ test('widgets are off until switched on; Kintoremon hatches from a few sets, kee
   await expect(petSwitch(page)).toHaveAttribute('aria-pressed', 'false');
   await petSwitch(page).click();
   await expect(petSwitch(page)).toHaveAttribute('aria-pressed', 'true');
-  await closeSheet(page);
+  await leaveSettings(page);
   await expect(petCard(page)).toContainText('Iggy');
   await expect(petCard(page)).toContainText('Egg');
   await expect(petCard(page).locator('svg')).toHaveAttribute('aria-label', /Iggy, egg/);
@@ -60,11 +64,11 @@ test('widgets are off until switched on; Kintoremon hatches from a few sets, kee
   // Off hides it; on again brings the same pet back.
   await settings(page);
   await petSwitch(page).click();
-  await closeSheet(page);
+  await leaveSettings(page);
   await expect(petCard(page)).toHaveCount(0);
   await settings(page);
   await petSwitch(page).click();
-  await closeSheet(page);
+  await leaveSettings(page);
   await expect(petCard(page).locator('#petName')).toHaveText('Gains');
   expect(errors).toEqual([]);
 });

@@ -97,6 +97,8 @@ export class DemoStore {
   async signOut() { location.search = ''; }
   async aal() { return { currentLevel: 'aal2', nextLevel: 'aal2' }; }
   async updatePassword() {}
+  async features() { return null; }   // the demo keeps them on the device only
+  async saveFeatures() {}
   async me() { return { display_name: 'Demo lifter', is_admin: true, mfa_required: false, mfa_ok: true }; }
   async catalog() { return { exercises: structuredClone(this.exercises), aliases: structuredClone(this.aliases) }; }
   async setsSince(date) { return this.live().filter(s => s.performed_on >= date).sort(byNewest).map(clone); }

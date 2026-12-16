@@ -38,8 +38,8 @@ test('a workout starts as one line with a grid of its sets; a tap opens it, and 
   await expect(feed.locator('.win-session').first()).toHaveClass(/ws-small/);
   // Settings → Crew feed → Full: every workout opens, and it sticks.
   await page.locator('#menuBtn').click();
-  await page.locator('#sheet [data-pref-feed="full"]').click();
-  await page.locator('#sheet [data-close]').first().click();
+  await page.locator('#view [data-pref-feed="full"]').click();
+  await page.locator('.tabs a[href="#log"]').click();
   await expect(feed.locator('.ws-small')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#view #winsBox .win-session').first().locator('.ws-lifts')).toBeVisible();
