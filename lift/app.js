@@ -498,7 +498,7 @@ function renderLog() {
     followCard() +
     (on('holidays') ? liftsmasCard('day') : '') +
     cardioCard() +
-    (groups.length ? groups.map(exCard).join('') + (following() ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
+    (groups.length ? groups.map(exCard).join('') + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
     (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
     (on('quests') ? questsCard() : '') +
@@ -2424,10 +2424,10 @@ function itemRow(it, last) {
           : it.load_mode === 'fixed' ? bigStep('Weight (' + it.unit + ')', 'load_value', L.fmtLoad(it.load_value), true) : '') +
         '<p class="hint-line" data-pct-hint>' + esc(ruleHint(it)) + '</p>' +
         '<input class="plain-input step-note" data-note-for="' + esc(it.id) + '" maxlength="200" placeholder="Note for this step (optional)" value="' + esc(it.note || '') + '" aria-label="Note for this step">' +
-        '<div class="field-label"><span>Rest between sets</span><small>starts by itself after each set</small></div>' +
+        (!REST_ON ? '' : '<div class="field-label"><span>Rest between sets</span><small>starts by itself after each set</small></div>' +
         '<div class="seg seg-wrap" role="group" aria-label="Rest between sets">' + [[null, 'Off'], [60, '1:00'], [90, '1:30'], [120, '2:00'], [180, '3:00'], [240, '4:00']].map(([v, l]) =>
           '<button type="button" data-rest-set="' + (v || '') + '" aria-pressed="' + ((it.rest_s || null) === v) + '">' + l + '</button>').join('') +
-          (it.rest_s && ![60, 90, 120, 180, 240].includes(Number(it.rest_s)) ? '<button type="button" aria-pressed="true" disabled>' + restLabel(Number(it.rest_s)) + '</button>' : '') + '</div>' +
+          (it.rest_s && ![60, 90, 120, 180, 240].includes(Number(it.rest_s)) ? '<button type="button" aria-pressed="true" disabled>' + restLabel(Number(it.rest_s)) + '</button>' : '') + '</div>') +
         '<div class="item-actions"><button type="button" data-swap>⇄ Swap</button>' +
           (last ? '' : '<button type="button" data-pair aria-pressed="' + !!it.with_next + '">' + (it.with_next ? '✓ Superset with next' : '⇅ Superset with next') + '</button>') +
           '<button type="button" data-dup>⧉ Duplicate</button><button type="button" class="danger" data-remove-item="' + esc(it.id) + '">✕ Remove</button></div>' +
@@ -4338,12 +4338,17 @@ function cardioCard() {
 // ===========================================================================
 // Rest timer: starts after you log, counts down, buzzes when it's time.
 // ===========================================================================
+// Switched off for now: the logging screen is cleaner without it. All the code stays so it can come
+// back, for example from a radial tool menu. With REST_ON false there's no rest row under the logger
+// or on Today, no rest setting in the routine editor, and a routine step's rest never starts by
+// itself. A step's saved rest_s is kept (and still counts in the workout time estimate).
+const REST_ON = false;
 const REST = { end: 0, timer: null, el: null };
 // Rest is never started for you: a row of times under the logger (and on a routine you're following)
 // starts it when you tap one. The last one you picked is marked, as a reminder, nothing more.
 const REST_TIMES = [60, 90, 120, 180];
 const restLabel = sec => Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
-const restRow = () => '<div class="rest-pick" role="group" aria-label="Start a rest timer"><span>⏱ Rest</span>' +
+const restRow = () => !REST_ON ? '' : '<div class="rest-pick" role="group" aria-label="Start a rest timer"><span>⏱ Rest</span>' +
   REST_TIMES.map(t => '<button type="button" data-rest-pick="' + t + '" aria-pressed="' + (prefs.restSec === t) + '">' + restLabel(t) + '</button>').join('') + '</div>';
 function pickRest(b) {
   const sec = Number(b.dataset.restPick);
@@ -4381,7 +4386,7 @@ function stopRest() { clearInterval(REST.timer); if (REST.el) REST.el.hidden = t
 // Steps without a rest time leave it to you. Returns whether a timer started.
 function restAfterStep(it) {
   const f = following();
-  if (!it || !(Number(it.rest_s) > 0) || !f || !nextItemOf(f.items)) return false;
+  if (!REST_ON || !it || !(Number(it.rest_s) > 0) || !f || !nextItemOf(f.items)) return false;
   // In a superset you go straight to the partner lift; the rest comes after the last one in the run.
   if (it.with_next) return false;
   startRest(Number(it.rest_s));
