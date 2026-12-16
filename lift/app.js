@@ -1279,8 +1279,17 @@ function openPicker(title, onPick, multi) {
   const input = $('exSearch');
   // Search after a short pause in typing, not on every key. If a lift was picked in that pause the
   // picker is gone by now (the sheet is the logger): nothing to redraw.
-  let typing;
-  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (!input.isConnected) return; LG.pkAll = false; drawResults(input.value); }, 120); });
+  let typing = null, held = false, touching = false;
+  const redraw = () => { typing = null; if (!input.isConnected || LG.mode !== 'pick') return; LG.pkAll = false; drawResults(input.value); };
+  // The results wait for a pause in typing, and never change under a finger: a search landing just as
+  // you tap would swap the row you were aiming at for another lift. While a finger is on the list the
+  // redraw is held, and it happens after you let go (unless you picked a lift, which closes the list).
+  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (touching) { held = true; typing = null; } else redraw(); }, 120); });
+  const results = $('exResults');
+  results.addEventListener('pointerdown', () => { touching = true; if (typing) { clearTimeout(typing); typing = null; held = true; } });
+  const letGo = () => { touching = false; if (held) { held = false; setTimeout(redraw, 250); } };
+  results.addEventListener('pointerup', letGo);
+  results.addEventListener('pointercancel', letGo);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { clearTimeout(typing); drawResults(input.value); const first = $('exResults').querySelector('button'); if (first) { e.preventDefault(); first.click(); } }
   });
