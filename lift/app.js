@@ -18,6 +18,7 @@ import * as Y from './core/year.js';
 import { pipAttrs } from './core/pips.js';
 import * as FT from './core/features.js';
 import { AVATARS, avatarOf } from './core/avatars.js';
+import * as AF from './core/affinity.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -117,6 +118,32 @@ const todaySets = () => {
 };
 const recentOf = exId => recentBy().byEx.get(exId) || [];
 const recentOn = day => recentBy().byDay.get(day) || [];
+// Lifts you usually do next, learned from your own recent days (core/affinity.js). Rebuilt when your
+// sets change or the day turns over. None while you follow a routine: the routine says what's next.
+const affinityOf = memoOn(() => S.recent, () => ({}));
+function affNow() {
+  const box = affinityOf(), t = today();
+  if (box.day !== t) { box.day = t; box.aff = AF.buildAffinity(S.recent, t); }
+  return { aff: box.aff, t, done: groupByExercise(todaySets()).map(g => g.exercise_id) };
+}
+function upNext(limit = 3) {
+  if (following() || !S.recent) return [];
+  const { aff, t, done } = affNow();
+  return AF.suggestNext(aff, done, { limit: limit + 2, today: t })
+    .filter(id => { const e = S.byId.get(id); return e && !e.deleted_at; }).slice(0, limit);
+}
+// The muscle groups you'll likely train next, for the picker's muscle chips (logging only).
+function upNextMuscles() {
+  if (following() || !S.recent || LG.pickFor || LG.multi) return [];
+  const { aff, t, done } = affNow();
+  return AF.suggestMuscles(aff, done, id => LIB.muscleKeyOf(S.byId.get(id)), { today: t });
+}
+// How likely each lift is to come next (id -> score), to order a muscle's lifts in the picker.
+function nextScores() {
+  if (following() || !S.recent) return new Map();
+  const { aff, t, done } = affNow();
+  return AF.scoreNext(aff, done, { today: t, minDays: 1 });
+}
 // What you're following, worked out once per tap or draw: a render asks for it dozens of times (once
 // per step), and nothing it depends on changes in the middle of one.
 const FOLLOW = {};
@@ -499,6 +526,7 @@ function renderLog() {
     (on('holidays') ? liftsmasCard('day') : '') +
     cardioCard() +
     (groups.length ? groups.map(exCard).join('') + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
+    (groups.length ? nextCard() : '') +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
     (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
     (on('quests') ? questsCard() : '') +
@@ -777,6 +805,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.calSchedule) openWorkoutPicker(b.dataset.calSchedule);
   else if (b.dataset.leaveSeason) leaveSeason(b.dataset.leaveSeason, b);
   else if (b.dataset.restPick) pickRest(b);
+  else if (b.dataset.nextEx) openEntry(b.dataset.nextEx);
 });
 $('fab').addEventListener('click', () => openLogger());
 $('navLog').addEventListener('click', () => { if (location.hash !== '#log' && location.hash !== '') location.hash = '#log'; openLogger(); });
@@ -1243,7 +1272,7 @@ function openPicker(title, onPick, multi) {
       '<button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
     // Search and filters stay pinned at the top while the list scrolls under them.
     '<div class="sheet-body"><div class="pick-top"><input class="search" id="exSearch" type="search" placeholder="' + pickHolder() + '" autocomplete="off" enterkeyhint="go" aria-label="Search exercises">' +
-    '<div id="pkFilters">' + libChips(LG.pf, 'pk') + '</div></div>' +
+    '<div id="pkFilters">' + libChips(LG.pf, 'pk', LG.pkLead = upNextMuscles()) + '</div></div>' +
     '<p class="res-title" id="resTitle" hidden></p><ul class="results" id="exResults"></ul>' +
     (multi ? '<div class="pick-foot"><button class="btn primary block" data-add-selected disabled>Tick exercises to add</button></div>' : '') + '</div>';
   openSheet();
@@ -1289,6 +1318,12 @@ function drawResults(q) {
   // Nothing typed or filtered: your recent lifts when logging, the whole library (yours first) when building.
   let list = !q.trim() && !filtering && !LG.multi ? L.searchExercises('', S.exercises, S.aliases, recentExerciseIds()) : [];
   if (!list.length) list = libList({ ...f, q: q.trim(), sort: 'used' });
+  // Logging, one muscle picked, nothing typed: the lifts you'd likely do next first, then most done.
+  if (f.mus && !q.trim() && !LG.multi && !LG.pickFor) { const sc = nextScores(); list = list.slice().sort((a, b) => (sc.get(b.id) || 0) - (sc.get(a.id) || 0)); }
+  // Logging with nothing typed: the lifts you usually do next go to the top, marked.
+  const nextIds = !q.trim() && !filtering && !LG.multi && !LG.pickFor ? upNext(3) : [];
+  if (nextIds.length) list = nextIds.map(id => S.byId.get(id)).concat(list.filter(e => !nextIds.includes(e.id)));
+  const nextTag = todaySets().length ? 'usually next' : 'usually first';
   // A one-line label only when it says something: a filter's count, or nothing found. Recent and
   // matches need no heading, so the first results sit right under the filters.
   setResTitle(q.trim() ? (list.length ? '' : 'No matches')
@@ -1300,7 +1335,7 @@ function drawResults(q) {
   // The first 40, then "Show all": drawing all ~250 rows on a phone is slow, and search finds the rest.
   const shown = LG.pkAll ? all : all.slice(0, PICK_SHOW);
   let html = shown.map(e => '<li><button data-pick="' + esc(e.id) + '"' + (LG.multi ? ' class="' + (picked(e.id) ? 'sel' : '') + '" aria-pressed="' + picked(e.id) + '"' : '') + '><span>' +
-    (LG.multi ? '<i class="tickbox" aria-hidden="true">' + (picked(e.id) ? LG.multi.indexOf(e.id) + 1 : '') + '</i>' : '') + '<span class="lib-name">' + esc(e.name) + '<small class="lib-sub">' + esc(akaTag(q, e) + libTag(e)) + '</small></span></span><small>' + esc(lastSummary(e.id)) + '</small></button></li>').join('');
+    (LG.multi ? '<i class="tickbox" aria-hidden="true">' + (picked(e.id) ? LG.multi.indexOf(e.id) + 1 : '') + '</i>' : '') + '<span class="lib-name">' + esc(e.name) + '<small class="lib-sub">' + (nextIds.includes(e.id) ? '<b class="up-next">↑ ' + nextTag + '</b> · ' : '') + esc(akaTag(q, e) + libTag(e)) + '</small></span></span><small>' + esc(lastSummary(e.id)) + '</small></button></li>').join('');
   const typed = q.trim();
   const exact = e => [e.name, ...(S.aliases.get(e.id) || [])].some(n => L.norm(n) === L.norm(typed));
   if (typed && me && me.is_admin && !S.exercises.some(e => !e.deleted_at && exact(e))) {
@@ -1562,6 +1597,14 @@ function updateLive() {
     if ($('bestLine')) $('bestLine').innerHTML = line ? '<p class="hint-line">Your bests: <b>' + esc(line) + '</b></p>' : '';
   }
 }
+// On Today, under what you've logged: the same row in a card, so it's there when the logger closes.
+const nextCard = () => { const row = nextPick(); return row ? '<section class="card next-card">' + row + '</section>' : ''; };
+// Under the logger once a set is in: a quiet row of the lifts you usually do next. One tap opens it.
+function nextPick() {
+  const ids = upNext(3);
+  return ids.length ? '<div class="next-pick" role="group" aria-label="Up next"><span>Up next?</span>' +
+    ids.map(id => '<button type="button" data-next-ex="' + esc(id) + '">' + esc(exName(id)) + '</button>').join('') + '</div>' : '';
+}
 function refreshLoggerList() {
   const box = $('doneToday');
   if (!box || LG.mode !== 'entry') return;
@@ -1581,7 +1624,7 @@ function refreshLoggerList() {
   }
   box.innerHTML = (sets.length
     ? '<div class="section-title">Today</div><div class="chips">' + sets.map(s => '<span class="chip' + (prOf(s) ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '">' + (prOf(s) ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</span>').join('') + '</div>' +
-      (next ? '' : '<button class="btn block" style="margin-top:14px" data-close>Done with ' + esc(exName(LG.exId)) + '</button>')
+      (next ? '' : '<button class="btn block" style="margin-top:14px" data-close>Done with ' + esc(exName(LG.exId)) + '</button>' + nextPick())
     : '') + next;
   updateLive();
 }
@@ -1600,7 +1643,7 @@ inner.addEventListener('click', async e => {
     if (b.dataset.pkMus != null) { f.mus = b.dataset.pkMus || null; if (!f.mus) { f.eq = null; f.mine = false; } }
     else if (b.dataset.pkEq) f.eq = f.eq === b.dataset.pkEq ? null : b.dataset.pkEq;
     else f.mine = !f.mine;
-    $('pkFilters').innerHTML = libChips(f, 'pk');
+    $('pkFilters').innerHTML = libChips(f, 'pk', LG.pkLead || []);
     LG.pkAll = false;
     return drawResults($('exSearch').value);
   }
@@ -1642,6 +1685,7 @@ inner.addEventListener('click', async e => {
   if (LG.mode === 'season') return seasonClick(b);
   if (LG.mode !== 'entry' && LG.mode !== 'edit') return;
   if (b.dataset.restPick) return pickRest(b);
+  if (b.dataset.nextEx) return openEntry(b.dataset.nextEx);
   const s = st();
   if (b.dataset.unit && b.dataset.unit !== s.unit) {
     const factor = b.dataset.unit === 'kg' ? 1 / L.LB_PER_KG : L.LB_PER_KG;
@@ -5589,9 +5633,11 @@ function libList(f) {
 // The filters, as one row of chips (it scrolls sideways on a phone, so the list stays in view):
 // All, then whatever's switched on (so it's never scrolled out of sight), then muscles, then
 // "Done before" and equipment after a thin divider.
-function libChips(f, pre) {
-  const chip = (attr, val, label, on) => '<button type="button" class="chip lib-chip" data-' + pre + '-' + attr + '="' + val + '" aria-pressed="' + !!on + '">' + label + '</button>';
-  const mus = LIB.MUSCLES.map(([k, l]) => ({ on: f.mus === k, html: chip('mus', k, l, f.mus === k) }));
+// lead: muscle keys to put first, marked as likely next (the logging picker).
+function libChips(f, pre, lead = []) {
+  const chip = (attr, val, label, on, cls) => '<button type="button" class="chip lib-chip' + (cls ? ' ' + cls : '') + '" data-' + pre + '-' + attr + '="' + val + '" aria-pressed="' + !!on + '">' + label + '</button>';
+  const order = lead.map(k => LIB.MUSCLES.find(m => m[0] === k)).filter(Boolean).concat(LIB.MUSCLES.filter(m => !lead.includes(m[0])));
+  const mus = order.map(([k, l]) => ({ on: f.mus === k, html: chip('mus', k, l, f.mus === k, lead.includes(k) ? 'likely' : '') }));
   const more = [{ on: !!f.mine, html: chip('mine', '', 'Done before', f.mine) }].concat(LIB.EQUIPMENT.map(([k, l]) => ({ on: f.eq === k, html: chip('eq', k, l, f.eq === k) })));
   const on = mus.concat(more).filter(c => c.on), offMus = mus.filter(c => !c.on), offMore = more.filter(c => !c.on);
   return '<div class="chips lib-row" role="group" aria-label="Filter by muscle, equipment or done before">' + chip('mus', '', 'All', !f.mus && !f.eq && !f.mine) +

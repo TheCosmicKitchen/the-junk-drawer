@@ -252,3 +252,16 @@ test('one tap on a routine step types the weight first when it would save 0 on a
   assert.equal(L.typeWeightFirst(135), false);
   assert.equal(L.typeWeightFirst(0, { bodyweight: true }), false);   // dips, pull-ups: 0 added is right
 });
+
+test('exercise search by initials: "tp" is Tricep Pushdown, below real name matches', () => {
+  const ex = [
+    { id: 'tp', name: 'Tricep Pushdown' }, { id: 'dbp', name: 'Dumbbell Bench Press' }, { id: 'bp', name: 'Bench Press' },
+    { id: 'bpu', name: 'Band Pull-Apart' }, { id: 'step', name: 'Step Up' },
+  ];
+  const ids = q => L.searchExercises(q, ex, new Map()).map(e => e.id);
+  assert.deepEqual(ids('tp'), ['tp']);
+  assert.deepEqual(ids('dbp'), ['dbp']);
+  assert.equal(ids('bp')[0], 'bp', 'all the initials beat a start of them');
+  assert.ok(ids('bp').includes('bpu'), '"bpa" starts with "bp"');
+  assert.equal(ids('st')[0], 'step', 'a word that starts with what you typed still comes first');
+});

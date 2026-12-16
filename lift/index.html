@@ -201,6 +201,7 @@
   .lib-row::-webkit-scrollbar { display: none; }
   .lib-chip { white-space: nowrap; flex: none; color: inherit; font-size: 14px; padding: 7px 12px; border-radius: 99px; }
   .lib-chip[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  .lib-chip.likely[aria-pressed="false"] { box-shadow: inset 0 0 0 1.5px var(--accent); }   /* a muscle you'll likely train next */
   .lib-sep { flex: none; width: 1px; align-self: stretch; margin: 4px 2px; background: var(--line); }
   /* The picker's search and filters stay put while the list scrolls under them. */
   .pick-top { position: sticky; top: -4px; z-index: 2; background: var(--bg); padding: 4px 0 6px; margin-bottom: 2px; }
@@ -511,6 +512,13 @@
   .rest-pick button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: 700 14px/1 var(--body); }
   .rest-pick button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .rest-pick button:active { transform: scale(.96); }
+  .next-pick { display: flex; align-items: center; gap: 6px; margin-top: 12px; flex-wrap: wrap; }
+  .next-pick span { color: var(--muted); font-size: 14px; font-weight: 700; margin-right: 2px; }
+  .next-pick button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 99px; padding: 6px 12px; font: 700 14px/1 var(--body); min-height: 36px; }
+  .next-pick button:active { transform: scale(.96); }
+  .next-card { padding: 10px 14px; }
+  .next-card .next-pick { margin: 0; }
+  .up-next { font-weight: 700; color: var(--accent); }
   dialog .rest-bar { bottom: calc(16px + env(safe-area-inset-bottom)); }
   .rest-time { font-weight: 800; font-variant-numeric: tabular-nums; min-width: 92px; }
   .rest-bar button { white-space: nowrap; border: 0; border-radius: 99px; padding: 8px 12px; font-weight: 700; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; }
