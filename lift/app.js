@@ -1288,9 +1288,18 @@ function openPicker(title, onPick, multi) {
   // With a mouse, type straight away. On a phone, wait for a tap: the keyboard would cover the list.
   if (window.matchMedia('(pointer: fine)').matches) setTimeout(() => input.focus(), 60);
 }
+// The picker's line for a lift: your top working set on the last day you did it (today counts, and
+// says so), from the 4 months on the phone or, for older lifts, the last day kept from before then.
+// Not simply the newest set: that's usually the last, lightest back-off set, or a warm-up.
 function lastSummary(exId) {
-  const s = recentOf(exId)[0];
-  return s ? setText(s) + ' · ' + fmtDay(s.performed_on, { month: 'short', day: 'numeric' }) : '';
+  const work = x => x.is_warmup !== true && !x.deleted_at;
+  const mine = recentOf(exId).filter(work);
+  const day = mine.length ? mine[0].performed_on : null;
+  const sets = day ? mine.filter(x => x.performed_on === day) : (S.lastOld.get(exId) || []).filter(work);
+  if (!sets.length) return '';
+  const top = sets.reduce((b, x) => (Number(x.weight) > Number(b.weight) || (Number(x.weight) === Number(b.weight) && (x.reps || 0) > (b.reps || 0)) ? x : b));
+  const d = top.performed_on;
+  return setText(top) + ' · ' + (d === today() ? 'today' : fmtDay(d, d.slice(0, 4) === today().slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }));
 }
 const pickHolder = () => LG.pkCardio ? 'Search cardio' : 'Search ' + S.exercises.filter(e => !e.deleted_at).length + ' exercises';
 // Weights / Cardio in the picker's header.

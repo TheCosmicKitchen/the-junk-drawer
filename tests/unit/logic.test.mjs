@@ -265,3 +265,25 @@ test('exercise search by initials: "tp" is Tricep Pushdown, below real name matc
   assert.ok(ids('bp').includes('bpu'), '"bpa" starts with "bp"');
   assert.equal(ids('st')[0], 'step', 'a word that starts with what you typed still comes first');
 });
+
+test('crown PRs: the same answer as checking every best against all of them, on a big history', () => {
+  // A seeded random history: 80 lifts, two units, reps 1-15, bests first lifted over three years.
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const rows = [];
+  for (let i = 0; i < 6000; i++) {
+    const d = new Date(Date.UTC(2024, 0, 1) + Math.floor(rnd() * 1095) * 864e5).toISOString().slice(0, 10);
+    rows.push({ exercise_id: 'e' + Math.floor(rnd() * 80), unit: rnd() < 0.8 ? 'lb' : 'kg', reps: 1 + Math.floor(rnd() * 15), heaviest: String(20 + Math.floor(rnd() * 300)), first_lifted_on: d });
+  }
+  const fast = L.crownPrs(rows);
+  // The slow way: every best judged against every other best.
+  const bests = L.bestsMap(rows), bestOn = L.bestDaysMap(rows), byDay = new Map(), lb = x => x.weight * (x.unit === 'kg' ? 2.20462 : 1);
+  for (const r of rows) {
+    const s = { exercise_id: r.exercise_id, unit: r.unit, reps: r.reps, weight: Number(r.heaviest), performed_on: r.first_lifted_on };
+    if (!L.standsAsPr(s, bests, bestOn)) continue;
+    const k = s.exercise_id + '|' + s.performed_on, cur = byDay.get(k);
+    if (!cur || lb(s) > lb(cur)) byDay.set(k, s);
+  }
+  const slow = [...byDay.values()].sort((a, b) => a.performed_on.localeCompare(b.performed_on));
+  assert.deepEqual(fast.map(p => p.exercise_id + p.performed_on + p.unit + p.reps).sort(), slow.map(p => p.exercise_id + p.performed_on + p.unit + p.reps).sort());
+  assert.ok(fast.length > 50);
+});
