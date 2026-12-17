@@ -1249,6 +1249,49 @@ sheet.addEventListener('close', () => {
 });
 sheet.addEventListener('click', e => { if (e.target === sheet) closeSheet(); });
 sheet.addEventListener('cancel', e => { e.preventDefault(); closeSheet(); });
+// Phones: pull a sheet down to close it. It follows the finger from the handle or the title, or from
+// anywhere once its content is scrolled to the top; a long or quick pull closes it, a short one
+// springs back. Full-screen pages (← Back) and the wide-screen dialogs don't drag. Touch only.
+(() => {
+  const el = sheet.querySelector('.sheet');
+  let drag = null, swallow = false;
+  const scroller = t => t.closest && t.closest('.sheet-body');
+  sheet.addEventListener('touchstart', e => {
+    drag = null;
+    if (e.touches.length !== 1 || innerWidth >= 960 || el.classList.contains('page')) return;
+    const t = e.target;
+    if (t.closest('input, textarea, select, [contenteditable], .chips.lib-row, .seg')) return;   // typing, or rows that scroll sideways
+    const body = scroller(t);
+    if (body && body.scrollTop > 0) return;   // scrolling the content back up comes first
+    drag = { y: e.touches[0].clientY, x: e.touches[0].clientX, t: performance.now(), dy: 0, on: false };
+  }, { passive: true });
+  sheet.addEventListener('touchmove', e => {
+    if (!drag) return;
+    const dy = e.touches[0].clientY - drag.y, dx = Math.abs(e.touches[0].clientX - drag.x);
+    if (!drag.on) {
+      if (dy < -4 || dx > Math.max(10, dy)) { drag = null; return; }   // scrolling up, or sideways
+      if (dy < 8) return;
+      drag.on = true; el.style.transition = 'none'; el.style.animation = 'none';
+    }
+    e.preventDefault();
+    drag.dy = Math.max(0, dy);
+    el.style.transform = 'translateY(' + drag.dy + 'px)';
+  }, { passive: false });
+  const end = () => {
+    if (!drag || !drag.on) { drag = null; return; }
+    const { dy, t } = drag, speed = dy / Math.max(1, performance.now() - t);   // px per ms
+    drag = null; swallow = true; setTimeout(() => { swallow = false; }, 350);
+    const close = dy > Math.min(160, el.offsetHeight * 0.3) || (speed > 0.6 && dy > 40);
+    el.style.transition = 'transform .2s cubic-bezier(.2,.8,.2,1)';
+    el.style.transform = close ? 'translateY(' + (el.offsetHeight + 20) + 'px)' : '';
+    const done = () => { el.style.transition = ''; el.style.animation = ''; if (close) { closeSheet(); el.style.transform = ''; } };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) done(); else setTimeout(done, 200);
+  };
+  sheet.addEventListener('touchend', end);
+  sheet.addEventListener('touchcancel', end);
+  // The tap that ended a drag isn't a tap on whatever was under the finger.
+  sheet.addEventListener('click', e => { if (swallow) { swallow = false; e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 
 function openLogger(exId) {
   LG.editing = null; LG.item = null;
@@ -1280,8 +1323,17 @@ function openPicker(title, onPick, multi) {
   const input = $('exSearch');
   // Search after a short pause in typing, not on every key. If a lift was picked in that pause the
   // picker is gone by now (the sheet is the logger): nothing to redraw.
-  let typing;
-  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (!input.isConnected) return; LG.pkAll = false; drawResults(input.value); }, 120); });
+  let typing = null, held = false, touching = false;
+  const redraw = () => { typing = null; if (!input.isConnected || LG.mode !== 'pick') return; LG.pkAll = false; drawResults(input.value); };
+  // The results wait for a pause in typing, and never change under a finger: a search landing just as
+  // you tap would swap the row you were aiming at for another lift. While a finger is on the list the
+  // redraw is held, and it happens after you let go (unless you picked a lift, which closes the list).
+  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (touching) { held = true; typing = null; } else redraw(); }, 120); });
+  const results = $('exResults');
+  results.addEventListener('pointerdown', () => { touching = true; if (typing) { clearTimeout(typing); typing = null; held = true; } });
+  const letGo = () => { touching = false; if (held) { held = false; setTimeout(redraw, 250); } };
+  results.addEventListener('pointerup', letGo);
+  results.addEventListener('pointercancel', letGo);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { clearTimeout(typing); drawResults(input.value); const first = $('exResults').querySelector('button'); if (first) { e.preventDefault(); first.click(); } }
   });
