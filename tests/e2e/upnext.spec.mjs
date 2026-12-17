@@ -47,3 +47,26 @@ test('initials find a lift, and the muscle chips lead with what you likely train
   await expect(page.locator('#resTitle')).toContainText(label);
   expect(errors).toEqual([]);
 });
+
+test('the picker shows your top set from the last day, not the lighter one you finished on', async ({ page }) => {
+  const errors = await openDemo(page);
+  for (const [w, reps] of [['185', '5'], ['135', '10']]) {
+    await openPicker(page);
+    await page.locator('#exSearch').fill('bench press');
+    await expect(page.locator('#exResults [data-pick]').first()).toContainText('Bench Press');
+    await page.locator('#exResults [data-pick]').first().click();
+    await expect(page.locator('#sheetTitle')).toHaveText('Bench Press');
+    await page.locator('#wIn').fill(w);
+    await page.locator('#aIn').fill(reps);
+    await page.locator('#nIn').fill('1');
+    await page.locator('#saveBtn').click();
+    await expect(page.locator('#sheet')).not.toHaveAttribute('open', '');
+  }
+  await openPicker(page);
+  await page.locator('#exSearch').fill('bench press');
+  await expect(page.locator('#exResults [data-pick]').first()).toContainText('Bench Press');
+  const line = page.locator('#exResults [data-pick]').first().locator('> small');
+  await expect(line).toContainText('185');
+  await expect(line).toContainText('today');
+  expect(errors).toEqual([]);
+});

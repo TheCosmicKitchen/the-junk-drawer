@@ -923,6 +923,7 @@ function bumpDay(s, sign) {
   if (s.is_warmup === true) return;
   let d = S.days.find(x => x.performed_on === s.performed_on);
   if (!d) { d = { performed_on: s.performed_on, sets: 0, exercises: 0, volume_lb: 0, volume_kg: 0 }; S.days.push(d); S.days.sort((a, b) => b.performed_on.localeCompare(a.performed_on)); }
+  WEEKLY.days = null;   // the week totals change with it
   d.sets = Number(d.sets) + sign;
   d['volume_' + s.unit] = Number(d['volume_' + s.unit]) + sign * L.setVolume(s);
   const pool = S.dayCache.get(s.performed_on) || recentOn(s.performed_on);
@@ -1322,8 +1323,17 @@ function openPicker(title, onPick, multi) {
   const input = $('exSearch');
   // Search after a short pause in typing, not on every key. If a lift was picked in that pause the
   // picker is gone by now (the sheet is the logger): nothing to redraw.
-  let typing;
-  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (!input.isConnected) return; LG.pkAll = false; drawResults(input.value); }, 120); });
+  let typing = null, held = false, touching = false;
+  const redraw = () => { typing = null; if (!input.isConnected || LG.mode !== 'pick') return; LG.pkAll = false; drawResults(input.value); };
+  // The results wait for a pause in typing, and never change under a finger: a search landing just as
+  // you tap would swap the row you were aiming at for another lift. While a finger is on the list the
+  // redraw is held, and it happens after you let go (unless you picked a lift, which closes the list).
+  input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { if (touching) { held = true; typing = null; } else redraw(); }, 120); });
+  const results = $('exResults');
+  results.addEventListener('pointerdown', () => { touching = true; if (typing) { clearTimeout(typing); typing = null; held = true; } });
+  const letGo = () => { touching = false; if (held) { held = false; setTimeout(redraw, 250); } };
+  results.addEventListener('pointerup', letGo);
+  results.addEventListener('pointercancel', letGo);
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { clearTimeout(typing); drawResults(input.value); const first = $('exResults').querySelector('button'); if (first) { e.preventDefault(); first.click(); } }
   });
@@ -1331,9 +1341,18 @@ function openPicker(title, onPick, multi) {
   // With a mouse, type straight away. On a phone, wait for a tap: the keyboard would cover the list.
   if (window.matchMedia('(pointer: fine)').matches) setTimeout(() => input.focus(), 60);
 }
+// The picker's line for a lift: your top working set on the last day you did it (today counts, and
+// says so), from the 4 months on the phone or, for older lifts, the last day kept from before then.
+// Not simply the newest set: that's usually the last, lightest back-off set, or a warm-up.
 function lastSummary(exId) {
-  const s = recentOf(exId)[0];
-  return s ? setText(s) + ' · ' + fmtDay(s.performed_on, { month: 'short', day: 'numeric' }) : '';
+  const work = x => x.is_warmup !== true && !x.deleted_at;
+  const mine = recentOf(exId).filter(work);
+  const day = mine.length ? mine[0].performed_on : null;
+  const sets = day ? mine.filter(x => x.performed_on === day) : (S.lastOld.get(exId) || []).filter(work);
+  if (!sets.length) return '';
+  const top = sets.reduce((b, x) => (Number(x.weight) > Number(b.weight) || (Number(x.weight) === Number(b.weight) && (x.reps || 0) > (b.reps || 0)) ? x : b));
+  const d = top.performed_on;
+  return setText(top) + ' · ' + (d === today() ? 'today' : fmtDay(d, d.slice(0, 4) === today().slice(0, 4) ? { month: 'short', day: 'numeric' } : { month: 'short', year: 'numeric' }));
 }
 const pickHolder = () => LG.pkCardio ? 'Search cardio' : 'Search ' + S.exercises.filter(e => !e.deleted_at).length + ' exercises';
 // Weights / Cardio in the picker's header.
@@ -3431,7 +3450,16 @@ async function toggleDay(day) {
 // a trend for any lift, your best lifts, the clubs, and bodyweight.
 const lbOf = d => L.lbEquivalent({ lb: Number(d.volume_lb) || 0, kg: Number(d.volume_kg) || 0 });
 const weekOf = iso => L.addDays(iso, -((L.parseDate(iso).getDay() + 6) % 7));   // Monday
+// Week totals, worked out again only when your days, the day or n change (Today asks for 104 weeks
+// on every draw, for the streak). Callers get copies, so changing one never touches the cache.
+const WEEKLY = { days: null, len: -1, key: '', out: new Map() };
 function weekly(n) {
+  const key = today() + '|' + weekOf(today());
+  if (WEEKLY.days !== S.days || WEEKLY.len !== S.days.length || WEEKLY.key !== key) { WEEKLY.days = S.days; WEEKLY.len = S.days.length; WEEKLY.key = key; WEEKLY.out.clear(); }
+  if (!WEEKLY.out.has(n)) WEEKLY.out.set(n, weeklyOf(n));
+  return WEEKLY.out.get(n).map(w => ({ ...w }));
+}
+function weeklyOf(n) {
   const start = L.addDays(weekOf(today()), -7 * (n - 1)), out = [];
   for (let i = 0; i < n; i++) out.push({ start: L.addDays(start, 7 * i), lb: 0, visits: 0, sets: 0 });
   for (const d of S.days) {

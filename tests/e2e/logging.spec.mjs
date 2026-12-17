@@ -185,3 +185,19 @@ test('one tap on a routine step logs a set, weighted or bodyweight', async ({ pa
   }
   expect(errors).toEqual([]);
 });
+
+test('search results never change under a finger: the redraw waits until you let go', async ({ page }) => {
+  const errors = await openDemo(page);
+  await openPicker(page);
+  const first = page.locator('#exResults [data-pick]').first();
+  const before = await first.getAttribute('data-pick');
+  // Type, and touch the list before the search lands (it waits 120 ms for a pause in typing).
+  await page.locator('#exSearch').fill('curl');
+  await page.locator('#exResults').dispatchEvent('pointerdown');
+  await page.waitForTimeout(400);
+  await expect(first).toHaveAttribute('data-pick', before);
+  // Let go without picking: now the search shows.
+  await page.locator('#exResults').dispatchEvent('pointerup');
+  await expect(first).toContainText(/curl/i);
+  expect(errors).toEqual([]);
+});
