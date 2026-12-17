@@ -1,5 +1,5 @@
 -- 40_client_errors.sql
--- NOT APPLIED YET. Apply as migration 40_client_errors once the owner says so.
+-- Applied as migration 40_client_errors (Dec 17, 2026).
 --
 -- Problems from members' phones (lift/core/errlog.js): when part of the app breaks, the phone sends
 -- what broke and where, once. Only that: the place ("Today: week"), the error message, the code's
