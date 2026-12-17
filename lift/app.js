@@ -19,6 +19,7 @@ import { pipAttrs } from './core/pips.js';
 import * as FT from './core/features.js';
 import { AVATARS, avatarOf } from './core/avatars.js';
 import * as AF from './core/affinity.js';
+import * as ERR from './core/errlog.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -455,17 +456,52 @@ function meFace() {
   btn.classList.toggle('has-av', !!e);
 }
 function render() {
-  festiveSync();
+  guard('festive', festiveSync);
   shareState();
-  if (currentTab === 'settings') renderSettings();
-  else if (currentTab === 'history') renderHistory();
-  else if (currentTab === 'progress') renderProgress();
-  else if (currentTab === 'seasons') renderSeasons();
-  else if (currentTab === 'routines') renderRoutines();
-  else if (currentTab === 'library') renderLibrary();
-  else renderLog();
-  fitTitle();
+  try {
+    breakHere('tab: ' + (currentTab || 'log'));
+    if (currentTab === 'settings') renderSettings();
+    else if (currentTab === 'history') renderHistory();
+    else if (currentTab === 'progress') renderProgress();
+    else if (currentTab === 'seasons') renderSeasons();
+    else if (currentTab === 'routines') renderRoutines();
+    else if (currentTab === 'library') renderLibrary();
+    else renderLog();
+  } catch (e) {
+    oops(e, 'tab: ' + (currentTab || 'log'));
+    view.innerHTML = '<section class="card broke-card"><h3 class="card-title">This page couldn’t draw</h3><p class="muted">Your sets are safe; this is the app, not your log. It’s been noted.</p>' +
+      '<div class="row" style="gap:8px;margin-top:10px"><button class="btn" data-reload>Reload</button>' + (currentTab !== 'log' ? '<a class="btn ghost" href="#log">Back to Today</a>' : '') + '</div></section>';
+  }
+  guard('title', fitTitle);
 }
+
+// When part of the app breaks. The rest keeps working: a tab that can't draw says so with a way out,
+// and a card that can't draw is left out of the page. Each problem is noted on the phone and sent to
+// the database once (core/errlog.js). console.error keeps the browser tests failing on it.
+function oops(e, where) {
+  try { console.error('[' + where + ']', e); } catch (x) {}
+  ERR.record(localStorage, e, where);
+  sendErrorsSoon();
+}
+// ?demo&break=<place> breaks that part on purpose (the browser tests use it to check the guards).
+const BREAK = (() => { try { const q = new URLSearchParams(location.search); return q.has('demo') ? q.get('break') : null; } catch (e) { return null; } })();
+const breakHere = where => { if (BREAK && BREAK === where) throw new Error('Broken on purpose (demo): ' + where); };
+function guard(where, fn, fallback) { try { breakHere(where); return fn(); } catch (e) { oops(e, where); return fallback; } }
+// A card of a page: drawn, or left out (with a quiet line) if it breaks.
+const card = (where, fn) => guard(where, fn, '<p class="broke-line muted">' + esc(where.replace(/^.*: /, '')) + ' couldn’t draw.</p>');
+let errSendTimer = null;
+function sendErrorsSoon() {
+  if (errSendTimer || !store || store.demo || !navigator.onLine) return;
+  errSendTimer = setTimeout(async () => {
+    errSendTimer = null;
+    const items = ERR.unsent(localStorage);
+    if (!items.length || !S.myId) return;
+    try { await store.reportErrors(items); ERR.markSent(localStorage, items); } catch (x) { /* next time */ }
+  }, 3000);
+}
+window.addEventListener('error', e => { if (e.error || e.message) oops(e.error || new Error(e.message), 'uncaught'); });
+window.addEventListener('unhandledrejection', e => oops(e.reason instanceof Error ? e.reason : new Error(String(e.reason)), 'uncaught (async)'));
+document.addEventListener('click', e => { if (e.target.closest('[data-reload]')) location.reload(); });
 // On a phone the tab's title shares the top bar with the page's buttons, the Demo flag and Settings.
 // A long themed title (The Throne Room, Liturgical Seasons) steps down in size until it fits the room
 // left of them, to 18px at the least; past that it ends in an ellipsis.
@@ -519,18 +555,18 @@ function renderLog() {
   clearTimeout(LOG_LATER); LOG_LATER = null;
   const sets = todaySets();
   const groups = groupByExercise(sets);
-  view.innerHTML = themeHint() + (on('holidays') ? liftsmasCard('top') : '') + heroHtml(sets, groups) +
-    widgetCards('log') +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
-    (todaysDays().length ? dayCard() : planCard()) +
-    followCard() +
-    (on('holidays') ? liftsmasCard('day') : '') +
-    cardioCard() +
-    (groups.length ? groups.map(exCard).join('') + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
-    (groups.length ? nextCard() : '') +
+  view.innerHTML = card('Today: theme note', themeHint) + (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('top')) : '') + card('Today: header', () => heroHtml(sets, groups)) +
+    card('Today: widgets', () => widgetCards('log')) +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
+    card('Today: plan', () => (todaysDays().length ? dayCard() : planCard())) +
+    card('Today: routine', followCard) +
+    (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('day')) : '') +
+    card('Today: cardio', cardioCard) +
+    (groups.length ? groups.map(g => card('Today: ' + ((S.byId.get(g.exercise_id) || {}).name || 'a lift'), () => exCard(g))).join('') + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
+    (groups.length ? card('Today: up next', nextCard) : '') +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
-    (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
-    (on('quests') ? questsCard() : '') +
-    (on('feed') ? winsCard() : '');
+    (on('recap') ? card('Today: week', weeklyCard) : '') +   // the week's bulletin and quests come after today's logging
+    (on('quests') ? card('Today: quests', questsCard) : '') +
+    (on('feed') ? card('Today: crew', winsCard) : '');
   loadWins();
   loadRecords();
   tickClock();
@@ -3717,6 +3753,12 @@ function openSettings(note) {
   if (location.hash !== '#settings') history.pushState(null, '', '#settings');
   route();
 }
+// Settings shows a line when something broke on this phone, so you can say "it broke" and know it was noted.
+function problemsLine() {
+  const n = ERR.read(localStorage).reduce((t, x) => t + (x.count || 1), 0);
+  return n ? '<p class="muted broke-line">' + n + (n === 1 ? ' problem' : ' problems') + ' noted on this phone. <button class="linkbtn" data-clear-errors>Clear</button></p>' : '';
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-clear-errors]')) { ERR.clear(localStorage); render(); } });
 function renderSettings() {
   const note = S.settingsNote; S.settingsNote = null;
   const f = prefs.features, plain = FT.allOff(f), fun = FT.FEATURES.every(x => on(x.id));
@@ -3726,6 +3768,7 @@ function renderSettings() {
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(me ? me.display_name : 'You') + '</h2></div>' +
     (note ? '<div class="pr-flag" style="background:var(--accent-soft);color:var(--ink);animation:none">' + esc(note) + '</div>' : '') +
+    problemsLine() +
     '<div class="settings">' +
     card('What you see', 'follows your account', '<div class="presets" role="group" aria-label="Presets">' +
         '<button type="button" class="preset" data-preset="plain" aria-pressed="' + plain + '"><b>Just logging</b><small>Sets, routines, your calendar and progress. Nothing else.</small></button>' +
