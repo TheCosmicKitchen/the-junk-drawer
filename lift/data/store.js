@@ -22,6 +22,12 @@ export class SupaStore {
 
   // ----- auth -----
   async session() { return must(await this.sb.auth.getSession()).session; }
+  // Problems noted on this phone (core/errlog.js): what broke and where, never your data.
+  async reportErrors(items) {
+    must(await this.sb.from('lift_client_errors').insert(items.slice(0, 20).map(x => ({
+      happened_at: x.last || x.at, place: x.where, message: x.msg, stack: x.stack || null, times: x.count || 1,
+      agent: String(navigator.userAgent || '').slice(0, 200) }))));
+  }
   async signIn(email, password) { must(await this.sb.auth.signInWithPassword({ email, password })); }
   async signOut() { await this.sb.auth.signOut(); }
   async aal() { return must(await this.sb.auth.mfa.getAuthenticatorAssuranceLevel()); }

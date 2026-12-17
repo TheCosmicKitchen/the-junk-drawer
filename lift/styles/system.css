@@ -62,3 +62,7 @@ dialog:not(:has(.sheet.page)) #toast.show { transform: translate(-50%, 0); }
 @media (hover: hover) { .pl-cell:not(.on):hover::after { content: "+"; font-size: 20px; color: var(--accent); } }
 /* The current tab: its icon in the accent, its name in ink, so it reads in every theme. */
 .tabs a[aria-current="page"] .tab-label { color: var(--ink); }
+
+/* A card that couldn't draw (app.js card()): one quiet line in its place. */
+.broke-line { font-size: 13px; margin: 8px 2px; }
+.broke-card .card-title { margin: 0 0 6px; }
