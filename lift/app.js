@@ -436,7 +436,9 @@ function route() {
   if (/^[rs]-[A-Za-z0-9-]+$/.test(h)) return openLink(h);
   const seasonsTab = on('seasons') || on('year') || on('holidays');
   const sa = document.querySelector('.tabs a[href="#seasons"]'); if (sa) sa.hidden = !seasonsTab;
-  const tab = ['log', 'routines', 'library', 'history', 'progress', 'settings'].concat(seasonsTab ? ['seasons'] : []).includes(h) ? h : 'log';
+  const fa = document.querySelector('.tabs a[href="#friends"]'); if (fa) fa.hidden = !on('feed');
+  const bar = document.querySelector('.tabs > div:not(.nav-brand)'); if (bar) bar.dataset.count = bar.querySelectorAll(':scope > a:not([hidden])').length;
+  const tab = ['log', 'routines', 'library', 'history', 'progress', 'settings'].concat(seasonsTab ? ['seasons'] : [], on('feed') ? ['friends'] : []).includes(h) ? h : 'log';
   document.querySelectorAll('.tabs a').forEach(a => a.setAttribute('aria-current', a.getAttribute('href') === '#' + tab ? 'page' : 'false'));
   if (tab !== currentTab) window.scrollTo(0, 0);
   $('fab').hidden = tab !== 'log';   // only on Log, so it never covers buttons elsewhere
@@ -463,6 +465,7 @@ function render() {
   else if (currentTab === 'seasons') renderSeasons();
   else if (currentTab === 'routines') renderRoutines();
   else if (currentTab === 'library') renderLibrary();
+  else if (currentTab === 'friends') renderFriends();
   else renderLog();
   fitTitle();
 }
@@ -527,9 +530,7 @@ function renderLog() {
     cardioCard() +
     (groups.length ? ledgerCard(groups) + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
-    (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
-    (on('quests') ? questsCard() : '') +
-    (on('feed') ? winsCard() : '');
+    '';   // Today is the logger and nothing else: last week and the challenges live on Progress, the crew on Friends
   loadWins();
   loadRecords();
   tickClock();
@@ -776,10 +777,9 @@ view.addEventListener('click', async e => {
   else if (b.dataset.joinSeason) joinSeason(b.dataset.joinSeason, b);
   else if (b.dataset.link) copyLink(b.dataset.link);
   else if (b.hasAttribute('data-recap')) openRecap();
-  else if (b.hasAttribute('data-week-seen')) { try { localStorage.setItem('lift.weekSeen', b.dataset.weekSeen); } catch (e) {} render(); }
   else if (b.hasAttribute('data-crew-more')) { crewShown += CREW_STEP; refreshFeed(); }
   else if (b.hasAttribute('data-share-wins')) { prefs.shareWins = prefs.shareWins === false; savePrefs(); render(); toast(prefs.shareWins ? 'Your wins go to the crew again.' : 'Your wins stay private from now on.'); }
-  else if (b.dataset.winFold) { const k = b.dataset.winFold; if (winFlip.has(k)) winFlip.delete(k); else winFlip.add(k); if (currentTab === 'log') refreshFeed(); else render(); }
+  else if (b.dataset.winFold) { const k = b.dataset.winFold; if (winFlip.has(k)) winFlip.delete(k); else winFlip.add(k); if (currentTab === 'friends') refreshFeed(); else render(); }
   else if (b.dataset.winDel) removeWin(b.dataset.winDel);
   else if (b.dataset.winShare) { const src = SHARE_SRC.get(b.dataset.winShare); if (src) shareWorkout(src.w, src.extras, b); }
   else if (b.dataset.trend) { S.trendEx = b.dataset.trend; S.hist = S.hist || new Map(); location.hash = '#progress'; setTimeout(() => { const t = $('trendBox'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200); }
@@ -3540,6 +3540,7 @@ function renderProgress() {
       kpi('Sets', L.fmtNum(t.sets, 0), t.visits ? Math.round(t.sets / t.visits) + ' a session' : '', w12.map(w => w.sets)) +
       kpi('Personal bests', L.fmtNum(prs, 0), 'set ' + (from ? 'in this period' : 'all time'), null) +
     '</div>' +
+    (on('recap') ? weeklyCard() : '') + (on('quests') ? questsCard() : '') +   // last week and this week's challenges
     '<section class="card c-wide"><div class="card-head"><h3 class="card-title">' + vol.title + '</h3><small class="muted">Warm-ups excluded</small></div>' + vol.html + '</section>' +
     '<section class="card c-side p-cal"><div class="card-head"><h3 class="card-title">Training calendar</h3><small class="muted">26 weeks</small></div>' + C.heatmap({ values: heatVals, end: today(), label: 'Days lifted in the last 26 weeks, shaded by pounds moved' }) +
       '<p class="hint-line">Best of the last 12 weeks: week of ' + esc(fmtDay(best.start, { month: 'short', day: 'numeric' })) + ', <b>' + C.compact(best.lb) + ' lb</b> over ' + best.visits + ' days.</p></section>' +
@@ -4386,7 +4387,7 @@ function drawCardio() {
     '<div class="design-foot wz-foot">' + (CD.editing ? '<button class="btn ghost" data-cd-del>Delete</button>' : '<span></span>') +
       '<button class="btn primary" data-cd-save>' + (CD.editing ? 'Save changes' : 'Save') + '</button></div>';
 }
-const refreshFeed = () => { const box = $('winsBox'); if (box && currentTab === 'log') box.outerHTML = winsCard(); };
+const refreshFeed = () => { const box = $('winsBox'); if (box && currentTab === 'friends') box.outerHTML = winsCard(); };
 // Each activity's day as one line in the feed: today's total time (and distance) for it.
 function postCardioWin(exId, day) {
   const rows = (S.cardio || []).filter(r => r.exercise_id === exId && r.performed_on === day);
@@ -5580,7 +5581,7 @@ async function loadWins() {
   S.winsLoading = false;
   await autoFinish();
   if (currentTab === 'log' && before !== null && before !== unfinished()) return render();
-  const box = $('winsBox'); if (box && currentTab === 'log') box.outerHTML = winsCard();
+  const box = $('winsBox'); if (box && currentTab === 'friends') box.outerHTML = winsCard();
 }
 const WIN_ICON = new Proxy({}, { get: (_, k) => T.icons[k] });
 function winText(w) {
@@ -5930,6 +5931,11 @@ function winList(wins, color, who, max) {
 // every shared win of the last three weeks (store.wins), newest first, and more on a tap. A season's
 // own feed stays on its page (Seasons), since a season you run alone only has your wins in it.
 function winsCard() { return crewFeedCard(); }
+// Friends: the crew's wins, away from the logger. (Records the crew holds stay on Progress, next to yours.)
+function renderFriends() {
+  view.innerHTML = '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.friends) + '</h2></div>' + winsCard();
+  loadWins();
+}
 const CREW_STEP = 15;
 let crewShown = CREW_STEP;
 function crewFeedCard() {
@@ -6094,17 +6100,15 @@ async function recapClick(b) {
 // ===========================================================================
 function weeklyCard() {
   const thisWeek = weekOf(today()), lastWeek = L.addDays(thisWeek, -7);
-  let seen = null; try { seen = localStorage.getItem('lift.weekSeen'); } catch (e) {}
-  if (seen === lastWeek) return '';
   const [w0, w1] = weekly(3);
   if (!w1.visits && !w0.visits) return '';
   const prs = L.crownPrsIn(S.bestRows, lastWeek, L.addDays(thisWeek, -1)).length;
   const diff = w0.lb ? Math.round((w1.lb - w0.lb) / w0.lb * 100) : null;
   const live = (S.seasons || []).filter(x => inSeason(x) && !isCore(x) && phaseOf(x) === 'live');
   const sabbath = streakWeeks() >= 6 && w1.visits >= 3;
-  return '<section class="card weekly"><div class="card-head"><div><div class="date">' + esc(T.weekly) + ' · ' + esc(fmtDay(lastWeek, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(L.addDays(lastWeek, 6), { month: 'short', day: 'numeric' })) + '</div>' +
+  return '<section class="card weekly c-half"><div class="card-head"><div><div class="date">' + esc(T.weekly) + ' · ' + esc(fmtDay(lastWeek, { month: 'short', day: 'numeric' }) + ' – ' + fmtDay(L.addDays(lastWeek, 6), { month: 'short', day: 'numeric' })) + '</div>' +
       '<h3 class="card-title">' + (w1.visits ? w1.visits + ' gym day' + (w1.visits === 1 ? '' : 's') + ', ' + C.compact(w1.lb) + ' lb' : esc(T.restWeek)) + '</h3></div>' +
-      '<button class="iconbtn sm" data-week-seen="' + lastWeek + '" aria-label="Hide last week’s recap">✕</button></div>' +
+      '</div>' +
     '<div class="sb-stats"><div><b>' + w1.sets + '</b><small>sets</small></div><div><b>' + prs + '</b><small>' + esc(T.prs) + '</small></div><div><b>' + (streakWeeks() || 0) + '</b><small>' + esc(T.streak) + '</small></div></div>' +
     (diff != null && w1.visits ? '<p class="hint-line">' + (diff >= 0 ? '▲ ' + diff + '% more' : '▼ ' + Math.abs(diff) + '% less') + ' pounds than the week before.</p>' : '') +
     (w1.visits ? (() => { const miss = weekCoverage(lastWeek).groups.filter(g => g.verdict === 'missing').map(g => g.name);
@@ -6219,7 +6223,7 @@ function weekQuests() {
 }
 function questsCard() {
   const qs = weekQuests(), done = qs.filter(q => q.done).length;
-  return '<section class="card quests"><div class="card-head"><div><h3 class="card-title">' + esc(T.quests) + '</h3><small class="muted">' + esc(T.questsSub) + '</small></div><small class="muted">' + done + ' / ' + qs.length + '</small></div>' +
+  return '<section class="card quests c-half"><div class="card-head"><div><h3 class="card-title">' + esc(T.quests) + '</h3><small class="muted">' + esc(T.questsSub) + '</small></div><small class="muted">' + done + ' / ' + qs.length + '</small></div>' +
     qs.map(q => '<div class="goal"><div class="row"><span>' + (q.done ? T.icons.goal + ' ' : T.icons.questOpen + ' ') + esc(q.name) + (q.id === 'volume' ? ' (' + C.compact(q.needV) + ' lb)' : '') + '</span><span class="muted num">' +
       esc(q.fmt ? q.fmt(q.haveV) : L.fmtNum(q.haveV, 0) + ' / ' + L.fmtNum(q.needV, 0)) + '</span></div><div class="bar" style="--p:' + (q.haveV / q.needV * 100).toFixed(1) + '%"><i></i></div></div>').join('') +
   '</section>';

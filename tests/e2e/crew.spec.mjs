@@ -1,12 +1,13 @@
-// The crew feed on the Log tab: for now everyone is everyone's gym bud, so it shows every shared win
+// The crew feed on the Friends tab: for now everyone is everyone's gym bud, so it shows every shared win
 // from the last three weeks, whatever season you're in, newest first, with more on a tap.
 import { test, expect } from '@playwright/test';
 import { openDemo } from './helpers.mjs';
 
 test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('2026-11-18T12:00:00')); });
 
-test('the Log tab shows the whole crew’s wins, not just your season’s', async ({ page }) => {
+test('Friends shows the whole crew’s wins, not just your season’s', async ({ page }) => {
   const errors = await openDemo(page);
+  await page.locator('.tabs a[href="#friends"]').click();
   const feed = page.locator('#view #winsBox');
   await expect(feed.locator('h3')).toHaveText('The crew');
   // Your own season (Fall block) is just you; the feed still has Alex's wins.
@@ -17,6 +18,7 @@ test('the Log tab shows the whole crew’s wins, not just your season’s', asyn
 
 test('a long feed shows more on a tap', async ({ page }) => {
   const errors = await openDemo(page, { query: 'big=3' });
+  await page.locator('.tabs a[href="#friends"]').click();
   const feed = page.locator('#view #winsBox');
   const items = feed.locator('.win-list > li');
   await expect(items).toHaveCount(15);
@@ -27,6 +29,7 @@ test('a long feed shows more on a tap', async ({ page }) => {
 
 test('a workout starts as one line with a grid of its sets; a tap opens it, and Settings can open them all', async ({ page }) => {
   const errors = await openDemo(page);
+  await page.locator('.tabs a[href="#friends"]').click();
   const feed = page.locator('#view #winsBox');
   const first = feed.locator('.win-session').first();
   await expect(first).toHaveClass(/ws-small/);
@@ -39,7 +42,7 @@ test('a workout starts as one line with a grid of its sets; a tap opens it, and 
   // Settings → Crew feed → Full: every workout opens, and it sticks.
   await page.locator('#menuBtn').click();
   await page.locator('#view [data-pref-feed="full"]').click();
-  await page.locator('.tabs a[href="#log"]').click();
+  await page.locator('.tabs a[href="#friends"]').click();
   await expect(feed.locator('.ws-small')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('#view #winsBox .win-session').first().locator('.ws-lifts')).toBeVisible();
