@@ -525,8 +525,7 @@ function renderLog() {
     followCard() +
     (on('holidays') ? liftsmasCard('day') : '') +
     cardioCard() +
-    (groups.length ? groups.map(exCard).join('') + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
-    (groups.length ? nextCard() : '') +
+    (groups.length ? ledgerCard(groups) + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
     (on('recap') ? weeklyCard() : '') +   // the week's bulletin and quests come after today's logging
     (on('quests') ? questsCard() : '') +
@@ -660,26 +659,21 @@ async function saveDayAsRoutine(day, btn) {
     openDesigner(t.id);
   } catch (x) { fail(x); btn.disabled = false; }
 }
-// Your PR for a lift, next to its name on the Log tab: the best you've ever done at the rep count of
-// today's heaviest set (bests include today's). "New PR" when one of today's sets is it. Nothing for
-// holds and carries (no reps) or a lift with no weight on it.
-function exPr(g) {
-  const work = g.sets.filter(x => x.is_warmup !== true && x.reps != null && Number(x.weight) > 0);
-  if (!work.length) return '';
-  const top = work.reduce((a, x) => (Number(x.weight) > Number(a.weight) ? x : a));
-  const best = S.bests.get(L.bestKey(top));
-  if (best == null) return '';
-  if (work.some(prOf)) return '<span class="ex-pr new">' + esc(T.icons.pr) + ' New PR</span>';
-  return '<span class="ex-pr">PR ' + esc(L.fmtLoad(best) + unitTag(top.unit) + ' × ' + top.reps) + '</span>';
+// Today's lifts, all in one panel: a line for each lift with its sets as small pills. Tap a set to
+// change it; ＋ logs another, filled in from your last. A PR set gets a thin gold ring and nothing
+// louder. The lifts you usually do next sit in one quiet line at the foot.
+function ledgerCard(groups) {
+  const ids = upNext(3);
+  const next = ids.length ? '<div class="lg-next" role="group" aria-label="Up next"><span>Next?</span>' +
+    ids.map(id => '<button type="button" data-next-ex="' + esc(id) + '">' + esc(exName(id)) + '</button>').join('<i aria-hidden="true">·</i>') + '</div>' : '';
+  return '<section class="card ledger" aria-label="Today’s lifts">' + groups.map(ledgerRow).join('') + next + '</section>';
 }
-function exCard(g) {
-  const v = L.volumeByUnit(g.sets);
-  return '<section class="card ex-card"><div class="row"><h3>' + esc(exName(g.exercise_id)) + exPr(g) + '</h3><span class="muted num">' + (L.lbEquivalent(v) > 0 ? esc(volText(v)) : '') + '</span></div>' +   // holds and carries move no volume
-    '<div class="chips">' + g.sets.map(s => '<button class="chip' + (prOf(s) ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '" aria-label="Edit ' + esc(setText(s)) + '">' + (prOf(s) ? T.icons.pr + ' ' : '') + esc(setText(s)) + '</button>').join('') +
-      // One small button: log another set, the logger opening with your last one filled in.
-      '<button class="chip dup" data-more="' + esc(g.exercise_id) + '" aria-label="Log another set of ' + esc(exName(g.exercise_id)) + ', filled in from your last">' +
-        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/><path d="M14.5 12v6M11.5 15h6"/></svg></button>' +
-    '</div></section>';
+function ledgerRow(g) {
+  const v = L.volumeByUnit(g.sets), name = exName(g.exercise_id);
+  return '<div class="ex-card lg-row"><div class="row"><h3>' + esc(name) + '</h3><span class="muted num">' + (L.lbEquivalent(v) > 0 ? esc(volText(v)) : '') + '</span></div>' +   // holds and carries move no volume
+    '<div class="chips">' + g.sets.map(s => '<button class="chip' + (prOf(s) ? ' pr' : '') + (s.is_warmup ? ' warm' : '') + (unsaved(s) ? ' pending' : '') + '" data-edit="' + esc(s.id) + '" aria-label="Edit ' + esc(setText(s)) + (prOf(s) ? ', a PR' : '') + '">' + esc(setText(s)) + '</button>').join('') +
+      '<button class="chip lg-add" data-more="' + esc(g.exercise_id) + '" aria-label="Log another set of ' + esc(name) + ', filled in from your last">＋</button>' +
+    '</div></div>';
 }
 // Sets aren't logged "to" a season: a season is a date range, so today's sets count toward every
 // season you're in that's running today. Say so where people log.
@@ -1660,7 +1654,6 @@ function updateLive() {
   }
 }
 // On Today, under what you've logged: the same row in a card, so it's there when the logger closes.
-const nextCard = () => { const row = nextPick(); return row ? '<section class="card next-card">' + row + '</section>' : ''; };
 // Under the logger once a set is in: a quiet row of the lifts you usually do next. One tap opens it.
 function nextPick() {
   const ids = upNext(3);

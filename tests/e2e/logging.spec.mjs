@@ -110,7 +110,7 @@ test('editing a set works its PR out again: up to a PR gets the crown, back down
   await page.locator('#saveBtn').click();
   await expect(crowned).toHaveCount(1);
   await expect(crowned).toContainText('30 × 12');   // the 30 is the PR now, not the 20
-  await expect(card.locator('.ex-pr')).toContainText('New PR');
+  await expect(crowned).toHaveAttribute('aria-label', /a PR$/);   // said, not just a gold ring
 
   await card.locator('.chip[data-edit]', { hasText: '30 × 12' }).click();
   await page.locator('#wIn').fill('20');
@@ -121,7 +121,7 @@ test('editing a set works its PR out again: up to a PR gets the crown, back down
   expect(errors).toEqual([]);
 });
 
-test('an exercise card shows your PR next to its name', async ({ page }) => {
+test('a light set gets no gold ring; a new best does', async ({ page }) => {
   const errors = await openDemo(page);
   await openPicker(page);
   await page.locator('#exSearch').fill('bench press');
@@ -131,7 +131,8 @@ test('an exercise card shows your PR next to its name', async ({ page }) => {
   await page.locator('#aIn').fill('5');
   await page.locator('#saveBtn').click();
   const card = page.locator('#view .ex-card', { hasText: 'Bench Press' });
-  await expect(card.locator('.ex-pr')).toHaveText(/^PR \d[\d.,]* × 5$/);   // a light set: the old best stands
+  await expect(card.locator('.chip[data-edit]')).toHaveCount(1);
+  await expect(card.locator('.chip.pr')).toHaveCount(0);   // a light set: the old best stands
   await openPicker(page);
   await page.locator('#exSearch').fill('bench press');
   await page.waitForTimeout(250);
@@ -143,7 +144,8 @@ test('an exercise card shows your PR next to its name', async ({ page }) => {
   await expect(page.locator('#formErr')).toContainText('A typo?');
   await expect(page.locator('#saveBtn')).toHaveText('Log it anyway');
   await page.locator('#saveBtn').click();
-  await expect(card.locator('.ex-pr')).toContainText('New PR');
+  await expect(card.locator('.chip.pr')).toHaveCount(1);
+  await expect(card.locator('.chip.pr')).toContainText('999 × 5');
   expect(errors).toEqual([]);
 });
 

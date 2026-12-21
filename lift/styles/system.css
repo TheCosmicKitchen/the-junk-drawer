@@ -62,3 +62,25 @@ dialog:not(:has(.sheet.page)) #toast.show { transform: translate(-50%, 0); }
 @media (hover: hover) { .pl-cell:not(.on):hover::after { content: "+"; font-size: 20px; color: var(--accent); } }
 /* The current tab: its icon in the accent, its name in ink, so it reads in every theme. */
 .tabs a[aria-current="page"] .tab-label { color: var(--ink); }
+
+/* Today's lifts in one panel (app.js ledgerCard): a line for each lift, its sets as small pills,
+   the lifts you usually do next in one quiet line at the foot. A PR set gets a thin gold ring. */
+.ledger { padding: 2px 16px; }
+.ledger .lg-row { padding: 12px 0; }
+.ledger .lg-row + .lg-row { border-top: 1px solid var(--line); }
+.ledger .lg-row h3 { font-size: 17px; margin: 0; }
+.ledger .lg-row .row > .num { font-size: 13px; }
+.ledger .chips { margin-top: 8px; }
+.ledger button.chip { min-height: 32px; padding: 4px 11px; }
+.ledger .chip.pr { background: var(--chip); color: inherit; box-shadow: inset 0 0 0 1.5px var(--gold); }
+.ledger .lg-add { color: var(--muted); min-width: 40px; justify-content: center; font-size: 16px; cursor: pointer; }
+.lg-next { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; padding: 6px 0 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+.lg-next button { border: 0; background: none; color: var(--ink); font: 600 13px var(--body); min-height: 32px; padding: 0 2px; cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.lg-next i { font-style: normal; }
+@media (min-width: 960px) {
+  #view > .ledger { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; column-gap: 32px; }
+  .ledger .lg-row + .lg-row { border-top: 0; }
+  .ledger .lg-row { border-bottom: 1px solid var(--line); }
+  .lg-next { grid-column: 1 / -1; border-top: 0; }
+}
