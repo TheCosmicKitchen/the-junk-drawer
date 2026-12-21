@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date('20
 
 test('picking an avatar shows it on your button; the crew’s show in the feed', async ({ page }) => {
   const errors = await openDemo(page);
+  await page.locator('.tabs a[href="#friends"]').click();
   await expect(page.locator('#view .crew-feed .av-tag').first()).toHaveText('🐻');   // Alex picked the bear
   await page.locator('#menuBtn').click();
   await expect(page.locator('#view [data-avatar]')).toHaveCount(37);   // 36 and "just initials"

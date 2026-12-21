@@ -14,9 +14,9 @@ async function open(page, place) {
 }
 
 test('a card that breaks is left out; the rest of Today still works', async ({ page }) => {
-  const errors = await open(page, 'Today: week');
+  const errors = await open(page, 'Today: plan');
   await expect(page.locator('#view .hero')).toBeVisible();
-  await expect(page.locator('#view .broke-line')).toContainText('week couldn’t draw');
+  await expect(page.locator('#view .broke-line')).toContainText('plan couldn’t draw');
   // Logging still works.
   await openPicker(page);
   await page.locator('#exSearch').fill('bench press');
@@ -27,7 +27,7 @@ test('a card that breaks is left out; the rest of Today still works', async ({ p
   await expect(page.locator('#view .ex-card').first()).toContainText('135');
   // Noted on the phone, and shown in Settings.
   const noted = await page.evaluate(() => JSON.parse(localStorage.getItem('lift.errors')));
-  expect(noted[0].where).toBe('Today: week');
+  expect(noted[0].where).toBe('Today: plan');
   expect(noted[0].count).toBeGreaterThan(1);   // every redraw counts, as one entry
   await page.evaluate(() => { location.hash = '#settings'; });
   await expect(page.locator('#view')).toContainText('noted on this phone');
