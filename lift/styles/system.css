@@ -63,6 +63,10 @@ dialog:not(:has(.sheet.page)) #toast.show { transform: translate(-50%, 0); }
 /* The current tab: its icon in the accent, its name in ink, so it reads in every theme. */
 .tabs a[aria-current="page"] .tab-label { color: var(--ink); }
 
+/* A card that couldn't draw (app.js card()): one quiet line in its place. */
+.broke-line { font-size: 13px; margin: 8px 2px; }
+.broke-card .card-title { margin: 0 0 6px; }
+
 /* Today's lifts in one panel (app.js ledgerCard): a line for each lift, its sets as small pills,
    the lifts you usually do next in one quiet line at the foot. A PR set gets a thin gold ring. */
 .ledger { padding: 2px 16px; }

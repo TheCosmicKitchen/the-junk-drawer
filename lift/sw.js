@@ -8,7 +8,7 @@
 const CACHE = 'lift-shell-v67';
 const SCOPE = new URL('./', self.location).href;
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'logic.js', 'charts.js', 'starters.js', 'generate.js', 'share.js', 'library.js', 'tracking.js', 'plans.js', 'themes.js', 'seasons.js', 'widgets/index.js', 'widgets/pet.js', 'widgets/hats.js', 'widgets/treats.js', 'config.js', 'boot.js',
-  'core/logic.js', 'core/tracking.js', 'core/plans.js', 'core/library.js', 'core/generate.js', 'core/seasons.js', 'core/year.js', 'core/pips.js', 'core/features.js', 'core/avatars.js', 'core/affinity.js', 'data/index.js', 'data/store.js', 'data/demo.js', 'data/outbox.js', 'data/snapshot.js', 'data/timeout.js', 'state/index.js', 'styles/liftsmas.css', 'styles/phone.css', 'styles/system.css',
+  'core/logic.js', 'core/tracking.js', 'core/plans.js', 'core/library.js', 'core/generate.js', 'core/seasons.js', 'core/year.js', 'core/pips.js', 'core/features.js', 'core/avatars.js', 'core/affinity.js', 'core/errlog.js', 'data/index.js', 'data/store.js', 'data/demo.js', 'data/outbox.js', 'data/snapshot.js', 'data/timeout.js', 'state/index.js', 'styles/liftsmas.css', 'styles/phone.css', 'styles/system.css',
   'vendor/index.js', 'vendor/preact.module.js', 'vendor/hooks.module.js', 'vendor/signals-core.module.js', 'vendor/signals.module.js', 'vendor/htm.module.js',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'].map(p => new URL(p, SCOPE).href);
 const LIBS = ['cdn.jsdelivr.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
