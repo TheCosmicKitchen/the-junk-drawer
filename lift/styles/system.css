@@ -69,6 +69,11 @@ dialog:not(:has(.sheet.page)) #toast.show { transform: translate(-50%, 0); }
 
 /* Today's lifts in one panel (app.js ledgerCard): a line for each lift, its sets as small pills,
    the lifts you usually do next in one quiet line at the foot. A PR set gets a thin gold ring. */
+/* The plate loader: one end of the bar, in the logger or on its own. */
+.plate-pic { display: block; width: 100%; max-width: 420px; height: auto; max-height: 150px; margin: 8px auto; }
+.plate-line { color: var(--muted); font-variant-numeric: tabular-nums; }
+.plate-words { text-align: center; font-size: 18px; font-weight: 700; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+.plate-bar { margin-top: 8px; font-size: 14px; }
 .ledger { padding: 2px 16px; }
 .ledger .lg-row { padding: 12px 0; }
 .ledger .lg-row + .lg-row { border-top: 1px solid var(--line); }

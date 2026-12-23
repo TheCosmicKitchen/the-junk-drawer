@@ -20,6 +20,7 @@ import * as FT from './core/features.js';
 import { AVATARS, avatarOf } from './core/avatars.js';
 import * as AF from './core/affinity.js';
 import * as ERR from './core/errlog.js';
+import * as PT from './core/plates.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -749,6 +750,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.libSort) { S.lib.sort = b.dataset.libSort; drawLib(); }
   else if (b.hasAttribute('data-lib-all')) { S.libAll = true; drawLib(); }
   else if (b.dataset.libEx) openExInfo(b.dataset.libEx);
+  else if (b.hasAttribute('data-open-plates')) openPlates();
   else if (b.hasAttribute('data-lib-new')) openNewExercise(b.dataset.libNew || '');
   else if (b.dataset.more) openLogger(b.dataset.more);
   else if (b.dataset.day) toggleDay(b.dataset.day);
@@ -1561,14 +1563,13 @@ async function openEntry(exId, editing, item) {
         (editing ? '' : '<div class="boxwrap"><label class="box"><span>Sets</span><input id="nIn" inputmode="numeric" enterkeyhint="done" value="' + esc(st.sets) + '"></label>' + steppers('n', 'sets') + '</div>') +
       '</div>' +
       (editing ? '<div class="field-label"><span>Day</span></div><input class="plain-input" id="dateIn" type="date" value="' + esc(st.date) + '" max="' + today() + '">' : '') +
-      '<div id="prFlag"></div><p class="warn" id="formErr" role="alert"></p>' +
+      '<div id="plates"></div><div id="prFlag"></div><p class="warn" id="formErr" role="alert"></p>' +
       '<button class="btn primary block big" id="saveBtn">' + (editing ? 'Save changes' : 'Log set') + '</button>' +
       '<details class="more" id="moreBox"' + (st.bw || st.warm || st.showNote || st.assist || st.rpe ? ' open' : '') + '><summary>More: units, warm-up, bodyweight, effort, note</summary>' +
         '<div class="more-body">' +
           '<div class="row"><span class="seg" role="group" aria-label="Unit">' + ['lb', 'kg'].map(u => '<button type="button" data-unit="' + u + '" aria-pressed="' + (u === st.unit) + '">' + u + '</button>').join('') + '</span>' +
             '<span class="muted" style="font-size:13px">Fine-tune</span></div>' +
           '<div class="nudges" id="nudges" role="group" aria-label="Fine-tune the weight"></div>' +
-          '<div class="hint-line" id="plates"></div>' +
           moreFields(TY, st) +
           '<div class="toggles">' +
             '<button type="button" class="toggle" data-t="warm" aria-pressed="' + st.warm + '">Warm-up</button>' +
@@ -1657,6 +1658,54 @@ function wireEntry() {
   [$('wIn'), $('aIn')].forEach(i => i.addEventListener('focus', () => i.select()));
   inner.querySelectorAll('input').forEach(i => i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('saveBtn').click(); } }));
 }
+// The plate loader. In the logger a barbell lift says what goes on each side, and a tap shows it as a
+// picture (it stays the way you leave it). On its own (Library → Plates) it works for any weight.
+const barOf = unit => (PT.BARS[unit].includes((prefs.bar || {})[unit]) ? prefs.bar[unit] : PT.BARS[unit][0]);
+const barPick = unit => '<div class="row plate-bar"><span class="muted">Bar</span><span class="seg" role="group" aria-label="Bar weight">' + PT.BARS[unit].map(w =>
+  '<button type="button" data-bar="' + w + '" aria-pressed="' + (w === barOf(unit)) + '">' + w + ' ' + unit + '</button>').join('') + '</span></div>';
+const plateWords = (p, unit) => PT.words(p.perSide) + (p.exact ? '' : ' (makes ' + L.fmtLoad(p.total) + ' ' + unit + ')');
+const usesBar = ex => !!ex && ['barbell', null].includes(LIB.equipmentKeyOf(ex) || null);
+function drawPlates() {
+  const box = $('plates'), s = st();
+  if (!box) return;
+  // The bar picker stays while the weight is under the bar, so a lighter bar can be picked.
+  const p = !s.assist && s.weight > 0 && usesBar(S.byId.get(LG.exId)) ? PT.load(s.weight, s.unit, barOf(s.unit)) : null;
+  box.innerHTML = p || (prefs.plates && s.weight > 0 && !s.assist && usesBar(S.byId.get(LG.exId)))
+    ? '<button type="button" class="linkbtn plate-line" data-plates aria-expanded="' + !!prefs.plates + '">' + esc(p ? plateWords(p, s.unit) : 'Lighter than the bar') + ' <span aria-hidden="true">' + (prefs.plates ? '⌃' : '⌄') + '</span></button>' +
+      (prefs.plates ? (p ? PT.svg(p.perSide, s.unit) : '') + barPick(s.unit) : '')
+    : '';
+}
+const PLT = { weight: null, unit: 'lb' };
+function openPlates() {
+  LG.mode = 'plates';
+  PLT.unit = prefs.unit; PLT.weight = prefs.unit === 'kg' ? 100 : 225;
+  inner.innerHTML = '<div class="sheet-head"><h2 id="sheetTitle">Plates</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
+    '<div class="sheet-body"><div class="boxwrap"><label class="box"><span>Total, bar included <i id="ptUnit"></i></span><input id="ptW" inputmode="decimal" enterkeyhint="done" autocomplete="off"></label>' + steppers('pt', 'weight') + '</div>' +
+      '<div id="ptPic"></div></div>';
+  $('ptW').value = L.fmtLoad(PLT.weight);
+  $('ptW').addEventListener('focus', () => $('ptW').select());
+  $('ptW').addEventListener('input', () => { PLT.weight = L.parseLoad($('ptW').value); drawPlateSheet(); });
+  drawPlateSheet();
+  openSheet();
+}
+function drawPlateSheet() {
+  const u = PLT.unit, p = PT.load(PLT.weight, u, barOf(u));
+  $('ptUnit').textContent = u;
+  $('ptPic').innerHTML = PT.svg(p ? p.perSide : [], u) +
+    '<p class="plate-words" role="status">' + esc(PLT.weight == null ? 'Enter a weight' : p ? plateWords(p, u) : 'Lighter than the bar') + '</p>' + barPick(u) +
+    '<div class="row plate-bar"><span class="muted">Unit</span><span class="seg" role="group" aria-label="Unit">' + ['lb', 'kg'].map(x => '<button type="button" data-pt-unit="' + x + '" aria-pressed="' + (x === u) + '">' + x + '</button>').join('') + '</span></div>';
+}
+function plateClick(b) {
+  if (b.dataset.pt) {   // to the next weight up or down that loads evenly: 5 lb or 2.5 kg
+    const step = PLT.unit === 'kg' ? 2.5 : 5;
+    PLT.weight = Math.max(barOf(PLT.unit), Math.min(2000, (PLT.weight || 0) + Number(b.dataset.pt) * step));
+    $('ptW').value = L.fmtLoad(PLT.weight);
+  } else if (b.dataset.ptUnit) {
+    PLT.unit = b.dataset.ptUnit; PLT.weight = PLT.unit === 'kg' ? 100 : 225;
+    $('ptW').value = L.fmtLoad(PLT.weight);
+  }
+  drawPlateSheet();
+}
 function updateLive() {
   const s = st();
   const btn = $('saveBtn');
@@ -1666,11 +1715,7 @@ function updateLive() {
     const load = s.weight > 0 ? ' @ ' + (s.assist ? 'BW−' : '') + L.fmtLoad(s.weight) + ' ' + s.unit : s.weight == null && F.needsLoad ? ' (enter a weight)' : '';
     btn.textContent = 'Log ' + (s.sets > 1 ? s.sets + ' × ' : '') + F.text(s.amount, TRO()) + (F.noun && s.sets === 1 ? ' ' + F.noun(s.amount) : '') + load;
   }
-  // plates, for barbell-ish loads
-  const pl = s.weight != null && s.weight >= L.BAR[s.unit] ? L.plateLoadout(s.weight, L.BAR[s.unit], L.PLATES[s.unit]) : null;
-  $('plates').textContent = pl && pl.perSide.length
-    ? 'Plates per side on a ' + L.BAR[s.unit] + ' ' + s.unit + ' bar: ' + pl.perSide.map(L.fmtLoad).join(' · ') + (Math.abs(pl.total - s.weight) > 1e-6 ? ' (= ' + L.fmtLoad(pl.total) + ')' : '')
-    : '';
+  drawPlates();
   // PR flag
   // The set as it stands, read the same way it will be saved. Rep sets compare with your best at that
   // rep count; others with your longest, farthest or heaviest.
@@ -1730,6 +1775,13 @@ inner.addEventListener('click', async e => {
     return closeSheet();
   }
   if (b.hasAttribute('data-change')) return openLogger();
+  if (b.hasAttribute('data-plates')) { prefs.plates = !prefs.plates; savePrefs(); return drawPlates(); }
+  if (b.dataset.bar) {
+    const unit = LG.mode === 'plates' ? PLT.unit : st().unit;
+    prefs.bar = { ...prefs.bar, [unit]: Number(b.dataset.bar) }; savePrefs();
+    return LG.mode === 'plates' ? drawPlateSheet() : drawPlates();
+  }
+  if (LG.mode === 'plates') return plateClick(b);
   if (LG.mode === 'pick' && (b.dataset.pkMus != null || b.dataset.pkEq || b.dataset.pkMine != null)) {
     const f = LG.pf;
     if (b.dataset.pkMus != null) { f.mus = b.dataset.pkMus || null; if (!f.mus) { f.eq = null; f.mine = false; } }
@@ -5802,7 +5854,7 @@ function libChips(f, pre, lead = []) {
 function renderLibrary() {
   const n = S.exercises.filter(e => !e.deleted_at).length;
   view.innerHTML = '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.library) + '</h2>' +
-      (me && me.is_admin ? '<button class="btn" data-lib-new>+ New exercise</button>' : '') + '</div>' +
+      '<span class="head-actions"><button class="btn" data-open-plates>Plates</button>' + (me && me.is_admin ? '<button class="btn" data-lib-new aria-label="New exercise">+ New</button>' : '') + '</span></div>' +
     '<section class="card lib-card"><input class="search" id="libSearch" type="search" placeholder="Search ' + n + ' exercises" autocomplete="off" aria-label="Search the library" value="' + esc(S.lib.q) + '">' +
       '<div id="libFilters">' + libChips(S.lib, 'lib') + '</div></section>' +
     '<div id="libList" class="lib-wrap">' + libListHtml() + '</div>';
