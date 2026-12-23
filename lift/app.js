@@ -16,6 +16,7 @@ import { PACKS, PACK_ORDER, progress as packProgressOf, runWindow, eventDates, j
 import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
 import { pipAttrs } from './core/pips.js';
+import * as UB from './core/unfinished.js';
 import * as FT from './core/features.js';
 import { AVATARS, avatarOf } from './core/avatars.js';
 import * as AF from './core/affinity.js';
@@ -559,11 +560,11 @@ function renderLog() {
   clearTimeout(LOG_LATER); LOG_LATER = null;
   const sets = todaySets();
   const groups = groupByExercise(sets);
-  view.innerHTML = card('Today: theme note', themeHint) + (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('top')) : '') + card('Today: header', () => heroHtml(sets, groups)) +
+  view.innerHTML = card('Today: theme note', themeHint) + (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('top')) + card('Today: Unfinished Business', () => ubCard('top')) : '') + card('Today: header', () => heroHtml(sets, groups)) +
     card('Today: widgets', () => widgetCards('log')) +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
     card('Today: plan', () => (todaysDays().length ? dayCard() : planCard())) +
     card('Today: routine', followCard) +
-    (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('day')) : '') +
+    (on('holidays') ? card('Today: Unfinished Business', () => ubCard('day')) + card('Today: Liftsmas', () => liftsmasCard('day')) : '') +
     card('Today: cardio', cardioCard) +
     (groups.length ? ledgerCard(groups) + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
@@ -761,6 +762,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.followItem) { const it = S.itemsById.get(b.dataset.followItem); if (it) openEntry(it.exercise_id, null, it); }
   else if (b.dataset.start) startFollowing(b.dataset.start);
   else if (b.hasAttribute('data-lx-open')) openLiftsmas();
+  else if (b.dataset.ub) ubClick(b);
   else if (b.dataset.lxToggle) lxToggle(b.dataset.lxToggle);
   else if (b.hasAttribute('data-lx-fold')) { prefs.lxOpen = !prefs.lxOpen; savePrefs(); render(); }
   else if (b.hasAttribute('data-lx-no')) { prefs.lxNo = lxYear(); savePrefs(); render(); }
@@ -867,7 +869,7 @@ function lastSession(exId) {
 // people's steps get each person's last weight instead).
 const loadFor = (it, sharing) => (it.load_mode === 'fixed' && (sharing || !ownStep(it)) ? { load_mode: 'last', load_value: 0 } : { load_mode: it.load_mode, load_value: it.load_value });
 // Is this step in a routine of yours (a set weight only applies to the person who set it)?
-const ownStep = it => { const t = tplById(it.template_id); return !!t && isMine(t); };
+const ownStep = it => { if (it.ub) return true; const t = tplById(it.template_id); return !!t && isMine(t); };
 // Following a plan: in its workouts, a lift with a progression gets that week's % of your best, and a
 // deload week lightens the usual suggestion. Everything else is the step's own rule (baseSuggest).
 function suggestFor(it) {
@@ -1794,6 +1796,7 @@ inner.addEventListener('click', async e => {
   if (LG.mode === 'exinfo' || LG.mode === 'libaddto' || LG.mode === 'newex' || LG.mode === 'libmerge') return libSheetClick(b);
   if (LG.mode === 'widget') return widgetSheetClick(b);
   if (LG.mode === 'liftsmas') return lxSheetClick(b);
+  if (LG.mode === 'unfinished') return closeSheet();
   if (b.dataset.pick && LG.multi) {
     const id = b.dataset.pick, i = LG.multi.indexOf(id);
     if (i >= 0) LG.multi.splice(i, 1); else LG.multi.push(id);
@@ -4696,7 +4699,7 @@ const stepName = names => { for (const n of names) { const id = S.nameIndex.get(
 // Earn any stamps your sets have reached, once each. Runs after data loads and after sets save.
 const STAMPING = new Set();
 let stampTimer = null;
-function checkStamps() { clearTimeout(stampTimer); stampTimer = setTimeout(earnStamps, 800); }
+function checkStamps() { clearTimeout(stampTimer); stampTimer = setTimeout(() => { earnStamps(); ubCheck(); }, 800); }
 async function earnStamps() {
   if (!S.myId || !S.runs || !S.stampRows) return;
   for (const key of PACK_ORDER) {
@@ -4890,6 +4893,128 @@ function festiveEnd() {
   if (f.skin !== undefined && prefs.theme === PACKS[f.key].theme) { prefs.theme = f.skin || undefined; T = applyTheme(prefs.theme); if (currentTab) $('pageTitle').textContent = T.titles[currentTab]; }
   if (f.hat !== undefined && ((prefs.widgetData || {}).pet || {}).hat === 'santa') widgetCtx(widgetById('pet')).save({ hat: f.hat });
   savePrefs();
+}
+
+// ===========================================================================
+// Unfinished Business (core/unfinished.js): eight lifts from your own log to go back for, one a day
+// from December 24 to 31, on top of whatever you're training. A "starts tomorrow" card shows on the
+// 23rd. Joining is a season run like any pack's, so your other phones know; the list itself is kept
+// on this device (prefs.ub), and worked out again from the same sets if it's missing. A name is
+// crossed off by logging its target, from here or any other way. What's left stays through January.
+// ===========================================================================
+const UB_KEY = 'unfinished';
+function ubFont() {
+  if (!$('ubFont')) document.head.insertAdjacentHTML('beforeend', '<link id="ubFont" rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Special+Elite&display=swap">');
+}
+const ubSets = () => S.recent.filter(s => s._sync !== 'gone');
+const ubRun = year => myRuns(UB_KEY).find(r => r.starts_on.slice(0, 4) === String(year));
+// The list as your log has it, remembered until your sets are loaded again.
+const UB_BUILT = {};
+function ubBuild(year) {
+  if (UB_BUILT.sets === S.recent && UB_BUILT.n === S.recent.length && UB_BUILT.year === year) return UB_BUILT.v;
+  const seen = new Set(), days = S.days.filter(d => d.sets > 0).map(d => d.performed_on).sort();
+  const sets = ubSets().concat(...S.lastOld.values()).filter(s => !seen.has(s.id) && seen.add(s.id));
+  const v = UB.build(sets, year, { ex: id => S.byId.get(id), muscle: ex => LIB.muscleKeyOf(ex), days, firstDay: days[0] });
+  Object.assign(UB_BUILT, { sets: S.recent, n: S.recent.length, year, v });
+  return v;
+}
+// Your list for the days it's on, or null: not joined, put away, or another time of year.
+function ubMine() {
+  const year = UB.yearOf(today()), run = year && S.myId && on('holidays') && ubRun(year);
+  if (!run) return null;
+  if (!prefs.ub || prefs.ub.run !== run.id) {
+    if (!S.fresh) return null;   // joined on another phone: wait for your sets before working it out
+    const { list, spares } = ubBuild(year);
+    if (!list.length) return null;
+    prefs.ub = { run: run.id, year, list, spares, seen: [] }; savePrefs();
+  }
+  return prefs.ub.away ? null : prefs.ub;
+}
+const ubWeekday = d => fmtDay(d, { weekday: 'long' });
+const ubBar = (name, when) => '<div class="ub-row ub-next"><span class="ub-bar" style="width:' + Math.min(190, 40 + name.length * 7) + 'px" role="img" aria-label="Hidden"></span><small>' + esc(when) + '</small></div>';
+// slot 'top': the card the day before, then the invite. slot 'day': your list, under what you're following.
+function ubCard(slot) {
+  const t = today();
+  if (slot === 'day') { const u = ubMine(); return u ? (ubFont(), ubList(u, t)) : ''; }
+  const year = Number(t.slice(0, 4)), md = t.slice(5), tease = md === UB.TEASE;
+  if (!(tease || (md >= UB.FROM && md <= UB.LAST)) || !S.myId || !S.runs || !S.fresh || prefs.ubNo === year || ubRun(year)) return '';
+  const { list } = ubBuild(year);
+  if (!list.length) return '';
+  ubFont();
+  const n = UB.numWord(list.length);
+  return '<section class="card ub-cover"><div class="ub-in"><div class="ub-icon" aria-hidden="true">🎯</div><h2>Unfinished Business</h2>' +
+    (tease ? '<p>You left a few lifts hanging this year. ' + n[0].toUpperCase() + n.slice(1) + ' of them are on your list, and the first name comes out tomorrow.</p><p class="ub-date">December 24 to New Year’s Eve</p>'
+      : '<p>There are ' + n + ' names on your list. Cross them off by New Year’s Eve, about ten minutes each, on top of your own plan.</p><button class="btn block ub-go" data-ub="join">See who’s first</button>') +
+    '<button class="linkish" data-ub="no">Not this year</button></div></section>';
+}
+function ubList(u, t) {
+  const n = u.list.length, over = t > u.year + '-' + UB.LAST;
+  const rows = u.list.map((p, i) => ({ p, i, due: UB.dueOf(u.year, i, n), ...UB.progress(p, ubSets(), u.year) }));
+  const got = rows.filter(r => r.on), left = rows.filter(r => !r.on && r.due <= t), next = rows.find(r => r.due > t);
+  if (over && got.length === n) return '';
+  const fold = open => ' data-ub="fold" aria-expanded="' + open + '"';
+  const count = got.length + ' of ' + n;
+  // The one on top: the one you tapped, else the newest name you haven't got yet.
+  const now = left.find(r => r.i === S.ubOpen) || (over ? null : left[left.length - 1]);
+  if (prefs.ubFold) return '<section class="card ub-list ub-small"><button class="ub-sum"' + fold(false) + '><span aria-hidden="true">🎯</span><span><b>' + esc(now ? exName(now.p.ex) + ', ' + now.p.due : 'Unfinished Business') + '</b><small>' + (now ? 'Unfinished Business · ' : '') + count + '</small></span><span class="sf-chev" aria-hidden="true">›</span></button></section>';
+  const row = r => (r.on ? '<div class="ub-row ub-got"><b>' + esc(exName(r.p.ex)) + '</b><span class="ub-mark">got it ✓</span></div>'
+    : r.due <= t ? '<button class="ub-row" data-ub="open" data-i="' + r.i + '"><b>' + esc(exName(r.p.ex)) + '</b><span class="ub-due">' + esc(r.p.due) + '</span></button>'
+    : ubBar(exName(r.p.ex), ubWeekday(r.due)));
+  const page = r => '<div class="ub-page"><h3>🎯 ' + esc(exName(r.p.ex)) + '</h3><div class="ub-amt">' + esc(r.p.due) + '</div><p>' + esc(r.p.why) + '</p>' +
+    '<ol>' + r.p.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>' +
+    '<button class="btn block ub-go" data-ub="go" data-i="' + r.i + '">' + (r.have ? r.have + ' of ' + r.of + ' done. Keep going' : 'Go get it') + '</button>' +
+    (u.spares.length && !r.have && !over ? '<button class="linkish" data-ub="swap" data-i="' + r.i + '">Swap this one</button>' : '') + '</div>';
+  const note = over ? 'Still at large. They’ll wait here through January.'
+    : got.length === n ? 'Every name crossed off. A good way to end ' + u.year + '.'
+    : !now && next ? 'Nothing left for today. The next name comes out ' + (next.due === L.addDays(t, 1) ? 'tomorrow' : ubWeekday(next.due)) + '.' : '';
+  return '<section class="card ub-list"><header><h2>Unfinished Business</h2><span>' + count + '</span><button class="iconbtn sm"' + fold(true) + ' aria-label="Show less">✕</button></header>' +
+    (now ? page(now) : '') + (note ? '<p class="ub-note">' + esc(note) + '</p>' : '') + rows.filter(r => r !== now).map(row).join('') +
+    '<footer><button class="linkish" data-ub="away">' + (over ? 'Let them go' : 'Put the list away') + '</button></footer></section>';
+}
+async function ubClick(b) {
+  const act = b.dataset.ub, i = Number(b.dataset.i), u = act === 'no' || act === 'join' ? null : ubMine();
+  if (act === 'fold') { prefs.ubFold = !prefs.ubFold; savePrefs(); return render(); }
+  if (act === 'no') { prefs.ubNo = Number(today().slice(0, 4)); savePrefs(); render(); return toast('Put away until next year', { label: 'Undo', run: () => { delete prefs.ubNo; savePrefs(); render(); } }); }
+  if (act === 'join') {
+    b.disabled = true;
+    try { S.runs = (S.runs || []).concat(await store.addRun({ season_key: UB_KEY, starts_on: today() })); render(); checkStamps(); writeSnap(); }
+    catch (x) { fail(x); b.disabled = false; }
+    return;
+  }
+  if (!u) return;
+  if (act === 'away') { u.away = 1; savePrefs(); render(); return toast('List put away', { label: 'Undo', run: () => { delete u.away; savePrefs(); render(); } }); }
+  if (act === 'open') { S.ubOpen = i; return render(); }
+  if (act === 'swap') { u.list[i] = u.spares.shift(); S.ubOpen = i; savePrefs(); return render(); }
+  if (act === 'go') {
+    const p = u.list[i], fixed = p.w > 0 && p.kind !== 'again';
+    openEntry(p.ex, null, { id: 'ub:' + i, ub: true, template_id: null, exercise_id: p.ex, sets: p.sets, reps: p.reps, duration_s: p.sec, distance_m: null,
+      load_mode: fixed ? 'fixed' : 'last', load_value: fixed ? p.w : 0, unit: p.unit, rest_s: null, note: p.kind === 'again' ? null : p.steps.join(' · ') });
+  }
+}
+// Got one? Stamp it, once, however it was logged. One you got on an earlier day (another phone) just
+// shows as crossed off; one you took back (an undone set) can be won again.
+function ubCheck() {
+  const u = ubMine(); if (!u) return;
+  const done = u.list.map(p => ({ p, on: UB.progress(p, ubSets(), u.year).on })).filter(x => x.on);
+  const kept = u.seen.filter(id => done.some(x => x.p.ex === id)), fresh = done.filter(x => !kept.includes(x.p.ex));
+  if (!fresh.length && kept.length === u.seen.length) return;
+  const show = fresh.find(x => x.on === today());
+  if (show && sheet.open) return void (stampTimer = setTimeout(ubCheck, 1500));   // busy logging: when the sheet closes
+  u.seen = kept.concat(fresh.filter(x => x === show || x.on !== today()).map(x => x.p.ex)); savePrefs();
+  if (currentTab === 'log') render();
+  if (show) ubGot(u, show.p, done.length === u.list.length);
+}
+const UB_SAID = { again: 'Good to have it back.', near: 'It was there all along.', more: 'There’s the one more.', hold: 'Held.' };
+function ubGot(u, p, all) {
+  const mine = todaySets().filter(s => s.exercise_id === p.ex && s.is_warmup !== true), top = mine.reduce((a, s) => (Number(s.weight) > Number(a.weight) || (Number(s.weight) === Number(a.weight) && (s.reps || s.duration_s || 0) > (a.reps || a.duration_s || 0)) ? s : a), mine[0]);
+  LG.mode = 'unfinished';
+  ubFont();
+  inner.innerHTML = '<div class="ub-won"><h2 id="sheetTitle">' + esc(exName(p.ex)) + '</h2><p class="ub-big">' + esc(p.due) + '</p><div class="ub-stamp">Got it</div><p class="ub-big">' + UB_SAID[p.kind] + '</p>' +
+    '<ul>' + p.line.concat([['Today', setText(top)]]).map(([a, b]) => '<li><span>' + esc(a) + '</span><span>' + esc(b) + '</span></li>').join('') + '</ul>' +
+    (all ? '<p class="ub-big">That’s everyone. A good way to end ' + u.year + '.</p>' : '') +
+    '<button class="btn block ub-go" data-close>' + (all ? 'Done' : 'Back to lifting') + '</button></div>';
+  openSheet();
+  vibrate([30, 60, 90]);
 }
 
 function stampHtml(pack, st, small) {
@@ -6174,6 +6299,8 @@ function specialPips(day) {
       if (added) routineItems(t.id).forEach(it => { if (it.exercise_id && !out.has(it.exercise_id)) out.set(it.exercise_id, pack.pips); });
     });
   }
+  const u = ubMine();
+  if (u) for (const p of u.list) if (UB.progress(p, ubSets(), u.year).on === day) out.set(p.ex, 'target');
   return out;
 }
 // Finished? Every working set today is in a card (any device) or a private finish on this phone.

@@ -10,7 +10,7 @@ export const FEATURES = [
   { id: 'fun', name: 'Badges and fun comparisons', blurb: 'Clubs, medals and “about a small car” on Progress.' },
   { id: 'seasons', name: 'Seasons', blurb: 'Lifting over the same dates with the crew, goals and Wrapped.' },
   { id: 'year', name: 'Your Year', blurb: 'A level and points for the whole year.' },
-  { id: 'holidays', name: 'Events and packs', blurb: 'The 12 Days of Liftsmas, feast days and stamp packs you can join.' },
+  { id: 'holidays', name: 'Events and packs', blurb: 'The 12 Days of Liftsmas, Unfinished Business, feast days and stamp packs you can join.' },
 ];
 export const isOn = (f, id) => !(f && f[id] === false);
 // Every extra off: the plain logger. Everything on is just {}.

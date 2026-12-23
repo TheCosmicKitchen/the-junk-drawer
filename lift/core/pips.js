@@ -6,7 +6,7 @@
 // The style travels with each lift in the post (item[7]), so the crew sees the same pips whatever
 // theme they wear.
 //
-//   shape   square | dot | present (a box with a ribbon cross)
+//   shape   square | dot | present (a box with a ribbon cross) | target (rings, for Unfinished Business)
 //   box     the set's colour; a list cycles set by set (red, green, blue gifts)
 //   ribbon  the ribbon (present only)
 //   prBox, prRibbon   the same for a PR set
@@ -15,6 +15,7 @@ export const PIPS = {
   square: { shape: 'square' },
   dot: { shape: 'dot' },
   present: { shape: 'present', box: ['#b3261e', '#1f6b45', '#2a5fd3'], ribbon: '#d9a520', prBox: '#d9a520', prRibbon: '#fff4d6' },
+  target: { shape: 'target', box: ['#a62b22'], ribbon: '#fff4e6', prBox: '#a62b22', prRibbon: '#f0c04a' },
 };
 export const pipStyle = key => PIPS[key] || PIPS.square;
 
