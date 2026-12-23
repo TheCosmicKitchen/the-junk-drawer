@@ -816,6 +816,7 @@ view.addEventListener('click', async e => {
   else if (b.hasAttribute('data-crew-more')) { crewShown += CREW_STEP; refreshFeed(); }
   else if (b.hasAttribute('data-share-wins')) { prefs.shareWins = prefs.shareWins === false; savePrefs(); render(); toast(prefs.shareWins ? 'Your wins go to the crew again.' : 'Your wins stay private from now on.'); }
   else if (b.dataset.winFold) { const k = b.dataset.winFold; if (winFlip.has(k)) winFlip.delete(k); else winFlip.add(k); if (currentTab === 'friends') refreshFeed(); else render(); }
+  else if (b.dataset.doWin) { const w = DO_SRC.get(b.dataset.doWin); if (w) doFeedWorkout(w); }
   else if (b.dataset.winDel) removeWin(b.dataset.winDel);
   else if (b.dataset.winShare) { const src = SHARE_SRC.get(b.dataset.winShare); if (src) shareWorkout(src.w, src.extras, b); }
   else if (b.dataset.trend) { S.trendEx = b.dataset.trend; S.hist = S.hist || new Map(); location.hash = '#progress'; setTimeout(() => { const t = $('trendBox'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200); }
@@ -1897,7 +1898,7 @@ function setRoutines(r) {
   S.itemsById = new ItemMap(r.items.map(i => [i.id, i]));
 }
 // A routine's rows, as stored. A row is an exercise, or (in a workout) a link to a block.
-const rawItems = id => (itemsByTpl().get(id) || []).slice().sort((a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)));
+const rawItems = id => (itemsByTpl().get(id) || (feedWorkout(id) || {}).items || []).slice().sort((a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)));
 // A linked block's steps, standing in for the link: ids are "<link id>~<block step id>", so
 // following, logging and counting work as if they were the workout's own. Edits go to the block.
 function linkedSteps(ref) {
@@ -1910,7 +1911,7 @@ const routineItems = id => rawItems(id).flatMap(it => (it.block_id ? linkedSteps
 // itemsById also finds a linked block's steps by their "<link>~<step>" id.
 class ItemMap extends Map {
   get(id) {
-    const v = super.get(id);
+    const v = super.get(id) || (String(id).startsWith(FEED_ID) ? (feedWorkout(id.slice(0, id.lastIndexOf(':'))) || { items: [] }).items.find(x => x.id === id) : undefined);
     if (v || typeof id !== 'string' || !id.includes('~')) return v;
     const ref = super.get(id.split('~')[0]);
     return ref && ref.block_id ? linkedSteps(ref).find(x => x.id === id) : undefined;
@@ -1982,8 +1983,48 @@ function stepDone(item) {
   }
   return left;
 }
+// A friend's workout from the feed, followed as a routine for today: their lifts, sets and reps, at
+// your own weights. It lives in this browser until tomorrow and never joins your saved routines.
+const FEED_ID = 'feed:';
+const FEED_WK = { day: '', list: [] };
+function feedWorkout(id) {
+  if (typeof id !== 'string' || !id.startsWith(FEED_ID)) return undefined;
+  if (FEED_WK.day !== today()) {
+    let f = null;
+    try { f = JSON.parse(localStorage.getItem('lift.feedWorkouts') || 'null'); } catch (e) {}
+    FEED_WK.day = today();
+    FEED_WK.list = f && f.day === FEED_WK.day && Array.isArray(f.list) ? f.list.filter(w => w && w.id && Array.isArray(w.items)) : [];
+  }
+  return FEED_WK.list.find(w => w.id === id);
+}
+// The lifts of a feed post that are in the library, as routine steps.
+function feedSteps(w) {
+  const id = FEED_ID + w.id, items = w.summary && Array.isArray(w.summary.items) ? w.summary.items : [];
+  return items.map(it => ({ it, exId: exByFeedName(it[0]) })).filter(x => x.exId).map(({ it, exId }, i) => ({
+    id: id + ':' + i, template_id: id, exercise_id: exId, position: i + 1, block_id: null, with_next: false, rest_s: null, note: null,
+    ...stepTarget(exId), ...TR.feedTarget(it), load_mode: 'last', load_value: 0, unit: prefs.unit }));
+}
+// Posts carry a lift's name, cut at 40 letters.
+function exByFeedName(name) {
+  const n = String(name || ''), id = S.nameIndex.get(L.norm(n));
+  if (id || n.length < 40) return id;
+  const e = S.exercises.find(x => !x.deleted_at && x.name.startsWith(n));
+  return e && e.id;
+}
+const DO_SRC = new Map();
+function doFeedWorkout(w) {
+  const items = feedSteps(w), id = FEED_ID + w.id;
+  if (!items.length) return;
+  if (!feedWorkout(id)) {
+    FEED_WK.list.push({ id, name: w.title.replace(/ · \d+$/, ''), kind: 'workout', created_by: w.created_by, items });
+    try { localStorage.setItem('lift.feedWorkouts', JSON.stringify(FEED_WK)); } catch (e) {}
+  }
+  // Lifts the library doesn't have are named; a post holds ten, so past that they're only counted.
+  const gone = w.summary.items.map(it => String(it[0])).filter(n => !exByFeedName(n)), cut = (Number(w.summary.lifts) || 0) - w.summary.items.length;
+  startFollowing(id, true, 'Their lifts and reps, your weights.' + (gone.length ? ' Not in the library: ' + gone.join(', ') + '.' : '') + (cut > 0 ? ' The post leaves out ' + cut + ' more.' : ''));
+}
 // Start a routine for today, or (add) put it after what you're already doing.
-function startFollowing(id, add) {
+function startFollowing(id, add, say) {
   const t = tplById(id);
   if (!t) return;
   prefetchLast(routineItems(t.id).map(it => it.exercise_id));
@@ -1992,7 +2033,7 @@ function startFollowing(id, add) {
   saveFollow(add ? (cur.includes(id) ? cur : cur.concat(id)) : [id]);
   if (sheet.open) { flushSaves(); sheet.close(); }
   if (location.hash !== '#log') location.hash = '#log'; else render();
-  toast(adding ? 'Added ' + t.name + ' to today.' : 'Following ' + t.name + '. Tap a step to start.');
+  toast(say || (adding ? 'Added ' + t.name + ' to today.' : 'Following ' + t.name + '. Tap a step to start.'));
 }
 function unfollow(id) { saveFollow(followIds().filter(x => x !== id)); render(); }
 function stopFollowing() { saveFollow([]); render(); }
@@ -2930,7 +2971,7 @@ const seasonSub = id => (S.seasonSubs || []).find(x => x.season_id === id);
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const byPos = (a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id));
 const planFor = sid => (S.plan || []).filter(p => p.season_id === sid).sort(byPos);
-const tplById = id => tplIndex().get(id);
+const tplById = id => tplIndex().get(id) || feedWorkout(id);
 const dayList = mask => DAY_NAMES.filter((_, i) => mask & (1 << i)).join(', ');
 function planLine(s) {
   const plan = planFor(s.id);
@@ -5663,6 +5704,13 @@ function sessionSummaryHtml(w, extra, whoTag, when) {
     '<span class="ws-sum-mid"><span class="win-body">' + whoTag + ' ' + esc(w.title) + '</span><small>' + esc(line) + (extra.length ? ' · +' + extra.length : '') + '</small></span>' +
     '<span class="sf-chev" aria-hidden="true">›</span></button>';
 }
+// On someone else's workout: do it yourself today.
+function doButton(w) {
+  if (w.created_by === S.myId || !feedSteps(w).length) return '';
+  DO_SRC.set(w.id, w);
+  const f = following(), has = f && f.ids.includes(FEED_ID + w.id);
+  return '<button class="btn block ws-do" data-do-win="' + esc(w.id) + '">' + (has ? 'On today: open it' : f ? 'Add it to today' : 'Do this workout') + '</button>';
+}
 function sessionCardHtml(w, extra) {
   const m = w.summary || {}, items = Array.isArray(m.items) ? m.items : [];
   const names = new Set(items.map(it => String(it[0])));
@@ -5689,7 +5737,7 @@ function sessionCardHtml(w, extra) {
     (stats ? '<div class="ws-stats">' + stats + '</div>' : '') +
     (rows ? '<ol class="ws-lifts">' + rows + '</ol>' : '') +
     (badges ? '<div class="ws-badges">' + badges + '</div>' : '') +
-    (foot ? '<div class="ws-foot">' + esc(foot) + '</div>' : '') + '</div>';
+    (foot ? '<div class="ws-foot">' + esc(foot) + '</div>' : '') + doButton(w) + '</div>';
 }
 // ===========================================================================
 // The exercise library: every lift in the catalogue, browsable by muscle and equipment, each with
