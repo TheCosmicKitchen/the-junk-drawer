@@ -156,4 +156,11 @@
 }
 .ws-grid .pip-present i:nth-child(3n+2) { --b: var(--pip-box2, var(--pip-box, var(--accent))); }
 .ws-grid .pip-present i:nth-child(3n) { --b: var(--pip-box3, var(--pip-box, var(--accent))); }
+.ws-grid:has(.pip-target) { width: auto; }
+.ws-grid .pip-target i {
+  --b: var(--pip-box, var(--accent)); --r: var(--pip-ribbon, var(--card));
+  width: 8px; height: 8px; border-radius: 50%; opacity: 1;
+  background: radial-gradient(circle, var(--b) 0 1.4px, var(--r) 1.8px 2.5px, var(--b) 2.9px);
+}
+.ws-grid .pip-target i.pr { --b: var(--pip-pr-box, var(--gold)); --r: var(--pip-pr-ribbon, var(--card)); }
 .ws-grid .pip-present i.pr { --b: var(--pip-pr-box, var(--gold)); --r: var(--pip-pr-ribbon, var(--card)); }
