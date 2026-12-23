@@ -1680,7 +1680,7 @@ function openPlates() {
   LG.mode = 'plates';
   PLT.unit = prefs.unit; PLT.weight = prefs.unit === 'kg' ? 100 : 225;
   inner.innerHTML = '<div class="sheet-head"><h2 id="sheetTitle">Plates</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
-    '<div class="sheet-body"><div class="boxwrap"><label class="box"><span>Weight on the bar <i id="ptUnit"></i></span><input id="ptW" inputmode="decimal" enterkeyhint="done" autocomplete="off"></label>' + steppers('pt', 'weight') + '</div>' +
+    '<div class="sheet-body"><div class="boxwrap"><label class="box"><span>Total, bar included <i id="ptUnit"></i></span><input id="ptW" inputmode="decimal" enterkeyhint="done" autocomplete="off"></label>' + steppers('pt', 'weight') + '</div>' +
       '<div id="ptPic"></div></div>';
   $('ptW').value = L.fmtLoad(PLT.weight);
   $('ptW').addEventListener('focus', () => $('ptW').select());
@@ -5854,7 +5854,7 @@ function libChips(f, pre, lead = []) {
 function renderLibrary() {
   const n = S.exercises.filter(e => !e.deleted_at).length;
   view.innerHTML = '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.library) + '</h2>' +
-      '<span class="head-actions"><button class="btn" data-open-plates>Plates</button>' + (me && me.is_admin ? '<button class="btn" data-lib-new>+ New exercise</button>' : '') + '</span></div>' +
+      '<span class="head-actions"><button class="btn" data-open-plates>Plates</button>' + (me && me.is_admin ? '<button class="btn" data-lib-new aria-label="New exercise">+ New</button>' : '') + '</span></div>' +
     '<section class="card lib-card"><input class="search" id="libSearch" type="search" placeholder="Search ' + n + ' exercises" autocomplete="off" aria-label="Search the library" value="' + esc(S.lib.q) + '">' +
       '<div id="libFilters">' + libChips(S.lib, 'lib') + '</div></section>' +
     '<div id="libList" class="lib-wrap">' + libListHtml() + '</div>';
