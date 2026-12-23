@@ -51,6 +51,7 @@
 .ws-grid > span { display: flex; gap: 2px; }
 .ws-grid i { width: 7px; height: 7px; border-radius: 2px; background: var(--accent); opacity: .8; }
 .ws-grid i.pr { background: var(--gold); opacity: 1; }
+.ws-do { margin-top: 12px; }
 .ws-less { margin-left: 4px; width: 30px; height: 30px; font-size: 13px; }
 
 /* The demo flag sits right after the title (both sizes). */

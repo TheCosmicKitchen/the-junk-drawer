@@ -79,6 +79,17 @@ export const FIELDS = {
 // The measures a set can hold, in the order that decides its main one.
 export const MEASURES = ['reps', 'distance_m', 'duration_s'];
 
+// What a feed post says about a lift, [name, sets, reps or a time or distance as text, …], as a
+// routine step's sets and target. No weight: that's the other person's.
+export function feedTarget(it) {
+  const v = it[2], out = { sets: Math.max(1, Math.min(20, Math.round(Number(it[1])) || 1)) };
+  const only = m => Object.assign(out, { reps: null, duration_s: null, distance_m: null }, m);
+  const d = typeof v === 'string' && /^([\d,.]+) ?([a-z]+)$/i.exec(v.trim());
+  if (d && CARRY_UNITS[d[2]]) { const n = Number(d[1].replace(/,/g, '')); return n > 0 ? only({ distance_m: toMeters(n, d[2]) }) : out; }
+  if (typeof v === 'string' && v.includes(':')) { const t = parseTime(v); return t > 0 ? only({ duration_s: Math.min(86400, t) }) : out; }
+  return Number(v) >= 1 ? only({ reps: Math.min(100, Math.round(Number(v))) }) : out;
+}
+
 // ---------- log types: which fields an exercise asks for ----------
 // fields: the measures the logger shows beside the weight, main one first; the rest are optional.
 export const TYPES = {

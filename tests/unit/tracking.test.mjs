@@ -76,3 +76,13 @@ test('holds and carries: longest, farthest and heaviest are bests; the first tim
   const f2 = new Map(feats); TR.raiseFeats(hold(80, 10), f2);
   assert.equal(TR.featLine('plank', f2, o), 'longest 1:20 · heaviest 10 lb');
 });
+
+test('a feed post’s lift reads as a step: sets and reps, a time or a distance, never the weight', () => {
+  assert.deepEqual(TR.feedTarget(['Bench Press', 4, 10, 180, 'lb', 0, 1]), { sets: 4, reps: 10, duration_s: null, distance_m: null });
+  assert.deepEqual(TR.feedTarget(['Plank', 3, '1:30', 0, 'lb', 1, 0]), { sets: 3, reps: null, duration_s: 90, distance_m: null });
+  const carry = TR.feedTarget(['Farmer Carry', 2, '1,000 yd', 70, 'lb', 0, 0]);
+  assert.equal(carry.reps, null);
+  assert.equal(Math.round(TR.fromMeters(carry.distance_m, 'yd')), 1000);
+  assert.deepEqual(TR.feedTarget(['Odd', 'x', '', 5]), { sets: 1 });   // unreadable: the step keeps its usual target
+  assert.deepEqual(TR.feedTarget(['Many', 99, 400, 5]), { sets: 20, reps: 100, duration_s: null, distance_m: null });   // what a step can hold
+});
