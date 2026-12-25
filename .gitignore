@@ -6,3 +6,6 @@ __pycache__/
 docs/lift-baseline/*
 !docs/lift-baseline/plain_*
 !docs/lift-baseline/README.md
+
+# Mockups can hold real training numbers, and this repo is public.
+/lift-mockups/
