@@ -180,8 +180,8 @@ export function oddSet(set, bests, o = {}) {
     return '0 ' + set.unit + '? You’ve done ' + fmtLoad(top.weight) + ' ' + set.unit + ' × ' + top.reps + ' on this. A typo?';
   }
   const e = e1rm(w, set.reps) || (set.reps > 12 && w > 0 ? w * (1 + 12 / 30) : 0);
-  // 1.6× and 15 lb (7 kg) over: light dumbbells jump 20 → 30 for real; typos look like 160 for 60.
-  if (top && e > topE * 1.6 && w - top.weight >= (set.unit === 'kg' ? 7 : 15)) {
+  // 1.5× and 15 lb (7 kg) over: light dumbbells jump 20 → 30 for real; typos look like 160 or 90 for 60.
+  if (top && e >= topE * 1.499 && w - top.weight >= (set.unit === 'kg' ? 7 : 15)) {
     return 'That’s far above your best (' + fmtLoad(top.weight) + ' ' + set.unit + ' × ' + top.reps + '). A typo?';
   }
   if (most && set.reps >= 25 && set.reps >= most * 2.5) return set.reps + ' reps is a lot more than you’ve done before (' + most + '). A typo?';

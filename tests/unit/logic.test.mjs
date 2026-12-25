@@ -75,6 +75,7 @@ test('a likely typo is flagged against your own bests; a fair jump is not', () =
   const bests = L.bestsMap([{ exercise_id: 'curl', unit: 'lb', reps: 12, heaviest: 60 }, { exercise_id: 'curl', unit: 'lb', reps: 8, heaviest: 70 }]);
   const s = o => ({ exercise_id: 'curl', unit: 'lb', reps: 12, weight: 60, ...o });
   assert.match(L.oddSet(s({ weight: 160 }), bests), /far above your best/);   // 160 for 60
+  assert.match(L.oddSet(s({ weight: 100 }), bests), /far above your best/);   // just over half again as strong
   assert.equal(L.oddSet(s({ weight: 75 }), bests), null);                    // a real PR
   const light = L.bestsMap([{ exercise_id: 'fly', unit: 'lb', reps: 12, heaviest: 20 }]);
   assert.equal(L.oddSet({ exercise_id: 'fly', unit: 'lb', reps: 12, weight: 30 }, light), null);   // 20 → 30 on light dumbbells is real
