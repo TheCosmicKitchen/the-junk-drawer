@@ -31,6 +31,8 @@ export function readSnap(storage, userId) {
   if (!userId) return null;
   try { const o = JSON.parse(storage.getItem(SNAP_KEY) || 'null'); return o && o.v === 1 && o.user === userId && o.data ? o : null; } catch (e) { return null; }
 }
+// Whose snapshot is on this phone, or null.
+export function whose(storage) { try { return JSON.parse(storage.getItem(SNAP_KEY)).user || null; } catch (e) { return null; } }
 export function clearSnap(storage) { try { storage.removeItem(SNAP_KEY); } catch (e) {} }
 export function writeSnap(storage, snap) {
   try { storage.setItem(SNAP_KEY, JSON.stringify(snap)); }

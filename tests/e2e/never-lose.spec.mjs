@@ -106,6 +106,26 @@ test('a sign-in that can no longer be renewed asks you to sign in, and keeps the
   await ctx.close();
 });
 
+test('the sign-in is already gone when the app opens: it still says why, and that the set is kept', async ({ browser }) => {
+  const db = fakeServer(), { ctx, page, loseSignIn } = await openApp(browser, db);
+  await expect(page.locator('#view .hero')).toBeVisible();
+  db.hook = down;
+  await log(page, 112);
+  await expect(page.locator('#view .sync-line')).toContainText('The server is having trouble');
+  await loseSignIn();
+  await page.reload();
+  await expect(page.locator('#gate')).toContainText('Your sign-in ran out');
+  await expect(page.locator('#toast')).toContainText('1 set or change is still on this phone');
+  db.hook = null;
+  await signInAgain(page);
+  await expect.poll(db.live).toEqual([112]);
+  // Signing out yourself is just the sign-in page.
+  await signOut(page); await page.reload();
+  await expect(page.locator('#em')).toBeVisible();
+  await expect(page.locator('#gate')).not.toContainText('ran out');
+  await ctx.close();
+});
+
 test('two tabs with no signal each keep their set', async ({ browser }) => {
   const db = fakeServer(), { ctx, page } = await openApp(browser, db), other = await ctx.newPage();
   await other.goto('/lift/');
@@ -127,7 +147,7 @@ test('saved, but the answer never came: a change made since still wins', async (
   await expect(page.locator('#view .hero')).toBeVisible();
   db.loseAnswer = true;
   await log(page, 108);
-  await expect(page.locator('#view .sync-line')).toContainText('waiting to save');
+  await expect(page.locator('#view .sync-line')).toContainText('No signal');   // it went, and the answer didn't come
   await chips(page).first().click();
   await page.locator('#wIn').fill('111');
   await page.locator('#saveBtn').click();
@@ -233,7 +253,7 @@ test('delete, undo with the answer lost, delete again: it stays deleted', async 
   await expect.poll(db.live).toEqual([]);
   db.loseAnswer = true;
   await page.locator('#toast button').click();
-  await expect(page.locator('#view .sync-line')).toContainText('waiting to save');
+  await expect(page.locator('#view .sync-line')).toContainText('No signal');   // it went, and the answer didn't come
   expect(db.live()).toEqual([123]);
   await del(); await again(page);
   await expect(page.locator('#view .sync-line')).toBeHidden();

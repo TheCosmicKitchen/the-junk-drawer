@@ -68,5 +68,5 @@ export async function openApp(browser, db, { session = signIn() } = {}) {
   }, [TOKEN, session]);
   const page = await ctx.newPage();
   await page.goto('/lift/');
-  return { ctx, page, expireSignIn: () => page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [TOKEN, signIn(ME, -60)]) };
+  return { ctx, page, loseSignIn: () => page.evaluate(key => localStorage.removeItem(key), TOKEN), expireSignIn: () => page.evaluate(([key, s]) => localStorage.setItem(key, JSON.stringify(s)), [TOKEN, signIn(ME, -60)]) };
 }

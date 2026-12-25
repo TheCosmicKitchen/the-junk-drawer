@@ -238,6 +238,7 @@ async function signOutHere(anyway) {
   if (kept !== false) return showSignedOut(kept);
   toast('This phone is out of storage, so signing out now would lose what hasn’t saved yet.', { label: 'Sign out anyway', ms: 20000, run: () => signOutHere(true) });
 }
+const RAN_OUT = 'Your sign-in ran out. Sign in again to carry on.';
 function showSignedOut(kept, problem) {
   S.recent = [];
   showSignIn(problem);
@@ -295,7 +296,7 @@ async function afterSignIn() {
     showApp();
   } else gate('<p class="muted" style="margin-top:30px">Loading your log…</p>');
   try {
-    if (!(await store.session())) return left === LEFT && showSignedOut(leave(), 'Your sign-in ran out. Sign in again to carry on.');
+    if (!(await store.session())) return left === LEFT && showSignedOut(leave(), RAN_OUT);
     const aal = await store.aal();
     if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
       const f = (await store.totpFactors())[0];
@@ -4067,7 +4068,13 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location
   try {
     store = queueStore(await connect(DEMO));
     if (store.link && store.link.error) return showSignIn('That email link didn’t work (' + store.link.error + '). Links expire after a while; ask for a new one, or sign in with your password.');
-    if (!store.knownUser()) return showSignIn();
+    if (!store.knownUser()) {
+      // Signing out clears the snapshot, so one still here means the sign-in ran out, not that you left.
+      const last = SNAP.whose(localStorage);
+      if (!last) return showSignIn();
+      S.myId = last; Q.load();
+      return showSignedOut(leave(), RAN_OUT);
+    }
     await afterSignIn();
   } catch (e) {
     console.error(e);
