@@ -61,6 +61,31 @@ test('an old best or a slipped digit never becomes a target', () => {
   assert.ok(typo.w <= 135 * 1.05, 'got ' + typo.w);
 });
 
+test('targets come from the last month, not from your best of the autumn', () => {
+  const pull = one('pull', LOG.concat(s('pull', '09-20', 0, 10, 3), s('pull', '09-27', 0, 10, 3)));
+  assert.equal(pull.due, 'a set of 4'); assert.match(pull.why, /Your best set lately is 3/);
+  const hang = one('hang', LOG.concat(s('hang', '09-20', 0, null, 1, { duration_s: 90 })));
+  assert.equal(hang.due, '0:40'); assert.match(hang.why, /Your longest lately is 0:36, on December 15/);
+});
+
+test('three weeks away from a lift: go back to it, lighter, with no new best', () => {
+  const away = LOG.filter(x => x.exercise_id !== 'squat').concat(s('squat', '11-17', 200, 5, 3), s('squat', '11-24', 200, 5, 3));
+  const squat = one('squat', away);
+  assert.equal(squat.kind, 'again'); assert.equal(squat.due, '3 × 5, any weight'); assert.match(squat.steps[1], /lighter than last time \(200\)/);
+  assert.equal(one('squat', LOG.filter(x => x.exercise_id !== 'squat').concat(s('squat', '12-04', 200, 5, 3), s('squat', '11-27', 200, 5, 3))).kind, 'more', '20 days is not a gap');
+});
+
+test('a list saved under the old rules keeps its lifts, its order and what you got', () => {
+  const { list, spares } = build(), h = { ex: id => NAMES[id] && { id, name: NAMES[id] }, muscle: e => MUSCLE[e.id], days: daysOf(LOG), firstDay: daysOf(LOG)[0] };
+  const saved = { list: list.map(p => (p.ex === 'pull' ? { ...p, reps: 11, due: 'a set of 11' } : p.ex === 'row' ? { ...p, reps: 9, due: '90 × 9' } : p)), spares };
+  const now = UB.refit(saved, LOG.concat(s('row', '12-24', 90, 9)), 2026, h);
+  assert.deepEqual(now.list.map(p => p.ex), list.map(p => p.ex));
+  assert.equal(now.list.find(p => p.ex === 'pull').due, 'a set of 4');
+  assert.equal(now.list.find(p => p.ex === 'row').due, '90 × 9', 'already got: left as it was');
+  const gone = UB.refit({ list: list.map((p, i) => (i ? p : { ...p, ex: 'nope' })), spares }, LOG, 2026, h);
+  assert.equal(gone.list.length, 8); assert.equal(new Set(gone.list.concat(gone.spares).map(p => p.ex)).size, 8 + gone.spares.length);
+});
+
 test('December 24 on changes nothing about the list; too little to go on gives none', () => {
   assert.deepEqual(build(LOG.concat(s('row', '12-24', 200, 10, 3))).list.map(p => p.due), build().list.map(p => p.due));
   assert.deepEqual(build(s('row', '12-08', 90, 10, 3)), { list: [], spares: [] });

@@ -12,7 +12,9 @@ import { e1rm, addDays, daysBetween, parseDate, fmtDate, fmtLoad } from './logic
 import { fmtTime } from './tracking.js';
 
 export const DAYS = 8, FROM = '12-24', TEASE = '12-23', LAST = '12-31', UNTIL = '01-31', FEWEST = 3;
-const REACH = 1.04, BACK = 120;
+const REACH = 1.04, BACK = 120, MONTH = 28;
+// Goes up when the way targets are worked out changes: a list saved before that is fitted again (refit).
+export const VERSION = 2;
 
 // The year a day belongs to: the list is on from December 24, and what's left on it stays through
 // January. Null the rest of the year.
@@ -70,17 +72,20 @@ function reasons(ex, days, cutoff, h) {
     const sets = Math.min(3, lastSets.length), reps = last.reps, w = Number(last.weight), since = h.days.filter(d => d > lastDay && d < cutoff).length;
     out.push({ ...base, kind: 'again', w, reps, sets, due: sets + ' × ' + reps + (w > 0 ? ', any weight' : ''),
       why: 'Last seen ' + on(lastDay) + (lastDay === h.firstDay ? ', the day you started' : '') + '. Time to go back.',
-      steps: ['1 light set of ' + reps, sets + ' × ' + reps + (w > 0 ? '. You used ' + fmtLoad(w) + tag(unit) + ' last time' : '')],
+      steps: ['1 light set of ' + reps, sets + ' × ' + reps + (w > 0 ? ', lighter than last time (' + fmtLoad(w) + tag(unit) + ')' : '')],
       line: [[short(lastDay), setIs(last) + (lastDay === h.firstDay ? ', on day one' : ', the last time')]].concat(since > 1 ? [['Since', numWord(since)[0].toUpperCase() + numWord(since).slice(1) + ' gym days without it']] : []),
       score: 5 + big + Math.min(days.length, 5) + Math.min(gone / 14, 4) });
   }
-  if (gone >= 35 || !recent.length) return out;   // too long ago to know how strong you are on it now
+  if (gone >= 21) return out;   // three weeks off it: going back is enough, a new best can wait
+  const lately = d => d >= addDays(cutoff, -MONTH);
 
   if (last.reps == null) {   // holds
     const held = recent.flatMap(([d, l]) => l.filter(s => s.duration_s > 0 && !(Number(s.weight) > 0)).map(s => [d, s]));
     if (new Set(held.map(([d]) => d)).size < 2) return out;
-    const best = Math.max(...held.map(([, s]) => s.duration_s)), sec = Math.floor(best / 5) * 5 + (best >= 90 ? 10 : 5), day = held.find(([, s]) => s.duration_s === best)[0];
-    out.push({ ...base, kind: 'hold', sec, due: fmtTime(sec), why: 'Your longest is ' + fmtTime(best) + ', on ' + on(day) + '. ' + (sec - best === 1 ? 'One more second' : numWord(sec - best)[0].toUpperCase() + numWord(sec - best).slice(1) + ' more seconds') + ' to go.',
+    const now = held.filter(([d]) => lately(d));
+    if (!now.length) return out;
+    const best = Math.max(...now.map(([, s]) => s.duration_s)), older = held.some(([, s]) => s.duration_s > best), sec = Math.floor(best / 5) * 5 + (best >= 90 ? 10 : 5), day = now.find(([, s]) => s.duration_s === best)[0];
+    out.push({ ...base, kind: 'hold', sec, due: fmtTime(sec), why: 'Your longest ' + (older ? 'lately ' : '') + 'is ' + fmtTime(best) + ', on ' + on(day) + '. ' + (sec - best === 1 ? 'One more second' : numWord(sec - best)[0].toUpperCase() + numWord(sec - best).slice(1) + ' more seconds') + ' to go.',
       steps: ['2 easy ones of ' + fmtTime(Math.max(5, Math.floor(best / 10) * 5)), 'One long one: ' + fmtTime(sec)],
       line: [[short(held[0][0]), fmtTime(held[0][1].duration_s) + ', the first time']].concat(day !== held[0][0] ? [[short(day), fmtTime(best)]] : []), score: 7 + big + Math.min(recent.length, 3) });
     return out;
@@ -91,17 +96,17 @@ function reasons(ex, days, cutoff, h) {
   const began = [short(firstDay), setIs(first) + (firstDay === h.firstDay ? ', on day one' : ', the first time')];
 
   if (same.every(([, l]) => l.every(s => Number(s.weight) === 0))) {   // your own body: the most reps in a set
-    const best = Math.max(...same.flatMap(([, l]) => l.map(s => s.reps))), hit = same.filter(([, l]) => l.some(s => s.reps === best)), day = hit[0][0];
+    const now = same.filter(([d]) => lately(d)), best = Math.max(...now.flatMap(([, l]) => l.map(s => s.reps)));
+    const older = same.some(([, l]) => l.some(s => s.reps > best)), hit = (older ? now : same).filter(([, l]) => l.some(s => s.reps === best)), day = hit[0][0];
     if (best <= 12 && hit.length >= 2) out.push({ ...base, kind: 'more', reps: best + 1, due: 'a set of ' + (best + 1),
-      why: 'Never more than ' + best + ' in a set since ' + on(day) + '. One more to go.',
+      why: older ? 'Your best set lately is ' + best + '. One more to go.' : 'Never more than ' + best + ' in a set since ' + on(day) + '. One more to go.',
       steps: [best <= 5 ? '2 singles to warm up' : '1 easy set of ' + Math.floor(best / 2), 'Rest 3 minutes', 'One set of ' + (best + 1)],
-      line: (firstDay !== day ? [began] : []).concat([[short(day), 'Your first set of ' + best]]), score: 9 + big + Math.min(hit.length, 4) * 1.5 + (best <= 5 ? 8 : 0) });
+      line: (firstDay !== day ? [began] : []).concat([[short(day), older ? 'A set of ' + best : 'Your first set of ' + best]]), score: 9 + big + Math.min(hit.length, 4) * 1.5 + (best <= 5 ? 8 : 0) });
     return out;
   }
 
-  // How strong you are on it now: your best set of the last month, or else of its last three days.
-  const month = same.filter(([d]) => d >= addDays(cutoff, -28)), now = (month.length ? month : same.slice(-3)).flatMap(([, l]) => l);
-  const cur = Math.max(...now.map(e1));
+  // How strong you are on it now: your best set of the last month.
+  const cur = Math.max(...same.filter(([d]) => lately(d)).flatMap(([, l]) => l.map(e1)));
   if (!(cur > 0)) return out;
   const fits = (w, reps) => (e1rm(w, reps) || Infinity) <= cur * REACH;
 
@@ -128,10 +133,8 @@ function reasons(ex, days, cutoff, h) {
   return out;
 }
 
-// Your list. sets: your working sets (the last 120 days, and each older lift's last day); h: { ex(id)
-// -> { id, name }, muscle(ex) -> key, days: every gym day, firstDay }. Returns { list, spares }: up to
-// eight for the week, the biggest last, and more to swap in. Too little to go on gives an empty list.
-export function build(sets, year, h) {
+// Every lift that could be on the list, best first: { ...item, name, muscle, score }. sets and h as in build.
+function poolOf(sets, year, h) {
   const cutoff = fromOf(year), byEx = new Map();
   for (const s of sets) {
     if (s.is_warmup === true || !(s.performed_on < cutoff) || (s.reps == null && !(s.duration_s > 0)) || s.distance_m != null) continue;
@@ -147,7 +150,15 @@ export function build(sets, year, h) {
     const days = believable([...m].sort((a, b) => a[0].localeCompare(b[0]))), rs = reasons(ex, days, cutoff, h).sort((a, b) => b.score - a.score);
     if (rs[0]) pool.push({ ...rs[0], name: ex.name, muscle: h.muscle(ex) || '' });
   }
-  pool.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+  return pool.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+const clean = ({ name, muscle, score, ...x }) => x;
+
+// Your list. sets: your working sets (the last 120 days, and each older lift's last day); h: { ex(id)
+// -> { id, name }, muscle(ex) -> key, days: every gym day, firstDay }. Returns { list, spares }: up to
+// eight for the week, the biggest last, and more to swap in. Too little to go on gives an empty list.
+export function build(sets, year, h) {
+  const pool = poolOf(sets, year, h);
   // The best eight, spread over the body and over the ways onto the list.
   const picked = [];
   while (pool.length && picked.length < DAYS + 6) {
@@ -161,9 +172,16 @@ export function build(sets, year, h) {
     const all = picked.slice(DAYS).concat(pool), home = all.find(atHome);
     if (home) { const out = picked[DAYS - 1], at = picked.indexOf(home); picked[DAYS - 1] = home; if (at >= 0) picked[at] = out; }
   }
-  const clean = ({ name, muscle, score, ...x }) => x;
   if (picked.length < FEWEST) return { list: [], spares: [] };
   return { list: inOrder(picked.slice(0, DAYS)).map(clean), spares: picked.slice(DAYS).map(clean) };
+}
+// A list saved under older rules, worked out again: the same lifts on the same days, with today's targets.
+// What you've got stays as it was. A lift that has nothing to ask for any more makes way for another.
+export function refit(old, sets, year, h) {
+  const pool = poolOf(sets, year, h), kept = p => !!progress(p, sets, year).on;
+  const used = new Set(old.list.filter(p => kept(p) || pool.some(q => q.ex === p.ex)).map(p => p.ex)), extra = pool.filter(q => !used.has(q.ex));
+  const list = old.list.map(p => (kept(p) ? p : pool.find(q => q.ex === p.ex) || extra.shift())).filter(Boolean).map(clean);
+  return { list, spares: extra.slice(0, old.spares.length).map(clean) };
 }
 // The week's order: the best strength one last, an easy return first, and no two days running on the
 // same part of the body (least of all just before the last). Christmas Day gets one you can do at home, if there is one.
