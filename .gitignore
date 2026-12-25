@@ -9,3 +9,9 @@ docs/lift-baseline/*
 
 # Mockups can hold real training numbers, and this repo is public.
 /lift-mockups/
+
+# Our own skills and agents are part of the project; anything else in .claude is personal.
+!/.claude/
+/.claude/*
+!/.claude/skills/
+!/.claude/agents/
