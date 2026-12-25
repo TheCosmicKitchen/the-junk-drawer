@@ -172,9 +172,7 @@ export class SupaStore {
   async leaveSeason(subId) { must(await this.sb.from('lift_season_subscriptions').update({ deleted_at: new Date().toISOString() }).eq('id', subId)); }
   // Everyone in a shared season, totals only (the database never hands over the other person's sets).
   async standings(seasonId) { return must(await this.sb.rpc('season_standings', { p_season: seasonId })); }
-  async seasonWorkouts(seasonId) { return must(await this.sb.rpc('season_workouts', { p_season: seasonId })); }
   async seasonBests(seasonId) { return must(await this.sb.rpc('season_bests', { p_season: seasonId })); }
-  async seasonPrs(seasonId) { return must(await this.sb.rpc('season_prs', { p_season: seasonId })); }
   async crewRecords() { return must(await this.sb.rpc('crew_records')); }
   async seasonDaily(seasonId) { return must(await this.sb.rpc('season_daily', { p_season: seasonId })); }
 

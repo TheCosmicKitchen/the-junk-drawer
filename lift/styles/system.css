@@ -25,11 +25,11 @@ h3 { font-size: 20px; }
 
 /* Chips: pills, 36px tall when you can press them. */
 .chip, .lib-chip, .toggle, .rest-pick button, .yc-badge, .ws-stat, .tag, .demo-flag { border-radius: 99px; }
-button.chip, .lib-chip, .toggle, .rest-pick button, .yc-badge, .cardio-pick .chip { min-height: 36px; font-size: 14px; font-weight: 600; }
+button.chip, .lib-chip, .toggle, .rest-pick button, .yc-badge { min-height: 36px; font-size: 14px; font-weight: 600; }
 .rest-pick button, .yc-badge { padding: 6px 12px; }
 
 /* Controls in a row of their own (segmented switches, day pickers, small icon buttons, step actions). */
-.seg button, .item-actions button, .pk-kind button, .mini-seg button { min-height: 36px; border-radius: 10px; font-size: 14px; }
+.seg button, .item-actions button, .pk-kind button { min-height: 36px; border-radius: 10px; font-size: 14px; }
 .seg { border-radius: 10px; }
 .week-days button { height: 36px; }
 .iconbtn.sm { width: 36px; height: 36px; }

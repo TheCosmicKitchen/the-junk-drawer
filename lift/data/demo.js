@@ -287,11 +287,6 @@ export class DemoStore {
       people.push({ user_id: 'alex', display_name: 'Alex', visits: 17, sets: 240, volume_lb: 286400, volume_kg: 0 });
     return people;
   }
-  async seasonWorkouts(seasonId) {
-    const plan = this.planRows.filter(p => !p.deleted_at && p.season_id === seasonId);
-    const people = (await this.standings(seasonId)).map(p => p.user_id);
-    return plan.flatMap((p, i) => people.map(u => ({ user_id: u, display_name: u === 'me' ? 'Demo lifter' : 'Alex', template_id: p.template_id, times: u === 'me' ? 4 - i : 3 + i })));
-  }
   async seasonBests(seasonId) {
     const s = this.seasonRows.find(x => x.id === seasonId);
     const people = await this.standings(seasonId);
@@ -302,7 +297,6 @@ export class DemoStore {
     return ids.flatMap((e, i) => people.map(p => ({ user_id: p.user_id, display_name: p.display_name, exercise_id: e, ...best[e],
       best_weight: p.user_id === 'me' ? best[e].best_weight : best[e].best_weight + (i % 2 ? 10 : -15) })));
   }
-  async seasonPrs(seasonId) { return (await this.standings(seasonId)).map(p => ({ user_id: p.user_id, prs: p.user_id === 'me' ? 4 : 3 })); }
   async crewRecords() {
     const best = new Map();
     for (const x of this.live()) if (!x.is_warmup && x.weight > 0 && x.reps <= 12) {

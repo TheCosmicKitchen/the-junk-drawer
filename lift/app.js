@@ -41,7 +41,6 @@ const savePrefs = () => { try { localStorage.setItem('lift.prefs', JSON.stringif
 const on = id => FT.isOn(prefs.features, id);
 // The theme: look and words. T is read at render time, so switching re-renders in the new voice.
 let T = applyTheme(prefs.theme);
-const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
 
 let store, me;
 const S = {
@@ -821,10 +820,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.unfollow) unfollow(b.dataset.unfollow);
   else if (b.dataset.addToday) startFollowing(b.dataset.addToday, true);
   else if (b.dataset.design) openDesigner(b.dataset.design);
-  else if (b.hasAttribute('data-new-routine')) newRoutine(b, 'workout');
-  else if (b.hasAttribute('data-new-block')) newRoutine(b, 'block');
   else if (b.dataset.fromBlock) workoutFromBlock(b.dataset.fromBlock, b);
-  else if (b.dataset.schedule) openScheduleSheet(b.dataset.schedule);
   else if (b.dataset.use) openUseMenu(b.dataset.use);
   else if (b.dataset.unday) removeDay(b.dataset.unday, b);
   else if (b.hasAttribute('data-weigh')) weighIn(b);
@@ -844,7 +840,6 @@ view.addEventListener('click', async e => {
   else if (b.dataset.yearWrapped) { S.yearOpen = Number(b.dataset.yearWrapped); renderSeasons(); window.scrollTo(0, 0); }
   else if (b.hasAttribute('data-year-back')) { S.yearOpen = null; renderSeasons(); window.scrollTo(0, 0); }
   else if (b.dataset.szAgain) openSeasonStart(seasonById(b.dataset.szAgain));
-  else if (b.hasAttribute('data-programs')) openStarters();
   else if (b.dataset.editSeason) openSeasonSheet(b.dataset.editSeason);
   else if (b.hasAttribute('data-new-season')) openSeasonStart();
   else if (b.hasAttribute('data-new-any')) openNewChooser();
@@ -858,8 +853,6 @@ view.addEventListener('click', async e => {
   else if (b.dataset.doWin) { const w = DO_SRC.get(b.dataset.doWin); if (w) doFeedWorkout(w); }
   else if (b.dataset.winDel) removeWin(b.dataset.winDel);
   else if (b.dataset.winShare) { const src = SHARE_SRC.get(b.dataset.winShare); if (src) shareWorkout(src.w, src.extras, b); }
-  else if (b.dataset.trend) { S.trendEx = b.dataset.trend; S.hist = S.hist || new Map(); location.hash = '#progress'; setTimeout(() => { const t = $('trendBox'); if (t) t.scrollIntoView({ block: 'start', behavior: 'smooth' }); }, 200); }
-  else if (b.dataset.myGoals) openSeasonSheet(b.dataset.myGoals);
   else if (b.hasAttribute('data-starters')) openStarters();
   else if (b.hasAttribute('data-generate')) openGenerator();
   else if (b.dataset.progAll) {
@@ -1140,7 +1133,6 @@ function logSets(fields, count) {
   for (let i = 0; i < count; i++) rows.push({ id: newId(), performed_on: today(), logged_at: new Date(Date.now() + i).toISOString(), notes: null, is_warmup: false, ...fields });
   return logRows(rows, true);
 }
-function logSet(fields) { return { saved: logSets(fields, 1)[0] }; }
 // Put new sets on screen and in the outbox. fresh = just tapped (counts PRs, clubs, quests); otherwise
 // it's a set coming back (undoing the delete of one that hadn't saved yet).
 function logRows(rows, fresh) {
@@ -1344,7 +1336,7 @@ function openSheet() {
   const page = PAGE_MODES.includes(LG.mode) || (sheet.open && el.classList.contains('page') && ['pick', 'chunk'].includes(LG.mode));
   el.classList.toggle('page', page);
   if (PAGE_MODES.includes(LG.mode)) pageHome = LG.mode;
-  el.classList.toggle('tall', ['pick', 'design', 'season', 'chunk', 'starters', 'program', 'pickwk', 'wizard', 'progdesign', 'seasonstart', 'seasonprog'].includes(LG.mode));
+  el.classList.toggle('tall', ['pick', 'design', 'season', 'chunk', 'starters', 'program', 'pickwk', 'progdesign', 'seasonstart', 'seasonprog'].includes(LG.mode));
   const x = inner.querySelector('.sheet-head [data-close]');
   if (x) { x.textContent = page ? '←' : '✕'; x.setAttribute('aria-label', page ? 'Back' : 'Close'); }
   if (page && !onPageEntry()) history.pushState({ liftPage: 1 }, '');
@@ -1895,7 +1887,6 @@ inner.addEventListener('click', async e => {
   if (b.hasAttribute('data-pk-all')) { LG.pkAll = true; return drawResults($('exSearch').value); }
   if (b.hasAttribute('data-add-selected')) { b.disabled = true; return LG.pickFor(LG.multi.slice()); }
   if (b.dataset.pick) return LG.pickFor ? LG.pickFor(b.dataset.pick) : openEntry(b.dataset.pick);
-  if (b.dataset.nextItem) { const it = S.itemsById.get(b.dataset.nextItem); return it && openEntry(it.exercise_id, null, it); }
   if (b.dataset.add) return addExercise(b.dataset.add, b);
   if (b.dataset.start) return startFollowing(b.dataset.start);
   if (b.dataset.addToday) return startFollowing(b.dataset.addToday, true);
@@ -1903,7 +1894,6 @@ inner.addEventListener('click', async e => {
   if (LG.mode === 'cardio') return cardioClick(b);
   if (LG.mode === 'chunk') return chunkClick(b);
   if (LG.mode === 'recap') return recapClick(b);
-  if (LG.mode === 'wizard') return wizardClick(b);
   if (LG.mode === 'newpick') return newPickClick(b);
   if (LG.mode === 'addtoday') return;
   if (LG.mode === 'gen') return genClick(b);
@@ -3108,7 +3098,6 @@ function goalLine(g, m, ctx) {
   return '<div class="goal"><div class="row"><span>' + (done ? T.icons.goal + ' ' : '') + esc(g.name) + (own ? ' <small class="muted">· own goal</small>' : '') + '</span><span class="muted num">' + esc(label) + '</span></div>' +
     '<div class="bar" style="--p:' + (ratio * 100).toFixed(1) + '%"><i></i></div></div>';
 }
-const myGoalsHtml = (sn, m) => goalsFor(sn, S.myId).map(g => goalLine(g, m, { season: sn })).join('');
 const seasonSub = id => (S.seasonSubs || []).find(x => x.season_id === id);
 // A season's plan: routines in order. Ticked weekdays pin a routine to those days; the rest take turns.
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -5663,131 +5652,6 @@ function myWrapped(sn) {
 }
 
 // ===========================================================================
-// New season in three steps: how long, which workouts, which goals (suggested from your history).
-// "Run it again" opens the same steps filled in from an earlier season.
-// ===========================================================================
-const WZ = {};
-const MONTHS3 = d => fmtDay(d, { month: 'short' });
-function wzEnd() {
-  if (WZ.len === 'month') { const d = L.parseDate(WZ.start); return L.addDays(WZ.start, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate()); }
-  if (WZ.len === 'year') return WZ.start.slice(0, 4) + '-12-31';
-  return L.addDays(WZ.start, WZ.len * 7 - 1);
-}
-function wzName() {
-  const a = MONTHS3(WZ.start), b = MONTHS3(wzEnd());
-  return a === b ? fmtDay(WZ.start, { month: 'long' }) + ' block' : a + ' – ' + b + ' block';
-}
-const wzWeeks = () => Math.max(1, Math.round((L.daysBetween(WZ.start, wzEnd()) + 1) / 7));
-const niceRound = v => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1)); return Math.round(v / m) * m; };
-// Goals from what you actually do: your pace of gym days and pounds over the last 8 weeks, and a
-// little above your best on the lifts in the chosen workouts.
-function wzSuggestions() {
-  const w8 = weekly(8), weeks = wzWeeks();
-  const pace = Math.max(1, w8.reduce((a, w) => a + w.visits, 0) / 8);
-  const perWeek = WZ.mode === 'days' && WZ.picked.length ? WZ.picked.reduce((a, id) => a + bitCount(WZ.days.get(id) || 0), 0) || pace : pace;
-  const visits = Math.max(1, Math.round(perWeek * weeks));
-  const lbWeek = w8.reduce((a, w) => a + w.lb, 0) / 8;
-  const out = [{ key: 'visits', metric: 'visits', unit: null, target: visits, name: 'Show up ' + visits + ' times' }];
-  if (lbWeek > 0) { const v = niceRound(lbWeek * weeks * 1.1); out.push({ key: 'volume', metric: 'volume', unit: 'lb', target: v, name: 'Move ' + L.fmtBig(v) + ' lb' }); }
-  const exs = [...new Set(WZ.picked.flatMap(id => routineItems(id).map(i => i.exercise_id)))];
-  const pool = exs.length ? exs : trendChoices().slice(0, 6);
-  const lifts = pool.map(id => {
-    const rows = S.bestRows.filter(r => r.exercise_id === id && r.unit === 'lb' && r.reps <= 8);
-    const top = rows.reduce((m, r) => Math.max(m, Number(r.heaviest)), 0);
-    return { id, top, freq: recentOf(id).length };
-  }).filter(x => x.top >= 20).sort((a, b) => b.freq - a.freq).slice(0, 3);
-  for (const x of lifts) { const t = Math.ceil((x.top * 1.05) / 5) * 5; out.push({ key: 'lift:' + x.id, metric: 'lift', unit: 'lb', exercise_id: x.id, target: t, name: (exName(x.id) + ' ' + t + ' lb').slice(0, 60) }); }
-  return out;
-}
-const bitCount = m => { let n = 0; for (let i = 0; i < 7; i++) if (m & (1 << i)) n++; return n; };
-function openWizard(from) {
-  const plan = from ? planFor(from.id) : [];
-  Object.assign(WZ, {
-    step: 1, from: from || null, start: today(), shared: from ? !!from.is_shared : true, nameTouched: !!from,
-    len: from ? Math.max(1, Math.round((L.daysBetween(from.starts_on, from.ends_on) + 1) / 7)) : 8,
-    name: from ? from.name.replace(/\s*\(again( \d+)?\)$/, '') + ' (again)' : '',
-    picked: plan.map(x => x.template_id).filter(id => tplById(id)),
-    days: new Map(plan.map(x => [x.template_id, x.weekdays])),
-    mode: plan.some(x => x.weekdays) ? 'days' : 'rotate',
-    goals: null, carry: from ? seasonGoals(from).map(g => ({ ...g, key: 'carry:' + g.id })) : [], points: from ? from.points || null : null,
-  });
-  LG.mode = 'wizard';
-  drawWizard();
-  openSheet();
-}
-function drawWizard() {
-  if (!WZ.nameTouched) WZ.name = wzName();
-  const steps = ['How long', 'Workouts', 'Goals'];
-  const head = '<div class="sheet-head"><div><small class="muted">' + (WZ.from ? 'Run it again' : 'New season') + ' · step ' + WZ.step + ' of 3</small><h2 id="sheetTitle">' + steps[WZ.step - 1] + '</h2></div>' +
-    '<button class="iconbtn" data-close aria-label="Close">✕</button></div><div class="wz-dots">' + steps.map((x, i) => '<i class="' + (i < WZ.step ? 'on' : '') + '"></i>').join('') + '</div>';
-  let body = '';
-  if (WZ.step === 1) {
-    const opt = (v, l) => '<button type="button" class="choice" data-wz-len="' + v + '" aria-pressed="' + (String(WZ.len) === String(v)) + '">' + l + '</button>';
-    body = '<div class="choices">' + opt(4, '4 weeks') + opt(8, '8 weeks') + opt(12, '12 weeks') + opt('month', 'To month end') + opt('year', 'To year end') + '</div>' +
-      '<div class="grid2"><div><div class="field-label"><span>Starts</span></div><input class="plain-input" id="wzStart" type="date" value="' + esc(WZ.start) + '"></div>' +
-        '<div><div class="field-label"><span>Ends</span></div><p class="wz-end">' + esc(fmtDay(wzEnd(), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</p></div></div>' +
-      '<div class="field-label"><span>Name</span></div><input class="plain-input" id="wzName" maxlength="60" value="' + esc(WZ.name) + '">' +
-      '<div class="toggles"><button type="button" class="toggle" id="wzShare" aria-pressed="' + WZ.shared + '">' + shareLabel(WZ.shared) + '</button></div>';
-  } else if (WZ.step === 2) {
-    const list = S.templates.filter(t => !isBlock(t) && routineItems(t.id).length);
-    body = (list.length ? '<p class="hint-line" style="margin-top:0">Tick the workouts for this season, in the order you’ll do them. Skip this if you just want goals.</p>' +
-        '<ul class="results">' + list.map(t => { const i = WZ.picked.indexOf(t.id); return '<li><button data-wz-pick="' + esc(t.id) + '" class="' + (i >= 0 ? 'sel' : '') + '" aria-pressed="' + (i >= 0) + '"><span><i class="tickbox" aria-hidden="true">' + (i >= 0 ? i + 1 : '') + '</i>' + esc(t.name) + '</span><small>' + routineItems(t.id).length + ' exercises</small></button></li>'; }).join('') + '</ul>'
-      : '<p class="muted">No workouts yet. You can add them to the season later, or start from a program in the starter library.</p>') +
-      (WZ.picked.length ? '<div class="field-label"><span>Schedule</span></div><span class="seg" role="group" aria-label="Schedule">' +
-        [['rotate', 'Take turns'], ['days', 'Set days']].map(([k, l]) => '<button type="button" data-wz-mode="' + k + '" aria-pressed="' + (WZ.mode === k) + '">' + l + '</button>').join('') + '</span>' +
-        (WZ.mode === 'days' ? WZ.picked.map(id => '<div class="plan-row"><b>' + esc(tplById(id).name) + '</b><div class="days">' + DAY_NAMES.map((d, bit) =>
-          '<button type="button" data-wz-day="' + esc(id) + '" data-bit="' + bit + '" aria-pressed="' + !!((WZ.days.get(id) || 0) & (1 << bit)) + '" aria-label="' + d + '">' + d.slice(0, 2) + '</button>').join('') + '</div></div>').join('')
-          : '<p class="hint-line">They take turns in this order. The Log tab suggests the next one.</p>') : '');
-  } else {
-    if (!WZ.goals) {
-      const sug = wzSuggestions();
-      WZ.goals = WZ.carry.length ? WZ.carry.concat(sug.filter(x => !WZ.carry.some(c => c.metric === x.metric && (c.exercise_id || null) === (x.exercise_id || null)))) : sug;
-      WZ.on = new Set(WZ.carry.length ? WZ.carry.map(g => g.key) : sug.slice(0, 2).map(g => g.key));
-    }
-    body = pointsHtml(WZ.points) + '<p class="hint-line">' + (WZ.carry.length ? 'Last time’s goals are ticked. ' : '') + 'Suggestions come from your last 8 weeks. Tick what you want; you can add more on the season page.</p>' +
-      '<ul class="results">' + WZ.goals.map(g => '<li><button data-wz-goal="' + esc(g.key) + '" class="' + (WZ.on.has(g.key) ? 'sel' : '') + '" aria-pressed="' + WZ.on.has(g.key) + '"><span><i class="tickbox" aria-hidden="true">' + (WZ.on.has(g.key) ? '✓' : '') + '</i>' + esc(g.name) + '</span><small>' +
-        ({ visits: 'gym days', volume: 'pounds moved', lift: 'a lift', workout: 'a workout' }[g.metric] || '') + '</small></button></li>').join('') + '</ul>';
-  }
-  inner.innerHTML = head + '<div class="sheet-body">' + body + '<p class="warn" id="wzErr" role="alert"></p></div>' +
-    '<div class="design-foot wz-foot">' + (WZ.step > 1 ? '<button class="btn" data-wz-back>← Back</button>' : '<span></span>') +
-      (WZ.step < 3 ? '<button class="btn primary" data-wz-next>Next →</button>' : '<button class="btn primary" data-wz-go>' + (WZ.from ? 'Start it again' : 'Start season') + '</button>') + '</div>';
-  const nm = $('wzName'); if (nm) nm.addEventListener('input', () => { WZ.name = nm.value; WZ.nameTouched = true; });
-  const sd = $('wzStart'); if (sd) sd.addEventListener('change', () => { if (sd.value) { WZ.start = sd.value; drawWizard(); } });
-}
-async function wizardClick(b) {
-  if (WZ.step === 3 && $('ptToggle') && b.id !== 'ptToggle') WZ.points = readPoints();
-  if (b.dataset.wzLen) { WZ.len = /^\d+$/.test(b.dataset.wzLen) ? Number(b.dataset.wzLen) : b.dataset.wzLen; WZ.goals = null; return drawWizard(); }
-  if (b.id === 'wzShare') { WZ.shared = !WZ.shared; return drawWizard(); }
-  if (b.dataset.wzPick) { const i = WZ.picked.indexOf(b.dataset.wzPick); if (i >= 0) WZ.picked.splice(i, 1); else WZ.picked.push(b.dataset.wzPick); WZ.goals = null; vibrate(5); return drawWizard(); }
-  if (b.dataset.wzMode) { WZ.mode = b.dataset.wzMode; WZ.goals = null; return drawWizard(); }
-  if (b.dataset.wzDay) { const id = b.dataset.wzDay; WZ.days.set(id, (WZ.days.get(id) || 0) ^ (1 << Number(b.dataset.bit))); WZ.goals = null; vibrate(5); return drawWizard(); }
-  if (b.id === 'ptToggle') { WZ.points = readPoints(); WZ.points = WZ.points ? null : { day: 1, pr: 3, workout: 5 }; return drawWizard(); }
-  if (b.dataset.wzGoal) { const k = b.dataset.wzGoal; if (WZ.on.has(k)) WZ.on.delete(k); else WZ.on.add(k); return drawWizard(); }
-  if (b.hasAttribute('data-wz-back')) { WZ.step--; return drawWizard(); }
-  if (b.hasAttribute('data-wz-next')) {
-    if (WZ.step === 1 && !(WZ.name || '').trim()) { $('wzErr').textContent = 'Give it a name.'; return; }
-    if (WZ.step === 2 && WZ.mode === 'days' && WZ.picked.some(id => !WZ.days.get(id))) { $('wzErr').textContent = 'Tick at least one day for each workout, or switch to Take turns.'; return; }
-    WZ.step++; return drawWizard();
-  }
-  if (!b.hasAttribute('data-wz-go')) return;
-  b.disabled = true; b.textContent = 'Setting up…';
-  try {
-    WZ.points = readPoints();
-    const sn = await store.addSeason({ name: WZ.name.trim().slice(0, 60), starts_on: WZ.start, ends_on: wzEnd(), is_shared: WZ.shared, points: WZ.points });
-    S.seasons.unshift(sn);
-    let pos = 0;
-    const [plans, goals] = await Promise.all([
-      store.addPlans([...WZ.picked].map(id => ({ season_id: sn.id, template_id: id, position: ++pos, weekdays: WZ.mode === 'days' ? WZ.days.get(id) || 0 : 0 }))),
-      store.addGoals(WZ.goals.filter(x => WZ.on.has(x.key)).map(g => ({ season_id: sn.id, name: g.name, metric: g.metric, target: g.target, unit: g.unit || null, exercise_id: g.exercise_id || null, template_id: g.template_id || null }))),
-    ]);
-    S.plan.push(...plans); S.goals.push(...goals);
-    sheet.close();
-    openSeason(sn.id);
-    toast(sn.name + ' is on. Every set you log from ' + fmtDay(sn.starts_on, { month: 'short', day: 'numeric' }) + ' counts.');
-  } catch (x) { $('wzErr').textContent = x.message; b.disabled = false; b.textContent = WZ.from ? 'Start it again' : 'Start season'; }
-}
-
-// ===========================================================================
 // One "+ New": what are you making?
 // ===========================================================================
 function openNewChooser() {
@@ -6570,6 +6434,7 @@ function tickClock() {
 // Pilgrimages: three small quests a week, the same for the whole crew (picked from the week's date).
 // ===========================================================================
 function weekSets() { const w = weekOf(today()); return S.recent.filter(x => x.performed_on >= w && x.is_warmup !== true); }
+const niceRound = v => { const m = Math.pow(10, Math.max(0, Math.floor(Math.log10(Math.max(1, v))) - 1)); return Math.round(v / m) * m; };
 const QUESTS = [
   { id: 'days3', name: 'Show up three times', need: () => 3, have: ws => new Set(ws.map(x => x.performed_on)).size },
   { id: 'newlift', name: 'Try a lift you haven’t done in a month', need: () => 1, have: ws => { const w = weekOf(today()), old = new Set(S.recent.filter(x => x.performed_on < w && x.performed_on >= L.addDays(w, -30)).map(x => x.exercise_id)); return new Set(ws.map(x => x.exercise_id).filter(id => !old.has(id))).size ? 1 : 0; } },
@@ -6609,14 +6474,6 @@ function checkQuestWins() {
 // ===========================================================================
 // Indulgences: optional season scoring in points.
 // ===========================================================================
-const pointsRule = pt => [pt.day ? pt.day + ' per gym day' : '', pt.pr ? pt.pr + ' per PR' : '', pt.workout ? pt.workout + ' per planned workout done' : ''].filter(Boolean).join(', ');
-function seasonPoints(sn, st, p) {
-  const pt = sn.points; if (!pt) return 0;
-  const days = Number(p.m ? p.m.visits : p.visits) || 0;
-  const prs = Number(((st.prs || []).find(x => x.user_id === p.user_id) || {}).prs || 0);
-  const workouts = (st.w || []).filter(x => x.user_id === p.user_id).reduce((a, x) => a + Number(x.times || 0), 0);
-  return days * (Number(pt.day) || 0) + prs * (Number(pt.pr) || 0) + workouts * (Number(pt.workout) || 0);
-}
 function pointsHtml(pt) {
   return '<div class="points-box" id="ptBox"><button type="button" class="toggle" id="ptToggle" aria-pressed="' + !!pt + '">' + (pt ? '✓ Scored in ' : 'Score it in ') + esc(T.points) + (T.points === 'points' ? '' : ' (points)') + '</button>' +
     (pt ? '<div class="pt-grid">' + [['day', 'per gym day'], ['pr', 'per PR'], ['workout', 'per planned workout']].map(([k, l]) =>

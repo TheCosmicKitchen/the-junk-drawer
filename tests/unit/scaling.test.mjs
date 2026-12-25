@@ -33,9 +33,6 @@ const sets = n => { const r = rng(11), out = []; for (let i = 0; out.length < n;
 test('counting PRs the crown’s way grows in step with your bests', () => {
   growsInStep('crownPrs', bests, rows => L.crownPrs(rows.slice()), 2000);   // a fresh array: crownPrs keeps its answer per array
 });
-test('PR sets in a window grow in step with your sets', () => {
-  growsInStep('prSets', sets, s => L.prSets(s), 12000);
-});
 test('learning which lift comes next grows in step with your sets', () => {
   growsInStep('buildAffinity', sets, s => suggestNext(buildAffinity(s, '2030-01-01'), ['e1']), 12000);
 });

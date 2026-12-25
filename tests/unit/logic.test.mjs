@@ -120,31 +120,11 @@ test('every screen counts PRs the crown\'s way: once per lift per day, no lighte
   assert.deepEqual(L.crownPrs(null), []);
 });
 
-test('PRs in a window count against everything before it, in the order lifted', () => {
-  const s = (d, t, w, o) => ({ exercise_id: 'bench', unit: 'lb', reps: 5, weight: w, performed_on: d, logged_at: t, ...o });
-  const before = [s('2026-01-01', '10:00', 200)];
-  const inside = [s('2026-02-02', '10:00', 210), s('2026-02-01', '10:00', 205), s('2026-02-03', '10:00', 205), s('2026-02-04', '10:00', 300, { is_warmup: true })];
-  assert.equal(L.countPrs(inside, before), 2);   // 205 then 210; the second 205 isn't
-  assert.equal(L.countPrs([s('2026-02-01', '10:00', 100)]), 1);   // the first ever
-});
-
 test('estimated 1-rep max (Epley), only from 1 to 12 reps', () => {
   assert.equal(L.e1rm(225, 1), 225);
   assert.ok(Math.abs(L.e1rm(100, 10) - 133.333) < 0.001);
   assert.equal(L.e1rm(100, 13), null);
   assert.equal(L.e1rm(0, 5), null);
-  const rows = [{ exercise_id: 'bench', unit: 'lb', reps: 5, heaviest: 180 }, { exercise_id: 'bench', unit: 'lb', reps: 1, heaviest: 200 }];
-  assert.equal(L.bestE1rm('bench', 'lb', rows), 210);
-  assert.equal(L.bestE1rm('bench', 'kg', rows), null);
-});
-
-test('a routine step at a % of your max rounds to a loadable weight, or waits for a best', () => {
-  const rows = [{ exercise_id: 'bench', unit: 'lb', reps: 5, heaviest: 180 }];   // e1rm 210
-  const step = { exercise_id: 'bench', unit: 'lb', reps: 5, sets: 3, load_mode: 'percent_1rm', load_value: 75 };
-  assert.equal(L.itemTarget(step, rows).weight, 160);                // 157.5 rounds to 160
-  assert.equal(L.itemTarget({ ...step, unit: 'kg' }, rows).weight, null);
-  assert.equal(L.targetText(step, rows), '3 × 5 @ 75% ≈ 160 lb');
-  assert.equal(L.targetText({ ...step, load_mode: 'fixed', load_value: 135 }, rows), '3 × 5 @ 135 lb');
 });
 
 test('plates: fewest per side, never over the target', () => {

@@ -5,9 +5,9 @@
 // background, so a new version of the app shows up on the next open. The background fetch asks the
 // server whether the file changed (not the browser's own 10-minute copy), and when one of the app's
 // files did change, the open page is told so it can offer a reload right away.
-const CACHE = 'lift-shell-v73';
+const CACHE = 'lift-shell-v74';
 const SCOPE = new URL('./', self.location).href;
-const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'logic.js', 'charts.js', 'starters.js', 'generate.js', 'share.js', 'library.js', 'tracking.js', 'plans.js', 'themes.js', 'seasons.js', 'widgets/index.js', 'widgets/pet.js', 'widgets/hats.js', 'widgets/treats.js', 'config.js', 'boot.js',
+const SHELL = ['./', 'index.html', 'app.js', 'charts.js', 'starters.js', 'share.js', 'themes.js', 'widgets/index.js', 'widgets/pet.js', 'widgets/hats.js', 'widgets/treats.js', 'config.js', 'boot.js',
   'core/logic.js', 'core/tracking.js', 'core/plans.js', 'core/suggest.js', 'core/library.js', 'core/generate.js', 'core/seasons.js', 'core/year.js', 'core/pips.js', 'core/features.js', 'core/avatars.js', 'core/affinity.js', 'core/errlog.js', 'core/plates.js', 'core/unfinished.js', 'data/index.js', 'data/store.js', 'data/demo.js', 'data/outbox.js', 'data/snapshot.js', 'data/timeout.js', 'state/index.js', 'styles/liftsmas.css', 'styles/unfinished.css', 'styles/phone.css', 'styles/system.css',
   'vendor/index.js', 'vendor/preact.module.js', 'vendor/hooks.module.js', 'vendor/signals-core.module.js', 'vendor/signals.module.js', 'vendor/htm.module.js',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'].map(p => new URL(p, SCOPE).href);

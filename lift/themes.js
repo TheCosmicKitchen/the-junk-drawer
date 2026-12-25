@@ -15,13 +15,13 @@ const PLAIN = {
   // name, mark and colour; the theme decides what they're called and the shape of the frame.
   stamp: 'Stamp', stamps: 'Stamps', stampBook: 'Stamp book', stampToast: 'Stamp earned: ', stampFrame: '50%',
   // What this theme calls a season (a long arc, start any time) and an event (shared, fixed dates).
-  seasonWord: 'Season', seasonsWord: 'Seasons', eventWord: 'Event', eventsWord: 'Events',
+  seasonWord: 'Season', seasonsWord: 'Seasons', eventsWord: 'Events',
   // Your Year (year.js): the year-long track. A level's name changes every four levels; the last name covers the rest.
   yearTitle: 'Your year', levelWord: 'Level', chaptersWord: 'Chapters', yearDone: 'That’s the year.',
   yearLevels: ['Starter', 'Regular', 'Committed', 'Solid', 'Strong', 'Seasoned', 'Iron', 'Steel', 'Titan', 'Legend'],
   finish: 'Finish ›', finishFeed: 'Finish · share it', finishPrivate: 'Finish', updateFeed: 'Update it in the feed',
   ended: 'Session done. Nice work.', endedFeed: 'Session done. It’s in the feed.', endedClock: '✓ Done · ',
-  routineDone: '🎉 Routine complete.', routineBtn: 'Routine done 🎉',
+  routineDone: '🎉 Routine complete.',
   emptyH: 'The bar awaits.', emptyP: 'Log a set to start today’s session.',
   prToast: '🏆 A PR: ', clubToast: '🎖️ New club: welcome to the ', goalToast: 'Goal done: ',
   // A PR by any other name: the noun on stat chips, the flag while logging, and the line in the feed.
@@ -32,13 +32,12 @@ const PLAIN = {
   clubsLabel: (n, next) => n + ' plates racked, one for each club; the next fills in as you near the ' + next,
   weekly: 'Last week', streak: 'week streak', restWeek: 'A rest week',
   rest: n => n + ' weeks in a row. Consider a deload week: same lifts at about 60% of the weight, then come back fresh.',
-  feed: 'Wins', feedSub: 'the crew’s wins', feedEmpty: 'PRs, clubs, goals, records and finished sessions from the crew show up here.',
   icons: { pr: '🏆', club: '🎖️', goal: '✅', session: '💪', record: '👑', quest: '🎯', holder: '👑', questOpen: '▫️', rest: '🛌', dry: '📉', streak: '🔥', elephant: '🐘', stamp: '🏅' },
   win: { club: 'Joined the ', record: 'Took the record: ', quest: 'Finished a challenge: ', goal: 'Hit a goal: ', session: 'Finished a session: ', stamp: 'Earned a stamp: ' },
   records: 'Crew records', holderCol: 'Holder', recordsBlurb: 'Beat the best and the record is yours.', recordToast: '👑 The crew record on ',
   quests: 'Challenges', questsSub: 'this week’s challenges, the same for the whole crew', questDone: '🎯 Challenge done: ',
-  goals: 'Goals', goalsKept: 'Goals hit', plan: 'The plan',
-  points: 'points', pointsEarned: 'points earned',
+  goals: 'Goals', goalsKept: 'Goals hit',
+  points: 'points',
   dry: 'A plateau: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
   // ach: a description for an achievement id (first_visit, five_visits, twenty_visits, first_pr); achTitle: a new name for one.
   ach: {}, achTitle: {},
@@ -65,7 +64,7 @@ const PLAIN = {
 
 const theme = (id, name, blurb, o) => ({
   ...PLAIN, ...o, id, name, blurb,
-  titles: { ...PLAIN.titles, ...o.titles }, tabs: { ...PLAIN.tabs, ...o.tabs }, tabIcons: { ...PLAIN.tabIcons, ...o.tabIcons },
+  titles: { ...PLAIN.titles, ...o.titles }, tabIcons: { ...PLAIN.tabIcons, ...o.tabIcons },
   icons: { ...PLAIN.icons, ...o.icons }, win: { ...PLAIN.win, ...o.win },
   ach: { ...o.ach }, achTitle: { ...o.achTitle }, bar: { ...PLAIN.bar, ...o.bar },
   colors: { light: { ...(o.colors || {}).light }, dark: { ...(o.colors || {}).dark } },
@@ -74,8 +73,8 @@ const theme = (id, name, blurb, o) => ({
 const svg = s => '<svg viewBox="0 0 40 40" aria-hidden="true">' + s + '</svg>';
 const glowOp = (glow, next) => (next ? (0.25 + glow * 0.75).toFixed(2) : 1);
 // Every progress bar (BAR) and its fill (FILL), for theme css. Each bar carries its percent as --p.
-const BAR = '.bar, .gt-bar, .elapsed';
-const FILL = (x = '') => ['.bar', '.gt-bar', '.elapsed'].map(b => b + ' > i' + x).join(', ');
+const BAR = '.bar, .elapsed';
+const FILL = (x = '') => ['.bar', '.elapsed'].map(b => b + ' > i' + x).join(', ');
 const maskUrl = s => 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" ' + s + '</svg>') + '")';
 
 // The kaiju hero: a city skyline with something spiny rising behind it, head turned to the right.
@@ -126,7 +125,7 @@ export const THEMES = {
   // court to hold.
   king: theme('king', 'The Iron King', 'Royal crimson and gold, a gold crown and a court to hold', {
     yearTitle: 'Your royal year', yearLevels: ['Peasant', 'Page', 'Squire', 'Knight', 'Baron', 'Earl', 'Duke', 'Prince', 'Monarch', 'High King'],
-    seasonWord: 'Reign', seasonsWord: 'Reigns', eventWord: 'Tournament', eventsWord: 'Tournaments',
+    seasonWord: 'Reign', seasonsWord: 'Reigns', eventsWord: 'Tournaments',
     stamp: 'Seal', stamps: 'Seals', stampBook: 'The royal seals', stampFrame: '50%', stampToast: 'A royal seal: ',
     brand: 'The Iron King', motto: 'LONG MAY YOU LIFT', tagline: 'Hold court. Log the set.',
     fonts: 'family=Playfair+Display+SC:wght@700;900&family=Playfair+Display:wght@700;800',
@@ -140,17 +139,16 @@ export const THEMES = {
     helloBig: 'A royal feast.', helloSome: 'Court is in session.', helloNone: 'The throne awaits.',
     finish: 'Dismiss the court · Finish ›', finishFeed: 'Dismiss the court · proclaim it', finishPrivate: 'Dismiss the court · finish', updateFeed: 'Update the proclamation',
     ended: 'Court dismissed. Long may you lift.', endedFeed: 'Court dismissed. It’s been proclaimed.', endedClock: '✓ Court dismissed · ',
-    routineDone: '👑 Decree fulfilled.', routineBtn: 'Decree fulfilled 👑',
+    routineDone: '👑 Decree fulfilled.',
     emptyH: 'The throne awaits.', emptyP: 'Log a set and court is in session.',
     prToast: '👑 A royal record: ', clubToast: '🏰 A new keep: welcome to the ', goalToast: 'Edict fulfilled: ',
     weekly: 'The royal report', streak: 'weeks on the throne', restWeek: 'A royal holiday',
     rest: n => n + ' weeks on the throne in a row. Consider a royal holiday: same lifts at about 60% of the weight, then return to court.',
-    feed: 'Proclamations', feedSub: 'the court’s triumphs', feedEmpty: 'PRs, keeps, edicts, records and finished sessions from the court are proclaimed here.',
     icons: { pr: '👑', club: '🏰', goal: '📜', session: '⚔️', record: '🐉', quest: '🗺️', holder: '🐉', questOpen: '🗺️', rest: '🛡️', dry: '🕸️' },
     win: { club: 'Claimed a keep: the ', record: 'Slew the dragon: ', quest: 'Finished a quest: ', goal: 'Fulfilled an edict: ', session: 'Held court: ' },
     records: 'The Dragon’s Hoard', holderCol: 'Keeper', recordsBlurb: 'Beat the keeper’s best and the hoard is yours.', recordToast: '🐉 The hoard is yours: the record on ',
     quests: 'Quests', questsSub: 'this week’s quests, the same for the whole court', questDone: '🗺️ Quest complete: ',
-    goals: 'Edicts', goalsKept: 'Edicts fulfilled', plan: 'The royal plan',
+    goals: 'Edicts', goalsKept: 'Edicts fulfilled',
     bar: { height: '10px', fill: 'linear-gradient(90deg, var(--accent), var(--gold))', end: '👑' },
     colors: {
       // Dark either way: the light palette is the same, so the phone's light mode doesn't turn it white.
@@ -161,7 +159,7 @@ export const THEMES = {
 
   church: theme('church', 'Church of Iron', 'White, Marian blue and red, Gothic lettering, candles and saints', {
     yearTitle: 'Your year of devotion', yearLevels: ['Seeker', 'Novice', 'Acolyte', 'Deacon', 'Priest', 'Canon', 'Bishop', 'Archbishop', 'Cardinal', 'Saint'],
-    seasonWord: 'Pilgrimage', seasonsWord: 'Pilgrimages', eventWord: 'Feast day', eventsWord: 'Feast days',
+    seasonWord: 'Pilgrimage', seasonsWord: 'Pilgrimages', eventsWord: 'Feast days',
     stamp: 'Seal', stamps: 'Seals', stampBook: 'The Book of Seals', stampFrame: '8px', stampToast: 'A seal for your book: ',
     tabIcons: { log: '<path d="M9 10h6v11H9z"/><path d="M12 10V7"/><path d="M12 2c2 2 2 3.5 0 5c-2-1.5-2-3 0-5z"/>', routines: '<path d="M12 6c-2-1.5-5-2-8-1.5V19c3-.5 6 0 8 1.5c2-1.5 5-2 8-1.5V4.5C17 4 14 4.5 12 6z"/><path d="M12 6v14.5"/>', history: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M12 12.5v5M10 14.5h4"/>', seasons: '<path d="M7 3h10c0 5-2 8-5 8s-5-3-5-8z"/><path d="M12 11v7M8 21h8M9.5 18h5"/>', progress: '<path d="M3 19h18"/><path d="M6 19a6 6 0 0 1 12 0"/><path d="M12 9V4M5.6 12.6 3.5 10.5M18.4 12.6l2.1-2.1"/>' },
     brand: 'The Church of Iron', motto: 'ORA ET LEVA · PRAY AND LIFT', tagline: 'Keep the faith. Log the set.',
@@ -173,7 +171,6 @@ export const THEMES = {
       '.hero.compact { border-radius: 160px 160px var(--radius) var(--radius) / 34px 34px var(--radius) var(--radius); }' +
       '.hero .date::before, .hero .date::after { content: " ✠ "; color: var(--gold); }',
     titles: { log: 'Today’s Mass', routines: 'Rites', history: 'The Calendar', seasons: 'Liturgical Seasons' },
-    tabs: { routines: 'Rites' },
     helloBig: 'High Mass.', helloSome: 'In session.',
     finish: 'Ite, missa est · Finish ›', finishFeed: 'Ite, missa est · add to Miracles', finishPrivate: 'Ite, missa est · finish', updateFeed: 'Update it in Miracles',
     ended: 'The Mass is ended. Go in peace.', endedFeed: 'The Mass is ended. Go in peace (it’s in Miracles).', endedClock: '✓ The Mass is ended · ',
@@ -184,12 +181,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' candles lit, one for each club; the next catches as you near the ' + next,
     weekly: 'Sunday bulletin', streak: 'weeks of devotion',
     rest: n => n + ' weeks of devotion in a row. Consider a Sabbath week: same lifts at about 60% of the weight, then come back fresh.',
-    feed: 'Miracles', feedEmpty: 'PRs, candles, kept vows, records and finished sessions from the crew show up here.',
     icons: { pr: '🙌', club: '🕯️', session: '⛪', record: '😇', quest: '🥾', holder: '😇', questOpen: '🥾', rest: '🕊️', dry: '🏜️' },
     win: { club: 'Lit a candle: the ', record: 'Canonized: ', quest: 'Finished a pilgrimage: ', goal: 'Kept a vow: ', session: 'Went to Mass: ' },
     records: 'Communion of Saints', holderCol: 'Saint', recordsBlurb: 'Beat a saint’s best and the record (and the halo) is yours.', recordToast: '😇 Canonized: the crew record on ',
     quests: 'Pilgrimages', questsSub: 'this week’s quests, the same for the whole crew', questDone: '🥾 Pilgrimage complete: ',
-    goals: 'Vows', goalsKept: 'Vows kept', plan: 'The liturgy', points: 'indulgences', pointsEarned: 'indulgences earned', goalToast: 'Vow kept: ',
+    goals: 'Vows', goalsKept: 'Vows kept', points: 'indulgences', goalToast: 'Vow kept: ',
     dry: 'A dry spell: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Welcome to the congregation.', five_visits: 'Regular attendance.', twenty_visits: 'Twenty gym days. Front pew.' },
     // A string of rosary beads in gold, with a candle carried at the head of the procession.
@@ -206,7 +202,7 @@ export const THEMES = {
 
   trains: theme('trains', 'The Iron Line', 'Railway green, brass, timetables and stations', {
     yearLevels: ['Passenger', 'Porter', 'Ticket clerk', 'Signalman', 'Fireman', 'Guard', 'Driver', 'Stationmaster', 'Line controller', 'Railway baron'],
-    seasonWord: 'Line', seasonsWord: 'Lines', eventWord: 'Special service', eventsWord: 'Special services',
+    seasonWord: 'Line', seasonsWord: 'Lines', eventsWord: 'Special services',
     stamp: 'Ticket punch', stamps: 'Ticket punches', stampBook: 'Ticket book', stampFrame: '6px', stampToast: 'Ticket punched: ',
     tabIcons: { log: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14"/><circle cx="9" cy="13.5" r="1"/><circle cx="15" cy="13.5" r="1"/><path d="M8 17l-2 4M16 17l2 4"/>', routines: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', history: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>', seasons: '<circle cx="5" cy="6" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="18" r="2"/><path d="M6.5 7.5l4 3M13.5 13.5l4 3"/>', progress: '<path d="M8 21 11 3M16 21 13 3M7.5 17h9M8.5 12h7M9.5 7.5h5"/>' },
     brand: 'The Iron Line', motto: 'ALL ABOARD · LIFT ON TIME', tagline: 'Mind the gap. Log the set.',
@@ -217,7 +213,6 @@ export const THEMES = {
       '.hero .date::before { content: "▶ "; color: var(--gold); }' +
       '.card-title, .section-title, .page-title, .hero h1, .sheet-head h2 { text-transform: uppercase; letter-spacing: .04em; }',
     titles: { log: 'Today’s Departure', routines: 'Timetables', history: 'The Logbook', seasons: 'Lines', progress: 'Mileage' },
-    tabs: { routines: 'Timetables', history: 'Logbook', seasons: 'Lines', progress: 'Mileage' },
     helloBig: 'Full steam.', helloSome: 'Under way.',
     finish: 'All change · Finish ›', finishFeed: 'Terminus · post to Arrivals', finishPrivate: 'Terminus · finish', updateFeed: 'Update it on Arrivals',
     ended: 'Arrived on time. Mind the gap.', endedFeed: 'Arrived on time. It’s on the Arrivals board.', endedClock: '✓ Arrived · ',
@@ -228,12 +223,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' lamps lit, one for each club; the next glows as you near the ' + next,
     weekly: 'Service report', streak: 'weeks on schedule',
     rest: n => n + ' weeks on schedule. Consider a maintenance week: same lifts at about 60% of the weight, then back on the line.',
-    feed: 'Arrivals', feedEmpty: 'PRs, stations, destinations, records and finished runs from the crew arrive here.',
     icons: { pr: '🚄', club: '🚉', goal: '🏁', session: '🚂', record: '🎩', quest: '🎫', holder: '🎩', questOpen: '🎫', rest: '🔧', dry: '🚧' },
     win: { club: 'Reached a station: the ', record: 'Took the line record: ', quest: 'Finished a journey: ', goal: 'Reached a destination: ', session: 'Completed a run: ' },
     records: 'Line records', holderCol: 'Conductor', recordsBlurb: 'Beat the conductor’s best and the cap is yours.', recordToast: '🎩 The line record on ',
     quests: 'Journeys', questsSub: 'this week’s tickets, the same for the whole crew', questDone: '🎫 Journey complete: ',
-    goals: 'Destinations', goalsKept: 'Destinations reached', plan: 'The route', points: 'miles', pointsEarned: 'miles earned', goalToast: 'Destination reached: ',
+    goals: 'Destinations', goalsKept: 'Destinations reached', points: 'miles', goalToast: 'Destination reached: ',
     dry: 'A slow section: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Ticket punched.', five_visits: 'A regular commuter.', twenty_visits: 'Twenty gym days. Season ticket.' },
     // Track with sleepers, a green train with a brass stripe and the engine pulling it, bound for the station.
@@ -251,7 +245,7 @@ export const THEMES = {
 
   kitchen: theme('kitchen', 'The Iron Skillet', 'Tomato and butter, recipes and specials', {
     yearLevels: ['Dishwasher', 'Prep cook', 'Line cook', 'Commis', 'Chef de partie', 'Sous chef', 'Head chef', 'Executive chef', 'Restaurateur', 'Three stars'],
-    seasonWord: 'Tasting menu', seasonsWord: 'Tasting menus', eventWord: 'Pop-up', eventsWord: 'Pop-ups',
+    seasonWord: 'Tasting menu', seasonsWord: 'Tasting menus', eventsWord: 'Pop-ups',
     stamp: 'Sticker', stamps: 'Stickers', stampBook: 'Sticker book', stampFrame: '50%', stampToast: 'A sticker for the fridge: ',
     tabIcons: { log: '<circle cx="10" cy="13" r="7"/><path d="M17 13h5"/>', routines: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>', history: '<path d="M5 4h11a3 3 0 0 1 3 3v14H8a3 3 0 0 1-3-3z"/><path d="M5 18a3 3 0 0 1 3-3h11"/>', seasons: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1-3 4-3 8h3"/>', progress: '<path d="M7 14a4 4 0 1 1 1.5-7.7a4 4 0 0 1 7 0A4 4 0 1 1 17 14z"/><path d="M7 14v6h10v-6M7 17h10"/>' },
     brand: 'The Iron Skillet', motto: 'MISE EN PLACE · THEN LIFT', tagline: 'Prep, cook, lift.',
@@ -262,7 +256,6 @@ export const THEMES = {
       '.hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: repeating-linear-gradient(90deg, var(--accent) 0 9px, transparent 9px 18px), repeating-linear-gradient(0deg, color-mix(in srgb, var(--accent) 45%, transparent) 0 4px, transparent 4px 9px); }' +
       '.hero .date::before { content: "◆ "; color: var(--accent); }',
     titles: { log: 'Tonight’s Service', routines: 'Recipes', history: 'The Cookbook', seasons: 'Menus', progress: 'Tasting notes' },
-    tabs: { log: 'Cook', routines: 'Recipes', history: 'Cookbook', seasons: 'Menus', progress: 'Tasting' },
     helloBig: 'A feast.', helloSome: 'Cooking.',
     finish: 'Order up · Finish ›', finishFeed: 'Order up · send to the pass', finishPrivate: 'Order up · finish', updateFeed: 'Update it on the pass',
     ended: 'Kitchen’s closed. Well fed.', endedFeed: 'Kitchen’s closed. It’s on the pass.', endedClock: '✓ Served · ',
@@ -273,12 +266,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' jars filled, one for each club; the next fills as you near the ' + next,
     weekly: 'The week’s menu', streak: 'weeks cooking',
     rest: n => n + ' weeks cooking in a row. Consider a simmer week: same lifts at about 60% of the weight, then turn the heat back up.',
-    feed: 'The pass', feedEmpty: 'PRs, filled jars, courses, records and finished sessions from the crew come up here.',
     icons: { pr: '🔥', club: '🫙', goal: '🍽️', session: '🍳', record: '🧑‍🍳', quest: '🧾', holder: '🧑‍🍳', questOpen: '🧾', rest: '🥣', dry: '🧊' },
     win: { club: 'Filled a jar: the ', record: 'Took the house record: ', quest: 'Served a special: ', goal: 'Served a course: ', session: 'Cooked a meal: ' },
     records: 'Chef’s table', holderCol: 'Chef', recordsBlurb: 'Beat the chef’s best and the toque is yours.', recordToast: '🧑‍🍳 The house record on ',
     quests: 'Specials', questsSub: 'this week’s specials, the same for the whole crew', questDone: '🧾 Special served: ',
-    goals: 'Courses', goalsKept: 'Courses served', plan: 'The recipe', points: 'stars', pointsEarned: 'stars earned', goalToast: 'Course served: ',
+    goals: 'Courses', goalsKept: 'Courses served', points: 'stars', goalToast: 'Course served: ',
     dry: 'Gone cold: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'First shift in the kitchen.', five_visits: 'A regular at the stove.', twenty_visits: 'Twenty gym days. Head chef.' },
     // A long burger seen from the side: sesame bun, lettuce, cheese, patty, bun. The burger rides the front.
@@ -296,7 +288,7 @@ export const THEMES = {
 
   kaiju: theme('kaiju', 'The Iron Kaiju', 'Hazard tape, a skyline, radioactive green and alarm orange', {
     yearLevels: ['Hatchling', 'Lizard', 'Sewer beast', 'Harbour menace', 'City stomper', 'Tower toppler', 'Coast wrecker', 'Continental threat', 'Monster sovereign', 'World ender'],
-    seasonWord: 'Era', seasonsWord: 'Eras', eventWord: 'Monster week', eventsWord: 'Monster weeks',
+    seasonWord: 'Era', seasonsWord: 'Eras', eventsWord: 'Monster weeks',
     stamp: 'Footprint', stamps: 'Footprints', stampBook: 'Field journal', stampFrame: '50%', stampToast: 'A new footprint: ',
     tabIcons: { log: '<path d="M8 21c-2-2-2-6 0-8s6-2 8 0 2 6 0 8-6 2-8 0z"/><path d="M7 9 5 5M12 8V3M17 9l2-4"/>', routines: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', history: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M12 8.5v7"/>', seasons: '<path d="M3 21 9 9h6l6 12z"/><path d="M9 9l1.5 3 1.5-2 1.5 2L15 9M10 6 9 3M14 6l1-3M12 5V2"/>', progress: '<path d="M3 20 7 11l3 4 4-11 4 10 3-5v11z"/>' },
     brand: 'The Iron Kaiju', motto: 'RISE FROM THE DEEP · LEVEL THE CITY', tagline: 'Something stirs. Log the set.',
@@ -318,7 +310,7 @@ export const THEMES = {
       '.top .brand { font-size: clamp(17px, 5.2vw, 24px); }' +  // Bungee runs wide
       BAR + ' { height: 22px; background: none; border-radius: 0; overflow: hidden; box-shadow: inset 0 -2px 0 var(--city);' +
         ' --city: color-mix(in srgb, var(--muted) 55%, transparent); --rubble: var(--muted); }' +
-      '.gt-bar { --rubble: var(--who); } .elapsed { --city: rgba(255, 255, 255, .45); --rubble: #fff; }' +
+      '.elapsed { --city: rgba(255, 255, 255, .45); --rubble: #fff; }' +
       FILL() + ' { border-radius: 0; background: radial-gradient(4px 6px at 50% 100%, var(--gold) 55%, transparent) 0 100% / 17px 9px repeat-x,' +
         ' repeating-linear-gradient(120deg, var(--rubble) 0 3px, transparent 3px 7px) 0 100% / 100% 7px no-repeat,' +
         ' linear-gradient(var(--rubble), var(--rubble)) 0 100% / 100% 3px no-repeat; }' +
@@ -326,11 +318,10 @@ export const THEMES = {
         ' -webkit-mask: ' + CITY + ' 0 100% / 90px 100% repeat-x; mask: ' + CITY + ' 0 100% / 90px 100% repeat-x; }' +
       FILL('::after') + ' { font-size: 18px; top: auto; bottom: 1px; transform: scaleX(var(--bar-flip)); }',
     titles: { log: 'Today’s Rampage', routines: 'Attack patterns', history: 'Sightings', seasons: 'Eras', progress: 'Growth' },
-    tabs: { log: 'Stomp', routines: 'Attacks', history: 'Sightings', seasons: 'Eras', progress: 'Growth' },
     helloBig: 'City-level threat.', helloSome: 'Surfacing.', helloNone: 'Dormant.',
     finish: 'Return to the sea · Finish ›', finishFeed: 'Return to the sea · broadcast it', finishPrivate: 'Return to the sea · finish', updateFeed: 'Update the broadcast',
     ended: 'Back to the deep. The city is still standing (mostly).', endedFeed: 'Back to the deep. It’s on the emergency broadcast.', endedClock: '✓ Submerged · ',
-    routineDone: '🎉 Rampage complete.', routineBtn: 'Rampage complete 🦖',
+    routineDone: '🎉 Rampage complete.',
     emptyH: 'The sea is calm.', emptyP: 'Log a set and something stirs.',
     prToast: '🧬 A new evolution! ', clubToast: '🏢 Building destroyed: welcome to the ', goalToast: 'Target leveled: ',
     pr: 'feat', prs: 'feats',
@@ -340,13 +331,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' buildings destroyed, one for each club; the next one cracks as you near the ' + next,
     weekly: 'Threat report', streak: 'weeks rampaging', restWeek: 'Hibernating',
     rest: n => n + ' weeks rampaging in a row. Consider a hibernation week: same lifts at about 60% of the weight, then resurface.',
-    feed: 'Emergency broadcast', feedSub: 'feats of monstrous strength from the crew',
-    feedEmpty: 'Feats of monstrous strength, wrecked buildings, targets, alphas and rampages from the crew show up here.',
     icons: { pr: '🧬', club: '🏢', goal: '🎯', session: '🦖', record: '👑', quest: '🗺️', holder: '👑', questOpen: '🗺️', rest: '🌊', dry: '🧊' },
     win: { club: 'Destroyed a building: the ', record: 'Became alpha: ', quest: 'Finished an invasion: ', goal: 'Leveled a target: ', session: 'Went on a rampage: ' },
     records: 'The Alphas', holderCol: 'Alpha', recordsBlurb: 'Beat the alpha’s best and the territory is yours.', recordToast: '👑 Alpha status: the record on ',
     quests: 'Invasions', questsSub: 'this week’s targets, the same for the whole crew', questDone: '🗺️ Invasion complete: ',
-    goals: 'Targets', goalsKept: 'Targets leveled', plan: 'The attack plan', points: 'megatons', pointsEarned: 'megatons released',
+    goals: 'Targets', goalsKept: 'Targets leveled', points: 'megatons',
     dry: 'Frozen in the ice: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then thaw out.',
     ach: { first_visit: 'Something has surfaced.', five_visits: 'Sightings confirmed.', twenty_visits: 'Twenty gym days. Category 5.', first_pr: 'A new best for an exercise and rep count. It evolves.' },
     achTitle: { first_pr: 'A Feat of Monstrous Strength' },
@@ -376,7 +365,7 @@ export const THEMES = {
 
   coach: theme('coach', 'The Dread Coach', 'Dark violet and green fire, and a menacing coach who secretly cares', {
     yearLevels: ['Maggot', 'Recruit', 'Apprentice', 'Disciple', 'Adept', 'Acolyte of pain', 'Champion', 'Warlord', 'Dread knight', 'The coach’s equal'],
-    seasonWord: 'Apprenticeship', seasonsWord: 'Apprenticeships', eventWord: 'Blood moon', eventsWord: 'Blood moons',
+    seasonWord: 'Apprenticeship', seasonsWord: 'Apprenticeships', eventsWord: 'Blood moons',
     stamp: 'Sigil', stamps: 'Sigils', stampBook: 'The Grimoire of Sigils', stampFrame: '50%', stampToast: '“A sigil, earned.” ',
     tabIcons: { log: '<circle cx="12" cy="12" r="9"/><path d="M12 3l3 9-3 9-3-9z"/>', routines: '<path d="M5 4h11a3 3 0 0 1 3 3v14H8a3 3 0 0 1-3-3z"/><path d="M12 9l1.2 2.4 2.6.4-1.9 1.8.5 2.6L12 15l-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/>', history: '<path d="M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h11"/><path d="M7 4a2 2 0 0 0-2 2v1h2M10 8h5M10 12h5"/>', seasons: '<circle cx="12" cy="12" r="8"/><path d="M15 6a7 7 0 0 1 0 12"/>', progress: '<path d="M6 21L16 6"/><circle cx="17.5" cy="4.5" r="2.5"/><path d="M4 14l3 3"/>' },
     brand: 'The Dread Coach', motto: 'SUFFER · GROW · HYDRATE', tagline: 'Return, apprentice. Log the set.',
@@ -390,12 +379,11 @@ export const THEMES = {
       '.hero::after { content: ""; position: absolute; right: -16px; top: -16px; width: 120px; height: 120px; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent); }' +
       '.hero .date { color: var(--gold); } .hero .date::before { content: "✶ "; }',
     titles: { log: 'Today’s Ritual', routines: 'The Grimoire', history: 'The Chronicle', seasons: 'Eclipses', progress: 'Your Power' },
-    tabs: { log: 'Ritual', routines: 'Grimoire', history: 'Chronicle', seasons: 'Eclipses', progress: 'Power' },
     helloBig: 'You honour me today.', helloSome: 'The ritual continues.', helloNone: 'You return, apprentice.',
     restUp: '“Rise. I have plans for you.”',
     finish: 'Enough, for now · Finish ›', finishFeed: 'Enough, for now · tell the coven', finishPrivate: 'Enough, for now · finish', updateFeed: 'Update the coven',
     ended: '“Adequate. Now eat something.”', endedFeed: '“Adequate. The coven has been told.”', endedClock: '✓ Dismissed · ',
-    routineDone: '🎉 “Every rite performed. I am… almost proud.”', routineBtn: 'Rites complete 🔮',
+    routineDone: '🎉 “Every rite performed. I am… almost proud.”',
     emptyH: 'The circle is cold.', emptyP: 'Log a set and the ritual begins.',
     prToast: '🔮 “Your power grows. As I foresaw.” ', clubToast: '✶ A rune ignites: welcome to the ', goalToast: 'Prophecy fulfilled: ',
     pr: 'triumph', prs: 'triumphs',
@@ -405,13 +393,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' runes lit in the circle, one for each club; the next flickers as you near the ' + next,
     weekly: 'The coach’s report', streak: 'weeks of obedience', restWeek: 'A strategic retreat',
     rest: n => '“' + n + ' weeks without rest. Even I take holidays.” Consider a light week: same lifts at about 60% of the weight, then return.',
-    feed: 'The coven', feedSub: 'the crew’s triumphs, noted by the coach',
-    feedEmpty: 'Triumphs, runes, prophecies, champions and rituals from the crew are recorded here.',
     icons: { pr: '🔮', club: '💠', goal: '📜', session: '🌑', record: '👑', quest: '🗝️', holder: '👑', questOpen: '🗝️', rest: '🦇', dry: '🕸️' },
     win: { club: 'Lit a rune: the ', record: 'Named champion: ', quest: 'Completed a trial: ', goal: 'Fulfilled a prophecy: ', session: 'Performed a ritual: ' },
     records: 'The champions', holderCol: 'Champion', recordsBlurb: 'Surpass the champion and the coach will speak your name.', recordToast: '👑 The coach names a new champion: the record on ',
     quests: 'Trials', questsSub: 'this week’s trials, the same for every apprentice', questDone: '🗝️ Trial complete: ',
-    goals: 'Prophecies', goalsKept: 'Prophecies fulfilled', plan: 'The grand design', points: 'favour', pointsEarned: 'favour earned',
+    goals: 'Prophecies', goalsKept: 'Prophecies fulfilled', points: 'favour',
     dry: '“Stagnation.” Three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: '“So. You have come.”', five_visits: 'Five rituals. The coach remembers your name.', twenty_visits: 'Twenty gym days. A true apprentice.', first_pr: 'A new best for an exercise and rep count. The coach foresaw it.' },
     achTitle: { first_visit: 'Summoned', first_pr: 'First Triumph' },
@@ -443,7 +429,7 @@ export const THEMES = {
 
   claus: theme('claus', 'Iron Claus', 'Santa red and pine, snow, the Nice List and a tree to decorate', {
     yearLevels: ['Lump of coal', 'Snowflake', 'Stocking stuffer', 'Gift wrapper', 'Toymaker', 'Reindeer handler', 'Head elf', 'Sleigh pilot', 'Workshop boss', 'Nicest of all'],
-    seasonWord: 'Holiday season', seasonsWord: 'Holiday seasons', eventWord: 'Holiday', eventsWord: 'Holidays',
+    seasonWord: 'Holiday season', seasonsWord: 'Holiday seasons', eventsWord: 'Holidays',
     stamp: 'Gift tag', stamps: 'Gift tags', stampBook: 'The Nice List book', stampFrame: '10px', stampToast: 'A gift tag for you: ',
     tabIcons: { log: '<path d="M4 14C5 6 15 3 20 9l-2 5z"/><circle cx="20.5" cy="8.5" r="1.8"/><path d="M3 14h16v3H3z"/>', routines: '<path d="M3 21V10l9-6 9 6v11z"/><path d="M9 21v-6h6v6"/>', history: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M10 14l2-1.5 2 1.5-.8 2.4h-2.4z"/>', seasons: '<path d="M12 2l6 9h-3l4 6H5l4-6H6z"/><path d="M12 17v4"/>', progress: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h4"/>' },
     brand: 'Iron Claus', motto: 'MAKE A LIST · LIFT IT TWICE', tagline: 'Ho ho hoist. Log the set.',
@@ -458,12 +444,11 @@ export const THEMES = {
       '.hero::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, color-mix(in srgb, var(--muted) 30%, transparent) 1.2px, transparent 1.8px) 0 0 / 26px 26px; }' +
       '.hero .date::before { content: "❄ "; color: var(--accent); }',
     titles: { log: 'Today’s Shift', routines: 'The Workshop', history: 'Advent', seasons: 'Holidays', progress: 'The Gains List' },
-    tabs: { log: 'Lift', routines: 'Workshop', history: 'Advent', seasons: 'Holidays', progress: 'Gains list' },
     helloBig: 'Christmas Eve energy.', helloSome: 'In the workshop.', helloNone: 'The workshop is quiet.',
     restUp: 'Break’s over. Back to the workshop!',
     finish: 'Wrap it up · Finish ›', finishFeed: 'Wrap it up · put it under the tree', finishPrivate: 'Wrap it up · finish', updateFeed: 'Update it under the tree',
     ended: 'Shift done. Have a cocoa.', endedFeed: 'Shift done. It’s under the tree.', endedClock: '✓ Wrapped · ',
-    routineDone: '🎉 Everything on the list, checked twice.', routineBtn: 'Checked twice 🎁',
+    routineDone: '🎉 Everything on the list, checked twice.',
     emptyH: 'The workshop is quiet.', emptyP: 'Log a set and the elves get to work.',
     prToast: '⭐ Nice List! ', clubToast: '🎄 A new ornament: welcome to the ', goalToast: 'Wish granted: ',
     pr: 'star', prs: 'stars',
@@ -473,13 +458,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' ornaments on the tree, one for each club; the next one glows as you near the ' + next,
     weekly: 'Last week’s list', streak: 'weeks of good cheer', restWeek: 'Cocoa week',
     rest: n => n + ' weeks of good cheer in a row. Consider a cocoa week: same lifts at about 60% of the weight, then back to the workshop.',
-    feed: 'Under the tree', feedSub: 'the crew’s gifts',
-    feedEmpty: 'Nice Lists, ornaments, wishes, Head Elves and finished shifts from the crew show up under the tree.',
     icons: { pr: '⭐', club: '🎄', goal: '🎁', session: '🛷', record: '🎅', quest: '📜', holder: '🎅', questOpen: '📜', rest: '☕', dry: '🥶' },
     win: { club: 'Hung an ornament: the ', record: 'Became Head Elf: ', quest: 'Checked off a list: ', goal: 'Got a wish: ', session: 'Worked a shift: ' },
     records: 'Head Elves', holderCol: 'Head Elf', recordsBlurb: 'Beat the Head Elf’s best and the hat is yours.', recordToast: '🎅 Head Elf now: the crew record on ',
     quests: 'The lists', questsSub: 'this week’s lists, the same for the whole crew', questDone: '📜 Checked twice: ',
-    goals: 'Wishes', goalsKept: 'Wishes granted', plan: 'The schedule', points: 'candy canes', pointsEarned: 'candy canes earned',
+    goals: 'Wishes', goalsKept: 'Wishes granted', points: 'candy canes',
     dry: 'Snowed in: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Your first shift in the workshop.', five_visits: 'Five shifts. The elves know your name.', twenty_visits: 'Twenty gym days. Santa’s strongest helper.', first_pr: 'A new best for an exercise and rep count. Straight onto the Nice List.' },
     achTitle: { first_pr: 'First Nice List' },
@@ -512,7 +495,7 @@ export const THEMES = {
 
   mission: theme('mission', 'Mission Control', 'Deep navy, starlight and rocket fire; every club a new world', {
     yearLevels: ['Ground crew', 'Cadet', 'Trainee', 'Pilot', 'Astronaut', 'Mission specialist', 'Commander', 'Moonwalker', 'Mars pioneer', 'Star voyager'],
-    seasonWord: 'Mission', seasonsWord: 'Missions', eventWord: 'Launch window', eventsWord: 'Launch windows',
+    seasonWord: 'Mission', seasonsWord: 'Missions', eventsWord: 'Launch windows',
     stamp: 'Mission patch', stamps: 'Mission patches', stampBook: 'Patch collection', stampFrame: '50%', stampToast: 'Patch earned: ',
     tabIcons: { log: '<path d="M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11z"/><circle cx="12" cy="9" r="1.6"/><path d="M8 13l-3 4h4M16 13l3 4h-4M10 19l2 3 2-3"/>', routines: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8 10l2 2 4-4M8 16h8"/>', history: '<path d="M3 21l6-6M14 4l6 6-5 5-6-6z"/><path d="M12 12l-3 3"/><circle cx="19" cy="19" r="2"/>', seasons: '<circle cx="12" cy="12" r="5"/><path d="M2 15c4 3 17 1 20-7"/>', progress: '<path d="M3 20h18M6 17l4-6 4 3 5-9"/><path d="M15 5h4v4"/>' },
     brand: 'Mission Control', motto: 'T-MINUS NOW · ALL SYSTEMS GO', tagline: 'All systems go. Log the set.',
@@ -525,12 +508,11 @@ export const THEMES = {
       '.hero .date::before { content: "◉ "; color: var(--accent); }' +
       '.card-title, .section-title, .page-title, .sheet-head h2 { letter-spacing: .03em; }',
     titles: { log: 'Today’s Launch', routines: 'Flight plans', history: 'Mission log', seasons: 'Missions', progress: 'Altitude' },
-    tabs: { log: 'Launch', routines: 'Flight plans', history: 'Mission log', seasons: 'Missions', progress: 'Altitude' },
     helloBig: 'Maximum thrust.', helloSome: 'In orbit.', helloNone: 'On the launch pad.',
     restUp: 'Countdown complete. Next set: go!',
     finish: 'Splashdown · Finish ›', finishFeed: 'Splashdown · transmit to base', finishPrivate: 'Splashdown · finish', updateFeed: 'Update the transmission',
     ended: 'Splashdown. Welcome home.', endedFeed: 'Splashdown. Mission control has the report.', endedClock: '✓ Landed · ',
-    routineDone: '🎉 Mission accomplished.', routineBtn: 'Mission accomplished 🚀',
+    routineDone: '🎉 Mission accomplished.',
     emptyH: 'On the launch pad.', emptyP: 'Log a set and the countdown starts.',
     prToast: '🚀 New apogee! ', clubToast: '🪐 A new world: welcome to the ', goalToast: 'Objective complete: ',
     pr: 'apogee', prs: 'apogees',
@@ -540,12 +522,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' worlds reached along the flight path, one for each club; the next comes into view as you near the ' + next,
     weekly: 'Last week’s flight report', streak: 'weeks in orbit', restWeek: 'Re-entry week',
     rest: n => n + ' weeks in orbit. Consider a re-entry week: same lifts at about 60% of the weight, then launch again.',
-    feed: 'Transmissions', feedSub: 'the crew’s transmissions', feedEmpty: 'Apogees, new worlds, objectives, commanders and missions from the crew come in here.',
     icons: { pr: '🚀', club: '🪐', goal: '🎯', session: '🛰️', record: '👨‍🚀', quest: '📡', holder: '👨‍🚀', questOpen: '📡', rest: '🌙', dry: '☄️', stamp: '🎖️' },
     win: { club: 'Reached a new world: the ', record: 'Became commander: ', quest: 'Flew a sortie: ', goal: 'Hit an objective: ', session: 'Flew a mission: ', stamp: 'Earned a mission patch: ' },
     records: 'Mission records', holderCol: 'Commander', recordsBlurb: 'Beat the commander’s best and the patch is yours.', recordToast: '👨‍🚀 New commander: the crew record on ',
     quests: 'Sorties', questsSub: 'this week’s sorties, the same for the whole crew', questDone: '📡 Sortie complete: ',
-    goals: 'Objectives', goalsKept: 'Objectives complete', plan: 'The flight plan', points: 'fuel', pointsEarned: 'fuel earned',
+    goals: 'Objectives', goalsKept: 'Objectives complete', points: 'fuel',
     dry: 'Stuck in orbit: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Lift-off.', five_visits: 'Five missions flown.', twenty_visits: 'Twenty gym days. Veteran astronaut.', first_pr: 'A new best for an exercise and rep count. A new apogee.' },
     achTitle: { first_visit: 'Lift-off', first_pr: 'First Apogee' },
@@ -576,7 +557,7 @@ export const THEMES = {
 
   greenhouse: theme('greenhouse', 'The Iron Greenhouse', 'Leaf green and terracotta; one plant that grows a leaf for every club', {
     yearDone: 'That’s the year’s growth.', yearLevels: ['Seed', 'Sprout', 'Seedling', 'Sapling', 'Shrub', 'In bloom', 'Young tree', 'Oak', 'Old growth', 'Redwood'],
-    seasonWord: 'Growing season', seasonsWord: 'Growing seasons', eventWord: 'Harvest festival', eventsWord: 'Harvest festivals',
+    seasonWord: 'Growing season', seasonsWord: 'Growing seasons', eventsWord: 'Harvest festivals',
     stamp: 'Pressed flower', stamps: 'Pressed flowers', stampBook: 'The flower press', stampFrame: '50%', stampToast: 'A flower for the press: ',
     tabIcons: { log: '<path d="M4 10h11l-1.5 10h-8z"/><path d="M15 12l4-4M17 6l3 3"/>', routines: '<path d="M12 21V11"/><path d="M12 11C12 6 8 4 4 4c0 5 3 7 8 7zM12 13c0-4 3-6 7-6 0 4-3 6-7 6z"/>', history: '<path d="M5 4h11a3 3 0 0 1 3 3v14H8a3 3 0 0 1-3-3z"/><path d="M12 15c0-3 2-4 4-4 0 2-2 4-4 4zM12 15c0-2-1.5-3-3-3 0 1.6 1.4 3 3 3z"/>', seasons: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', progress: '<path d="M7 21h10M12 21V9"/><path d="M12 9c0-4-3-6-6-6 0 4 2 6 6 6zM12 13c0-3 3-5 6-5 0 3-3 5-6 5z"/>' },
     brand: 'The Iron Greenhouse', motto: 'PLANT · WATER · GROW', tagline: 'Water the roots. Log the set.',
@@ -590,12 +571,11 @@ export const THEMES = {
       '.hero .date::before { content: "❀ "; color: var(--gold); }' +
       '.top .brand { font-size: clamp(16px, 4.8vw, 22px); }',   // Caprasimo runs wide
     titles: { log: 'Today’s Watering', routines: 'Seeds', history: 'The Almanac', seasons: 'Growing seasons', progress: 'Growth' },
-    tabs: { log: 'Water', routines: 'Seeds', history: 'Almanac', seasons: 'Growing', progress: 'Growth' },
     helloBig: 'Full bloom.', helloSome: 'Growing.', helloNone: 'The soil is ready.',
     restUp: 'Watered. Next set!',
     finish: 'Done for today · Finish ›', finishFeed: 'Done for today · show the garden', finishPrivate: 'Done for today · finish', updateFeed: 'Update the garden',
     ended: 'Watered and growing.', endedFeed: 'Watered and growing. It’s in the garden.', endedClock: '✓ Watered · ',
-    routineDone: '🎉 Every bed tended.', routineBtn: 'All tended 🌿',
+    routineDone: '🎉 Every bed tended.',
     emptyH: 'Fresh soil.', emptyP: 'Log a set and something sprouts.',
     prToast: '🌸 In bloom! ', clubToast: '🌱 New growth: welcome to the ', goalToast: 'Harvest in: ',
     pr: 'bloom', prs: 'blooms',
@@ -605,12 +585,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' leaves on the plant, one for each club; the next unfurls as you near the ' + next,
     weekly: 'Last week in the garden', streak: 'weeks growing', restWeek: 'A fallow week',
     rest: n => n + ' weeks growing in a row. Consider a fallow week: same lifts at about 60% of the weight, then plant again.',
-    feed: 'The garden', feedSub: 'the crew’s blooms', feedEmpty: 'Blooms, new growth, harvests, sunflowers and tended gardens from the crew grow here.',
     icons: { pr: '🌸', club: '🌱', goal: '🧺', session: '🪴', record: '🌻', quest: '🐝', holder: '🌻', questOpen: '🐝', rest: '🌧️', dry: '🍂', stamp: '🌼' },
     win: { club: 'Grew a leaf: the ', record: 'Tallest sunflower: ', quest: 'Finished a chore: ', goal: 'Brought in a harvest: ', session: 'Tended the garden: ', stamp: 'Pressed a flower: ' },
     records: 'Tallest sunflowers', holderCol: 'Gardener', recordsBlurb: 'Outgrow the tallest sunflower and the ribbon is yours.', recordToast: '🌻 Tallest sunflower: the crew record on ',
     quests: 'Garden chores', questsSub: 'this week’s chores, the same for the whole crew', questDone: '🐝 Chore done: ',
-    goals: 'Harvests', goalsKept: 'Harvests in', plan: 'The planting plan', points: 'seeds', pointsEarned: 'seeds sown',
+    goals: 'Harvests', goalsKept: 'Harvests in', points: 'seeds',
     dry: 'Wilting: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'The first seed is planted.', five_visits: 'Five waterings. Green shoots.', twenty_visits: 'Twenty gym days. A proper gardener.', first_pr: 'A new best for an exercise and rep count. Your first bloom.' },
     achTitle: { first_visit: 'Seedling', first_pr: 'First Bloom' },
@@ -640,7 +619,7 @@ export const THEMES = {
 
   west: theme('west', 'Iron Gulch', 'Dust, leather and sunset orange; a sheriff’s star for your clubs', {
     yearLevels: ['Greenhorn', 'Drifter', 'Ranch hand', 'Cowpoke', 'Wrangler', 'Trail boss', 'Deputy', 'Marshal', 'Sheriff', 'Legend of the West'],
-    seasonWord: 'Frontier', seasonsWord: 'Frontiers', eventWord: 'Rodeo', eventsWord: 'Rodeos',
+    seasonWord: 'Frontier', seasonsWord: 'Frontiers', eventsWord: 'Rodeos',
     stamp: 'Brand', stamps: 'Brands', stampBook: 'The brand book', stampFrame: '6px', stampToast: 'A new brand: ',
     tabIcons: { log: '<path d="M4 16c0-6 3-9 8-9s8 3 8 9"/><path d="M2 16h20M9 7V4h6v3"/>', routines: '<path d="M3 20c4-2 5-8 9-8s5 6 9 8"/><circle cx="12" cy="7" r="3"/>', history: '<path d="M5 4h11a3 3 0 0 1 3 3v14H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/>', seasons: '<path d="M12 21V3M12 7c-3 0-5 2-5 5M12 10c3 0 5 2 5 5"/>', progress: '<path d="M12 3l2.5 6 6.5.5-5 4.2 1.6 6.3L12 16.5 6.4 20l1.6-6.3-5-4.2 6.5-.5z"/>' },
     brand: 'Iron Gulch', motto: 'SADDLE UP · LIFT HEAVY', tagline: 'Saddle up. Log the set.',
@@ -652,12 +631,11 @@ export const THEMES = {
     css: '.hero { border: 3px dashed color-mix(in srgb, var(--gold) 70%, transparent); }' +
       '.hero .date::before { content: "✦ "; color: var(--accent); }',
     titles: { log: 'Today’s Ride', routines: 'Trails', history: 'The Ledger', seasons: 'The Frontier', progress: 'Legend' },
-    tabs: { log: 'Ride', routines: 'Trails', history: 'Ledger', seasons: 'Frontier', progress: 'Legend' },
     helloBig: 'High noon.', helloSome: 'On the trail.', helloNone: 'Quiet in the saloon.',
     restUp: 'Back in the saddle!',
     finish: 'Ride into the sunset · Finish ›', finishFeed: 'Ride into the sunset · tell the saloon', finishPrivate: 'Ride into the sunset · finish', updateFeed: 'Update the saloon',
     ended: 'Rode off into the sunset.', endedFeed: 'Rode off into the sunset. The saloon heard all about it.', endedClock: '✓ Sunset · ',
-    routineDone: '🎉 Trail ridden end to end.', routineBtn: 'Trail done 🤠',
+    routineDone: '🎉 Trail ridden end to end.',
     emptyH: 'Quiet in the saloon.', emptyP: 'Log a set and the dust starts flying.',
     prToast: '💰 Bounty claimed! ', clubToast: '⭐ Deputised: welcome to the ', goalToast: 'Got your man: ',
     pr: 'bounty', prs: 'bounties',
@@ -667,12 +645,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' rivets on the star, one for each club; the next is hammered in as you near the ' + next,
     weekly: 'Last week’s ledger', streak: 'weeks on the trail', restWeek: 'A week at the ranch',
     rest: n => n + ' weeks on the trail in a row. Consider a week at the ranch: same lifts at about 60% of the weight, then ride again.',
-    feed: 'The saloon', feedSub: 'tall tales from the crew', feedEmpty: 'Bounties, deputies, wanted posters, sheriffs and rides from the crew get told here.',
     icons: { pr: '💰', club: '⭐', goal: '🎯', session: '🐎', record: '🤠', quest: '📜', holder: '🤠', questOpen: '📜', rest: '🏕️', dry: '🌵', stamp: '🔥' },
     win: { club: 'Got deputised: the ', record: 'Became sheriff: ', quest: 'Finished a job: ', goal: 'Got their man: ', session: 'Rode out: ', stamp: 'Earned a brand: ' },
     records: 'Most wanted', holderCol: 'Sheriff', recordsBlurb: 'Beat the sheriff’s best and the badge is yours.', recordToast: '🤠 New sheriff in town: the crew record on ',
     quests: 'Jobs', questsSub: 'this week’s jobs, the same for the whole posse', questDone: '📜 Job done: ',
-    goals: 'Wanted posters', goalsKept: 'Posters claimed', plan: 'The trail map', points: 'gold', pointsEarned: 'gold panned',
+    goals: 'Wanted posters', goalsKept: 'Posters claimed', points: 'gold',
     dry: 'Dust bowl: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'New in town.', five_visits: 'Five rides. The bartender knows your order.', twenty_visits: 'Twenty gym days. A local legend.', first_pr: 'A new best for an exercise and rep count. Your first bounty.' },
     achTitle: { first_visit: 'New in Town', first_pr: 'First Bounty' },
@@ -703,7 +680,7 @@ export const THEMES = {
 
   circus: theme('circus', 'The Iron Big Top', 'Red and cream stripes, gold leaf, an old-time strongman and a high striker', {
     yearLevels: ['Roustabout', 'Juggler', 'Clown', 'Acrobat', 'Tightrope walker', 'Lion tamer', 'Trapeze artist', 'Strongman', 'Ringmaster', 'Headliner'],
-    seasonWord: 'Tour', seasonsWord: 'Tours', eventWord: 'Spectacular', eventsWord: 'Spectaculars',
+    seasonWord: 'Tour', seasonsWord: 'Tours', eventsWord: 'Spectaculars',
     stamp: 'Ticket stub', stamps: 'Ticket stubs', stampBook: 'The scrapbook', stampFrame: '4px', stampToast: 'A ticket stub for the scrapbook: ',
     tabIcons: { log: '<circle cx="5" cy="12" r="3"/><circle cx="19" cy="12" r="3"/><path d="M8 12h8"/>', routines: '<path d="M3 20L12 4l9 16z"/><path d="M12 4v16M7.5 12h9"/>', history: '<path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M15 7v12" stroke-dasharray="2 2"/>', seasons: '<path d="M3 20c0-6 4-11 9-14 5 3 9 8 9 14"/><path d="M12 6V2l3 1.5L12 5M3 20h18M9 20v-4a3 3 0 0 1 6 0v4"/>', progress: '<path d="M12 3l2.4 5 5.6.6-4.2 3.8 1.2 5.5L12 15.2 7 17.9l1.2-5.5L4 8.6 9.6 8z"/>' },
     brand: 'The Iron Big Top', motto: 'ROLL UP · ROLL UP · LIFT', tagline: 'Step right up. Log the set.',
@@ -717,12 +694,11 @@ export const THEMES = {
       '.hero .date::before { content: "★ "; color: var(--gold); }' +
       '.top .brand { font-size: clamp(15px, 4.6vw, 22px); }',   // Ultra runs very wide
     titles: { log: 'Tonight’s Performance', routines: 'The Acts', history: 'The Programme', seasons: 'Tours', progress: 'Feats of Strength' },
-    tabs: { log: 'Perform', routines: 'Acts', history: 'Programme', seasons: 'Tours', progress: 'Feats' },
     helloBig: 'The crowd goes wild.', helloSome: 'On with the show.', helloNone: 'The tent is up.',
     restUp: 'Curtain up! Next set.',
     finish: 'Take a bow · Finish ›', finishFeed: 'Take a bow · tell the crowd', finishPrivate: 'Take a bow · finish', updateFeed: 'Update the bill',
     ended: 'Take a bow. What a show.', endedFeed: 'Take a bow. It’s on the bill.', endedClock: '✓ Curtain · ',
-    routineDone: '🎉 Every act performed.', routineBtn: 'Show complete 🎪',
+    routineDone: '🎉 Every act performed.',
     emptyH: 'The tent is up.', emptyP: 'Log a set and the show begins.',
     prToast: '🌟 A marvel of strength! ', clubToast: '🔔 Ding! A new notch: welcome to the ', goalToast: 'Promise kept: ',
     pr: 'marvel', prs: 'marvels',
@@ -732,12 +708,11 @@ export const THEMES = {
     clubsLabel: (n, next) => 'A high striker with ' + n + ' notches lit, one for each club; the puck climbs toward the bell as you near the ' + next,
     weekly: 'Last week’s bill', streak: 'weeks on tour', restWeek: 'A week off the road',
     rest: n => n + ' weeks on tour in a row. Consider a week off the road: same lifts at about 60% of the weight, then raise the tent again.',
-    feed: 'The ringmaster’s board', feedSub: 'the crew’s marvels', feedEmpty: 'Marvels, bells rung, promises, strongmen and shows from the crew get announced here.',
     icons: { pr: '🌟', club: '🎪', goal: '🎯', session: '🎭', record: '🦁', quest: '🤹', holder: '🦁', questOpen: '🤹', rest: '🎠', dry: '🤡', stamp: '🎟️' },
     win: { club: 'Hit a new notch: the ', record: 'Strongest in the world: ', quest: 'Pulled off a stunt: ', goal: 'Kept a promise: ', session: 'Put on a show: ', stamp: 'Kept a ticket stub: ' },
     records: 'Strongest in the world', holderCol: 'Strongman', recordsBlurb: 'Out-lift the strongman and the leopard-print leotard is yours.', recordToast: '🦁 Strongest in the world: the crew record on ',
     quests: 'Stunts', questsSub: 'this week’s stunts, the same for the whole troupe', questDone: '🤹 Stunt pulled off: ',
-    goals: 'Promises', goalsKept: 'Promises kept', plan: 'The running order', points: 'tickets', pointsEarned: 'tickets sold',
+    goals: 'Promises', goalsKept: 'Promises kept', points: 'tickets',
     dry: 'A tough crowd: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Joined the circus.', five_visits: 'Five shows. The crowd knows your name.', twenty_visits: 'Twenty gym days. Top of the bill.', first_pr: 'A new best for an exercise and rep count. A marvel of strength.' },
     achTitle: { first_visit: 'Ran Away to the Circus', first_pr: 'First Marvel' },
@@ -788,7 +763,7 @@ export const THEMES = {
 
   dungeon: theme('dungeon', 'The Iron Dungeon', 'Parchment, torchlight, loot chests and an XP bar', {
     yearDone: 'The year’s tale is told.', chaptersWord: 'Chapters', yearLevels: ['Peasant', 'Adventurer', 'Squire', 'Fighter', 'Ranger', 'Paladin', 'Champion', 'Warlord', 'Hero', 'Legend'],
-    seasonWord: 'Campaign', seasonsWord: 'Campaigns', eventWord: 'Raid', eventsWord: 'Raids',
+    seasonWord: 'Campaign', seasonsWord: 'Campaigns', eventsWord: 'Raids',
     stamp: 'Trophy', stamps: 'Trophies', stampBook: 'Trophy room', stampFrame: '6px', stampToast: 'Trophy claimed: ',
     tabIcons: { log: '<path d="M20 4 9 15M20 4v4M20 4h-4"/><path d="M6 12l6 6M4 20l4-4"/>', routines: '<path d="M4 20 15 9"/><path d="M17 3v4M15 5h4M20 10v2M19 11h2M10 4v2M9 5h2"/>', history: '<path d="M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h11"/><path d="M7 4a2 2 0 0 0-2 2v1h2M10 8h5M10 12h5"/>', seasons: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>', progress: '<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/><path d="M12 16V9M9 12l3-3 3 3"/>' },
     brand: 'The Iron Dungeon', motto: 'ROLL FOR STRENGTH · LOOT THE GYM', tagline: 'Roll initiative. Log the set.',
@@ -800,11 +775,10 @@ export const THEMES = {
       '.hero .date::before { content: "⚔ "; color: var(--gold); }' +
       BAR + ' { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 3px; }' + FILL() + ' { border-radius: 2px; }',
     titles: { log: 'Today’s Quest', routines: 'Spellbook', history: 'The Chronicle', seasons: 'Campaigns', progress: 'Character sheet' },
-    tabs: { log: 'Fight', routines: 'Spells', history: 'Chronicle', seasons: 'Campaigns', progress: 'Level up' },
     helloBig: 'Boss fight.', helloSome: 'In the dungeon.', helloNone: 'At the tavern.',
     finish: 'Leave the dungeon · Finish ›', finishFeed: 'Leave the dungeon · tell the tavern', finishPrivate: 'Leave the dungeon · finish', updateFeed: 'Update the tale',
     ended: 'Dungeon cleared. Rest at the inn.', endedFeed: 'Dungeon cleared. The bards are singing of it.', endedClock: '✓ Cleared · ',
-    routineDone: '🎉 Every room cleared.', routineBtn: 'Dungeon cleared 🗝️',
+    routineDone: '🎉 Every room cleared.',
     emptyH: 'The torches are lit.', emptyP: 'Log a set and the adventure begins.',
     prToast: '⚔️ Critical hit! ', clubToast: '🧰 Loot! Welcome to the ', goalToast: 'Quest complete: ',
     pr: 'crit', prs: 'crits',
@@ -814,12 +788,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' chests opened, one for each club; the next creaks open as you near the ' + next,
     weekly: 'Last week’s tale', streak: 'weeks adventuring', restWeek: 'A long rest',
     rest: n => n + ' weeks adventuring in a row. Consider a long rest: same lifts at about 60% of the weight, then back into the dungeon.',
-    feed: 'The tavern', feedSub: 'tales of the crew’s deeds', feedEmpty: 'Crits, loot, quests, legends and cleared dungeons from the crew are told here.',
     icons: { pr: '⚔️', club: '🧰', goal: '📜', session: '🗝️', record: '🐉', quest: '🗺️', holder: '🐉', questOpen: '🗺️', rest: '🍺', dry: '🕸️' },
     win: { club: 'Opened a chest: the ', record: 'Slew the dragon: ', quest: 'Finished a side quest: ', goal: 'Completed a quest: ', session: 'Cleared a dungeon: ' },
     records: 'Dragon hoard', holderCol: 'Dragon', recordsBlurb: 'Beat the dragon’s best and the hoard is yours.', recordToast: '🐉 Dragon slain: the crew record on ',
     quests: 'Side quests', questsSub: 'this week’s bounties, the same for the whole party', questDone: '🗺️ Side quest complete: ',
-    goals: 'Quests', goalsKept: 'Quests complete', plan: 'The campaign', points: 'XP', pointsEarned: 'XP earned',
+    goals: 'Quests', goalsKept: 'Quests complete', points: 'XP',
     dry: 'Stuck in a web: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'You entered the dungeon.', five_visits: 'Five dungeons cleared. A seasoned adventurer.', twenty_visits: 'Twenty gym days. A legend of the realm.', first_pr: 'A new best for an exercise and rep count. A critical hit.' },
     achTitle: { first_visit: 'Level 1', five_visits: 'Adventurer', twenty_visits: 'Legend', first_pr: 'First Critical Hit' },
@@ -840,7 +813,7 @@ export const THEMES = {
 
   arcade: theme('arcade', 'Iron Arcade', 'Neon on black, pixel lettering, coins and high scores', {
     levelWord: 'LVL', yearDone: 'YEAR CLEAR!', yearLevels: ['Noob', 'Rookie', 'Player', 'Challenger', 'Contender', 'Pro', 'Expert', 'Master', 'Champion', 'High score'],
-    seasonWord: 'World', seasonsWord: 'Worlds', eventWord: 'Tournament', eventsWord: 'Tournaments',
+    seasonWord: 'World', seasonsWord: 'Worlds', eventsWord: 'Tournaments',
     stamp: 'Sticker', stamps: 'Stickers', stampBook: 'Sticker album', stampFrame: '4px', stampToast: 'STICKER GET: ',
     tabIcons: { log: '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r=".9"/><circle cx="18" cy="13.5" r=".9"/>', routines: '<path d="M5 17h14v4H5z"/><path d="M12 17V9"/><circle cx="12" cy="6" r="3"/>', history: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>', seasons: '<circle cx="12" cy="12" r="6.5"/><path d="M2.5 15.5c3 2.5 16 0 19-7"/>', progress: '<path d="M4 20h4v-6H4zM10 20h4V8h-4zM16 20h4V4h-4z"/>' },
     brand: 'IRON ARCADE', motto: 'INSERT COIN · PRESS START', tagline: 'Player 1 ready. Log the set.',
@@ -854,11 +827,10 @@ export const THEMES = {
       '.card-title, .section-title, .page-title, .sheet-head h2 { letter-spacing: .02em; }' +
       BAR + ' { border-radius: 0; }' + FILL() + ' { border-radius: 0; }',
     titles: { log: 'Player 1', routines: 'Combos', history: 'High scores', seasons: 'Worlds', progress: 'Stats' },
-    tabs: { log: 'Play', routines: 'Combos', history: 'Scores', seasons: 'Worlds', progress: 'Stats' },
     helloBig: 'Boss level.', helloSome: 'Game on.', helloNone: 'Press start.',
     finish: 'Game over · Finish ›', finishFeed: 'Game over · post your score', finishPrivate: 'Game over · finish', updateFeed: 'Update your score',
     ended: 'Game over. Well played.', endedFeed: 'Game over. Your score is on the board.', endedClock: '✓ Game over · ',
-    routineDone: '🎉 Level complete.', routineBtn: 'Level complete 🕹️',
+    routineDone: '🎉 Level complete.',
     emptyH: 'Insert coin.', emptyP: 'Log a set to press start.',
     prToast: '🌟 New high score! ', clubToast: '🪙 Coin collected: welcome to the ', goalToast: 'Level cleared: ',
     pr: 'high score', prs: 'high scores',
@@ -868,12 +840,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' coins collected, one for each club; the next spins in as you near the ' + next,
     weekly: 'Last week’s run', streak: 'week combo', restWeek: 'Paused',
     rest: n => n + '-week combo. Consider a bonus stage: same lifts at about 60% of the weight, then continue.',
-    feed: 'Scoreboard', feedSub: 'the crew’s high scores', feedEmpty: 'High scores, coins, levels, world records and finished games from the crew show up here.',
     icons: { pr: '🌟', club: '🪙', goal: '🏁', session: '🕹️', record: '🏆', quest: '👾', holder: '🏆', questOpen: '👾', rest: '⏸️', dry: '🧱' },
     win: { club: 'Collected a coin: the ', record: 'World record: ', quest: 'Beat a bonus stage: ', goal: 'Cleared a level: ', session: 'Played a game: ' },
     records: 'World records', holderCol: 'Champ', recordsBlurb: 'Beat the champ’s best and your initials go on the board.', recordToast: '🏆 World record on ',
     quests: 'Bonus stages', questsSub: 'this week’s bonus stages, the same for every player', questDone: '👾 Bonus stage cleared: ',
-    goals: 'Levels', goalsKept: 'Levels cleared', plan: 'The level map', points: 'pts', pointsEarned: 'pts scored',
+    goals: 'Levels', goalsKept: 'Levels cleared', points: 'pts',
     dry: 'Stuck on this level: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Player 1 has entered the game.', five_visits: 'Five games played.', twenty_visits: 'Twenty gym days. Arcade regular.', first_pr: 'A new best for an exercise and rep count. New high score.' },
     achTitle: { first_visit: '1UP', five_visits: 'Combo x5', twenty_visits: 'Arcade legend', first_pr: 'First High Score' },
@@ -896,7 +867,7 @@ export const THEMES = {
 
   viking: theme('viking', 'The Iron Forge', 'Smoke and embers, rune stones and sagas', {
     yearLevels: ['Thrall', 'Farmhand', 'Oarsman', 'Raider', 'Shieldbearer', 'Berserker', 'Huscarl', 'Jarl', 'Saga hero', 'Valhalla-bound'],
-    seasonWord: 'Voyage', seasonsWord: 'Voyages', eventWord: 'Feast', eventsWord: 'Feasts',
+    seasonWord: 'Voyage', seasonsWord: 'Voyages', eventsWord: 'Feasts',
     stamp: 'Mark', stamps: 'Marks', stampBook: 'The saga book', stampFrame: '50%', stampToast: 'A mark in the saga: ',
     tabIcons: { log: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M12 14.5V21M3 12h6.5M14.5 12H21"/>', routines: '<path d="M3 6c5 0 14 3 18 11l-3 2C14 12 7 10 3 10z"/><path d="M8 6.4v3.8M14 8.6l-1.6 3.6"/>', history: '<path d="M6 21V8a6 6 0 0 1 12 0v13z"/><path d="M11 8v10M11 10l3-2M11 13l3-2"/>', seasons: '<path d="M2 15h20l-3 4H5z"/><path d="M12 15V3l6 9h-6"/>', progress: '<path d="M4 15a8 8 0 0 1 16 0v4H4z"/><path d="M12 7v12M6 9 3 4M18 9l3-5"/>' },
     brand: 'The Iron Forge', motto: 'FORGED IN FIRE · CARVED IN STONE', tagline: 'Strike while it’s hot. Log the set.',
@@ -909,11 +880,10 @@ export const THEMES = {
       '.hero .date::before { content: "⚒ "; color: var(--accent); }' +
       '.card-title, .section-title, .page-title, .hero h1, .sheet-head h2 { letter-spacing: .03em; }',
     titles: { log: 'Today’s Raid', routines: 'Sagas', history: 'Runestones', seasons: 'Voyages', progress: 'Glory' },
-    tabs: { log: 'Raid', routines: 'Sagas', history: 'Runes', seasons: 'Voyages', progress: 'Glory' },
     helloBig: 'A great raid.', helloSome: 'At the forge.', helloNone: 'The fire is banked.',
     finish: 'Sail home · Finish ›', finishFeed: 'Sail home · tell it in the hall', finishPrivate: 'Sail home · finish', updateFeed: 'Update the saga',
     ended: 'Home from the raid. Feast well.', endedFeed: 'Home from the raid. The skalds tell of it in the hall.', endedClock: '✓ Home · ',
-    routineDone: '🎉 The saga is told.', routineBtn: 'Saga complete ⚒️',
+    routineDone: '🎉 The saga is told.',
     emptyH: 'The forge is cold.', emptyP: 'Log a set and the fire catches.',
     prToast: '🔥 Saga-worthy! ', clubToast: '🪨 A rune carved: welcome to the ', goalToast: 'Oath fulfilled: ',
     pr: 'saga', prs: 'sagas',
@@ -923,12 +893,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' rune stones carved, one for each club; the next takes shape as you near the ' + next,
     weekly: 'Last week’s raid', streak: 'weeks raiding', restWeek: 'Wintering',
     rest: n => n + ' weeks raiding in a row. Consider a winter week: same lifts at about 60% of the weight, then sail again.',
-    feed: 'The mead hall', feedSub: 'the crew’s deeds, told in the hall', feedEmpty: 'Sagas, runes, oaths, jarls and raids from the crew are told here.',
     icons: { pr: '🔥', club: '🪨', goal: '🛡️', session: '⛵', record: '👑', quest: '🧭', holder: '👑', questOpen: '🧭', rest: '❄️', dry: '🧊' },
     win: { club: 'Carved a rune: the ', record: 'Became jarl: ', quest: 'Finished a voyage: ', goal: 'Fulfilled an oath: ', session: 'Went raiding: ' },
     records: 'The jarls', holderCol: 'Jarl', recordsBlurb: 'Beat the jarl’s best and the hall is yours.', recordToast: '👑 Jarl now: the crew record on ',
     quests: 'Voyages', questsSub: 'this week’s voyages, the same for the whole crew', questDone: '🧭 Voyage complete: ',
-    goals: 'Oaths', goalsKept: 'Oaths fulfilled', plan: 'The saga', points: 'glory', pointsEarned: 'glory won',
+    goals: 'Oaths', goalsKept: 'Oaths fulfilled', points: 'glory',
     dry: 'Frozen in: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Your first raid.', five_visits: 'Five raids. The crew knows your name.', twenty_visits: 'Twenty gym days. Your saga is sung.', first_pr: 'A new best for an exercise and rep count. Worth a saga.' },
     achTitle: { first_pr: 'First Saga' },
@@ -945,7 +914,7 @@ export const THEMES = {
 
   deep: theme('deep', 'The Iron Deep', 'Teal water, bubbles, portholes and glowing creatures', {
     yearLevels: ['Paddler', 'Snorkeller', 'Diver', 'Free diver', 'Reef explorer', 'Wreck diver', 'Cave diver', 'Abyss diver', 'Trench explorer', 'Leviathan'],
-    seasonWord: 'Expedition', seasonsWord: 'Expeditions', eventWord: 'Tide', eventsWord: 'Tides',
+    seasonWord: 'Expedition', seasonsWord: 'Expeditions', eventsWord: 'Tides',
     stamp: 'Shell', stamps: 'Shells', stampBook: 'Shell collection', stampFrame: '50%', stampToast: 'A new shell: ',
     tabIcons: { log: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M8 10h8M4 13a8 8 0 0 0 16 0"/>', routines: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>', history: '<path d="M3 12c3-4 9-5 13-1l5-3v8l-5-3c-4 4-10 3-13-1z"/><circle cx="8" cy="11" r=".9"/>', seasons: '<rect x="3" y="10" width="16" height="7" rx="3.5"/><path d="M9 10V7h4v3M19 13.5h2"/><circle cx="8" cy="13.5" r=".9"/><circle cx="12" cy="13.5" r=".9"/>', progress: '<path d="M2 6c2 2 4 2 6 0s4-2 6 0 4 2 6 0"/><path d="M12 10v11M8 17l4 4 4-4"/>' },
     brand: 'The Iron Deep', motto: 'DIVE DEEP · COME UP STRONGER', tagline: 'Hold your breath. Log the set.',
@@ -957,11 +926,10 @@ export const THEMES = {
       '.hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: radial-gradient(14px 12px at 14px 0, transparent 92%, color-mix(in srgb, var(--accent) 22%, transparent)) 0 0 / 28px 14px repeat-x; }' +
       '.hero .date::before { content: "≈ "; color: var(--accent); }',
     titles: { log: 'Today’s Dive', routines: 'Dive charts', history: 'Dive log', seasons: 'Expeditions', progress: 'Depth' },
-    tabs: { log: 'Dive', routines: 'Charts', history: 'Dive log', seasons: 'Trips', progress: 'Depth' },
     helloBig: 'The abyss.', helloSome: 'Under water.', helloNone: 'On deck.',
     finish: 'Surface · Finish ›', finishFeed: 'Surface · radio it in', finishPrivate: 'Surface · finish', updateFeed: 'Update the radio log',
     ended: 'Back on the surface. Breathe.', endedFeed: 'Back on the surface. It’s on the radio.', endedClock: '✓ Surfaced · ',
-    routineDone: '🎉 Dive complete.', routineBtn: 'Dive complete 🤿',
+    routineDone: '🎉 Dive complete.',
     emptyH: 'Calm waters.', emptyP: 'Log a set to start the dive.',
     prToast: '🐋 A new depth! ', clubToast: '🪼 A new creature: welcome to the ', goalToast: 'Treasure found: ',
     pr: 'new depth', prs: 'new depths',
@@ -971,12 +939,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' creatures found, one for each club; the next one glows into view as you near the ' + next,
     weekly: 'Last week’s dives', streak: 'weeks diving', restWeek: 'Shore leave',
     rest: n => n + ' weeks diving in a row. Consider a shallow week: same lifts at about 60% of the weight, then go deep again.',
-    feed: 'Sonar', feedSub: 'pings from the crew', feedEmpty: 'New depths, creatures, treasure, records and dives from the crew ping here.',
     icons: { pr: '🐋', club: '🪼', goal: '💎', session: '🤿', record: '🔱', quest: '🧭', holder: '🔱', questOpen: '🧭', rest: '🏝️', dry: '🪸' },
     win: { club: 'Discovered a creature: the ', record: 'Claimed the trident: ', quest: 'Finished an expedition: ', goal: 'Found treasure: ', session: 'Went diving: ' },
     records: 'The trench', holderCol: 'Deepest', recordsBlurb: 'Dive deeper than the record and the trident is yours.', recordToast: '🔱 The trident: the crew record on ',
     quests: 'Expeditions', questsSub: 'this week’s expeditions, the same for the whole crew', questDone: '🧭 Expedition complete: ',
-    goals: 'Treasure', goalsKept: 'Treasure found', plan: 'The dive plan', points: 'fathoms', pointsEarned: 'fathoms dived',
+    goals: 'Treasure', goalsKept: 'Treasure found', points: 'fathoms',
     dry: 'Stuck in the reef: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'First dive.', five_visits: 'Five dives. Getting your sea legs.', twenty_visits: 'Twenty gym days. Deep-sea veteran.', first_pr: 'A new best for an exercise and rep count. Deeper than ever.' },
     achTitle: { first_pr: 'First New Depth' },
@@ -997,7 +964,7 @@ export const THEMES = {
 
   patisserie: theme('patisserie', 'The Iron Patisserie', 'Blush and raspberry, piped frosting and showstoppers', {
     yearLevels: ['Washer-up', 'Apprentice', 'Commis', 'Baker', 'Pastry cook', 'Chocolatier', 'Sugar artist', 'Pâtissier', 'Head pâtissier', 'Showstopper'],
-    seasonWord: 'Menu', seasonsWord: 'Menus', eventWord: 'Bake-off', eventsWord: 'Bake-offs',
+    seasonWord: 'Menu', seasonsWord: 'Menus', eventsWord: 'Bake-offs',
     stamp: 'Recipe card', stamps: 'Recipe cards', stampBook: 'Recipe box', stampFrame: '10px', stampToast: 'A recipe card for the box: ',
     tabIcons: { log: '<path d="M12 21v-7"/><path d="M12 14c-4 0-6-4-6-7a6 6 0 0 1 12 0c0 3-2 7-6 7z"/><path d="M12 14c-1.5 0-2.5-4-2.5-7s1-5 2.5-5 2.5 2 2.5 5-1 7-2.5 7z"/>', routines: '<path d="M3 3l3.5 3.5M17.5 17.5 21 21"/><path d="M5 9l4-4 10 10-4 4z"/>', history: '<path d="M6 12h12l-2 9H8z"/><path d="M5 12a4 4 0 0 1 3-6 4 4 0 0 1 8 0 4 4 0 0 1 3 6"/>', seasons: '<path d="M3 19h18v-7L3 7z"/><path d="M3 13l18 3"/>', progress: '<path d="M4 21h16v-6H4zM6 15v-5h12v5M8 10V6h8v4M12 6V3"/>' },
     brand: 'The Iron Patisserie', motto: 'KNEAD · PROOF · LIFT', tagline: 'No soggy bottoms. Log the set.',
@@ -1009,11 +976,10 @@ export const THEMES = {
       '.hero::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: radial-gradient(circle at 10px 0, var(--accent-soft) 9px, transparent 9.5px) 0 0 / 20px 12px repeat-x; }' +
       '.hero .date::before { content: "✿ "; color: var(--accent); }',
     titles: { log: 'Today’s Bake', routines: 'Recipes', history: 'The Bake book', seasons: 'Menus', progress: 'Layers' },
-    tabs: { log: 'Bake', routines: 'Recipes', history: 'Bake book', seasons: 'Menus', progress: 'Layers' },
     helloBig: 'Showstopper day.', helloSome: 'In the oven.', helloNone: 'Preheating.',
     finish: 'Out of the oven · Finish ›', finishFeed: 'Out of the oven · put it in the window', finishPrivate: 'Out of the oven · finish', updateFeed: 'Update the window',
     ended: 'Out of the oven. Let it cool.', endedFeed: 'Out of the oven. It’s in the shop window.', endedClock: '✓ Baked · ',
-    routineDone: '🎉 Every layer baked.', routineBtn: 'Bake complete 🧁',
+    routineDone: '🎉 Every layer baked.',
     emptyH: 'The oven is warming.', emptyP: 'Log a set to start today’s bake.',
     prToast: '🎂 A showstopper! ', clubToast: '🧁 A new tier: welcome to the ', goalToast: 'Bake done: ',
     pr: 'showstopper', prs: 'showstoppers',
@@ -1023,12 +989,11 @@ export const THEMES = {
     clubsLabel: (n, next) => n + ' cupcakes iced, one for each club; the next gets its frosting as you near the ' + next,
     weekly: 'Last week’s bakes', streak: 'weeks baking', restWeek: 'Proving',
     rest: n => n + ' weeks baking in a row. Consider a proving week: same lifts at about 60% of the weight, then back in the oven.',
-    feed: 'The shop window', feedSub: 'the crew’s bakes on display', feedEmpty: 'Showstoppers, cupcakes, bakes, star bakers and finished sessions from the crew go in the window.',
     icons: { pr: '🎂', club: '🧁', goal: '🍰', session: '🥐', record: '⭐', quest: '🥧', holder: '⭐', questOpen: '🥧', rest: '🫖', dry: '🍞' },
     win: { club: 'Iced a cupcake: the ', record: 'Star baker: ', quest: 'Won a technical: ', goal: 'Finished a bake: ', session: 'Baked a session: ' },
     records: 'Star bakers', holderCol: 'Star baker', recordsBlurb: 'Beat the star baker’s best and the apron is yours.', recordToast: '⭐ Star baker on ',
     quests: 'Technicals', questsSub: 'this week’s technical challenges, the same for the whole crew', questDone: '🥧 Technical won: ',
-    goals: 'Bakes', goalsKept: 'Bakes finished', plan: 'The recipe', points: 'sprinkles', pointsEarned: 'sprinkles earned',
+    goals: 'Bakes', goalsKept: 'Bakes finished', points: 'sprinkles',
     dry: 'A sunken middle: three sessions without a new best on this lift. Try a lighter week (about 10% off) or a different rep range, then come back to it.',
     ach: { first_visit: 'Your first bake.', five_visits: 'Five bakes. Flour on your apron.', twenty_visits: 'Twenty gym days. Master baker.', first_pr: 'A new best for an exercise and rep count. A showstopper.' },
     achTitle: { first_pr: 'First Showstopper' },
@@ -1063,8 +1028,8 @@ export const THEMES = {
     // Bars as a thin line ending in a ring that closes as you go.
     bar: { height: '5px', fill: 'var(--accent)' },
     css: BAR + ' { margin-right: 32px; --ring: var(--accent); --ring-track: var(--chip); }' +
-      '.gt-bar { --ring: var(--who); } .elapsed { --ring: #fff; --ring-track: rgba(255, 255, 255, .3); }' +
-      '.bar::after, .gt-bar::after, .elapsed::after { content: ""; right: -32px; width: 22px; height: 22px; border-radius: 50%;' +
+      '.elapsed { --ring: #fff; --ring-track: rgba(255, 255, 255, .3); }' +
+      '.bar::after, .elapsed::after { content: ""; right: -32px; width: 22px; height: 22px; border-radius: 50%;' +
         ' background: conic-gradient(var(--ring) var(--p, 0%), var(--ring-track) 0);' +
         ' -webkit-mask: radial-gradient(closest-side, transparent 64%, #000 67%); mask: radial-gradient(closest-side, transparent 64%, #000 67%); }',
     logo: svg('<rect x="3" y="18.6" width="34" height="2.8" rx="1.4" fill="var(--muted)"/><rect x="8" y="10" width="5" height="20" rx="1.6" fill="var(--accent)"/><rect x="27" y="10" width="5" height="20" rx="1.6" fill="var(--accent)"/><rect x="4" y="14" width="3.4" height="12" rx="1.2" fill="var(--gold)"/><rect x="32.6" y="14" width="3.4" height="12" rx="1.2" fill="var(--gold)"/>'),
@@ -1137,7 +1102,7 @@ export function applyTheme(id) {
   style.textContent =
     sel + '{' + decls(bar) + ';' + decls(v.light) + ';--brandfont:' + t.brandFont + ';--headfont:' + t.headFont + ';--brandweight:' + t.brandWeight + '}' +
     '@media (prefers-color-scheme: dark){' + sel + ':not([data-theme="light"]){' + decls(v.dark) + '}}' +
-    sel + '[data-theme="dark"]{' + decls(v.dark) + '}' + t.css;
+    t.css;
   let link = document.getElementById('skinFonts');
   if (t.fonts) {
     const href = 'https://fonts.googleapis.com/css2?' + t.fonts + '&display=swap';
