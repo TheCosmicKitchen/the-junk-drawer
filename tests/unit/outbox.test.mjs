@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOutbox } from '../../lift/data/outbox.js';
 
-const memory = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
+const memory = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), key: i => [...m.keys()][i], get length() { return m.size; }, m }; };
 const row = (id, extra = {}) => ({ id, exercise_id: 'bench', weight: 100, reps: 5, unit: 'lb', ...extra });
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -360,6 +360,38 @@ test('a restore, a delete or an edit whose answer never came is followed, never 
   assert.deepEqual(await after(o => o.edit('s', { reps: 6 }, row('s')), o => o.edit('s', { reps: 7 }, row('s', { reps: 6 }))), ['edit:s', 'edit:s']);
 });
 
+test('two tabs writing at the same moment, neither seeing the other yet: both sets are kept', async () => {
+  // Each tab has its own view of the phone's storage, and sees the other's writes a moment later.
+  const views = [memory(), memory()], late = [];
+  views.forEach((v, i) => { const other = views[1 - i], { setItem, removeItem } = v;
+    v.setItem = (k, x) => { setItem(k, x); late.push(() => other.m.set(k, String(x))); };
+    v.removeItem = k => { removeItem(k); late.push(() => other.m.delete(k)); }; });
+  const arrive = () => { while (late.length) late.shift()(); };
+  const lost = () => Object.assign(new Error('Failed to fetch'), { notSent: true });
+  const [a, b] = views.map(storage => rig({ storage }));
+  for (const t of [a, b]) { t.ob.load(); t.setPlan(lost); }
+  a.ob.add([row('a')]); a.ob.save(); b.ob.add([row('b')]); b.ob.save();
+  arrive(); a.ob.sync(); b.ob.sync();
+  for (const t of [a, b]) assert.deepEqual(t.ob.box.map(e => e.rows[0].id).sort(), ['a', 'b']);
+  // One starts sending a set just as it's edited, or taken out, in the other.
+  const c = rig({ storage: views[1], settle: async () => { arrive(); } }); c.ob.load();
+  a.ob.edit('a', { weight: 110 }, row('a')); a.ob.drop('b', row('b')); a.ob.save();
+  await c.ob.flush();
+  assert.deepEqual(c.sent, ['add:a']); assert.equal(c.landed[0][1][0].weight, 110);
+  arrive(); a.ob.sync();
+  assert.equal(a.ob.box.length, 0); assert.deepEqual([...views[0].m.keys()], ['lift.outbox'], 'nothing left behind');
+  a.ob.stop(); b.ob.stop();
+});
+
+test('the phone’s storage is cleared while sets are waiting: they are written again', async () => {
+  const t = rig();
+  t.setPlan(() => new Error('Failed to fetch')); t.ob.add([row('a')]); await t.ob.commit(); t.ob.stop();
+  t.storage.m.clear();
+  t.ob.sync(); t.ob.add([row('b')]); t.ob.save();
+  assert.deepEqual(rig({ storage: t.storage }).ob.load().map(e => e.rows[0].id), ['a', 'b']);
+  assert.equal(t.ob.drop('a', row('a')), true, 'and still known to have been sent');
+});
+
 test('sent once with no answer, then no signal at all: it still may have arrived', async () => {
   const t = rig();
   t.setPlan(() => new Error('Failed to fetch')); t.ob.add([row('a')]); await t.ob.commit();
@@ -370,7 +402,6 @@ test('sent once with no answer, then no signal at all: it still may have arrived
 test('sets waiting from before the outbox was per person are moved over, once, and only their own', () => {
   const storage = memory(), make = who => createOutbox({ storage, key: () => 'lift.outbox.' + who, oldKey: () => 'lift.outbox', user: () => who, send: async () => [] });
   storage.setItem('lift.outbox', JSON.stringify({ v: 2, user: 'me', box: [{ kind: 'add', rows: [row('old')] }] }));
-  storage.removeItem = k => storage.m.delete(k);
   assert.equal(make('friend').load().length, 0);
   assert.equal(make('me').load().length, 1);
   assert.equal(storage.getItem('lift.outbox'), null);

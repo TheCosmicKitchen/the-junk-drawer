@@ -27,12 +27,12 @@ test('no signal: the set shows, waits through a reload, and saves when the signa
   await expect(page.locator('#view .hero')).toBeVisible();
   await expect(page.locator('#view .ex-card', { hasText: 'Bench Press' })).toBeVisible();
   await expect(syncLine(page)).toContainText('1 set waiting to save');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lift.outbox.demo')).box.length)).toBe(1);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lift.outbox.demo/') && !k.endsWith('!')).length)).toBe(1);
 
   await page.evaluate(() => { window.__demoOnline = true; window.dispatchEvent(new Event('online')); });
   await expect(syncLine(page)).toBeHidden({ timeout: 6000 });
   await expect(page.locator('#view .ex-card', { hasText: 'Bench Press' })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lift.outbox.demo')).box.length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lift.outbox.demo/') && !k.endsWith('!')).length)).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -56,7 +56,7 @@ test('deleting a set before it has saved takes it straight back out', async ({ p
   await page.locator('#delBtn').click();
   await expect(page.locator('#view .ex-card', { hasText: 'Bench Press' })).toHaveCount(0);
   await expect(syncLine(page)).toBeHidden();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lift.outbox.demo')).box.length)).toBe(0);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('lift.outbox.demo/') && !k.endsWith('!')).length)).toBe(0);
   expect(errors).toEqual([]);
 });
 

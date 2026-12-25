@@ -29,6 +29,8 @@ export class SupaStore {
   knownUser() {
     try { return JSON.parse(localStorage.getItem('sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token')).user.id || null; } catch (e) { return null; }
   }
+  // When the sign-in is renewed. (Later, because supabase-js waits for whatever runs in its callback.)
+  onRenewed(f) { this.sb.auth.onAuthStateChange(what => { if (what === 'TOKEN_REFRESHED') setTimeout(f); }); }
   // Problems noted on this phone (core/errlog.js): what broke and where, never your data.
   async reportErrors(items) {
     must(await this.sb.from('lift_client_errors').insert(items.slice(0, 20).map(x => ({

@@ -1071,6 +1071,7 @@ const Q = createOutbox({
     try { return await navigator.locks.request(name, { signal: ctl.signal }, () => { started = true; clearTimeout(wait); return run(); }); }
     catch (x) { if (started) throw x; return run(); }
   },
+  settle: () => new Promise(r => setTimeout(r, 25)),
   onElsewhere: gone => elsewhere(gone),
   onLanded: (e, res) => landed(e, res),
   onRefused: (e, err) => refused(e, err),
@@ -1120,6 +1121,7 @@ function leave() {
 }
 function queueStore(st) {
   const signOut = st.signOut.bind(st);
+  if (st.onRenewed) st.onRenewed(() => { if (Q.stall) flush(); });   // don't wait for the next try
   st.as = () => S.myId;   // whose data this page shows: no request goes out as anyone else
   st.signOut = async anyway => {   // returns how many changes are left on the phone; false = they'd be lost, so you're still signed in
     if (st.demo) { clearSnap(); return signOut(); }
