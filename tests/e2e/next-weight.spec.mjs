@@ -16,6 +16,24 @@ test('✓ on a bodyweight lift counts your bodyweight, like the logger does', as
   await expect(page.locator('#view .hero')).toContainText('1,810 lb');   // 10 reps of the demo's last weigh-in, 181
 });
 
+test('one set logged in kg doesn’t change what you weigh, and a step carries on at the weight you used', async ({ page }) => {
+  await page.goto('/lift/?demo#routines');
+  await page.locator('[data-start="t-push"]').first().click();
+  const row = name => page.locator('.step-row').filter({ hasText: name });
+  await row('Bench Press').locator('[data-follow-item]').click();
+  await page.locator('#moreBox summary').click();
+  await page.locator('[data-unit="kg"]').click();
+  await page.locator('#wIn').fill('50');
+  await page.locator('#nIn').fill('1');
+  await page.locator('#saveBtn').click();
+  if (await page.locator('dialog[open] [data-close]').count()) await page.locator('dialog[open] [data-close]').first().click();
+  await expect(row('Bench Press')).toContainText('50 kg');
+  await row('Bench Press').locator('[data-quick-item]').click();
+  await expect(page.locator('#view .chip[data-edit]').filter({ hasText: /^50( kg)? ×/ })).toHaveCount(2);
+  await row('Dip').locator('[data-quick-item]').click();
+  await expect(page.locator('#view .hero')).toContainText('1,810 lb');
+});
+
 // Signed in, with a routine of one 3 × 5 on the bench and the sets given.
 async function withRoutine(browser, { recent = [], old = [], days, bests = [], mode = 'progress', value = 5 }) {
   const db = fakeServer(), at = '2026-01-01T00:00:00Z';

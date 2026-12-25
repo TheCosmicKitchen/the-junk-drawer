@@ -899,6 +899,11 @@ function suggestFor(it) {
     days: S.days.map(d => d.performed_on), own: ownStep(it), older: S.bestRows.some(r => r.exercise_id === id), light: lightDays(id),
     plan: inPlan ? { week: pn.week, pct: PL.pctFor(pn.doc, pn.week, id), factor: PL.loadFactor(pn.doc, pn.week), name: pn.phase ? pn.phase.name.toLowerCase() : 'deload' } : null });
 }
+// The same while you're doing the step: once it has a set today, the rest follow the weight you really used.
+function nextFor(it) {
+  const g = suggestFor(it), last = stepDone(it) > 0 && todaySets().filter(s => s.exercise_id === it.exercise_id && s.is_warmup !== true).pop();
+  return last ? { ...g, weight: Number(last.weight), unit: last.unit, ref: last, why: 'same as your last set' } : g;
+}
 // Days a plan had you lift this light (its deload weeks), as a test for a day; null when there were none.
 function lightDays(exId) {
   const spans = [];
@@ -918,18 +923,20 @@ const ruleTag = it => (it.load_mode === 'progress' ? ' · +' + L.fmtLoad(Number(
 const stepText = it => TR.stepText(it, S.byId.get(it.exercise_id), TRO()) + ruleTag(it);
 // For the person following: the step with their own weight.
 const loadText = g => (g.weight == null ? '' : g.weight > 0 ? L.fmtLoad(g.weight) + ' ' + g.unit : 'bodyweight');
-const myStepText = it => { const g = suggestFor(it); return TR.stepText(it, S.byId.get(it.exercise_id), TRO()) + (g.weight != null ? (g.weight > 0 ? ' @ ' : ' · ') + loadText(g) : ''); };
+const myStepText = it => { const g = nextFor(it); return TR.stepText(it, S.byId.get(it.exercise_id), TRO()) + (g.weight != null ? (g.weight > 0 ? ' @ ' : ' · ') + loadText(g) : ''); };
 
-// What you weigh, in the unit asked for: the last one used here, or your last weigh-in.
+// What you weigh, in the unit asked for: your last weigh-in, or the last set that counted it if that's
+// newer. Null when neither is on the phone.
 function myBodyweight(unit) {
-  const [w, u] = prefs.bodyweight != null ? [Number(prefs.bodyweight), prefs.unit] : S.bw && S.bw.length ? [Number(S.bw[0].weight), S.bw[0].unit] : [null];
-  return w ? Math.round(NW.convert(w, u, unit) * 2) / 2 : null;
+  const set = S.recent.reduce((m, x) => (x.count_bodyweight && x.bodyweight != null && (!m || x.logged_at > m.logged_at) ? x : m), null), scale = (S.bw || [])[0];
+  const [w, u] = scale && !(set && set.performed_on > scale.measured_on) ? [scale.weight, scale.unit] : set ? [set.bodyweight, set.unit] : [null];
+  return w ? Math.round(NW.convert(Number(w), u, unit) * 2) / 2 : null;
 }
 // Log the next set of a routine step at its planned reps and weight, in one tap: one tap per set,
 // the way you actually lift. The step's rest (if it has one) starts by itself.
 async function quickStep(itemId, btn) {
   const it = S.itemsById.get(itemId);
-  const tg = it && suggestFor(it);
+  const tg = it && nextFor(it);
   if (!tg || tg.weight == null) return it && openEntry(it.exercise_id, null, it);   // no history: open the step to type a weight
   const left = it.sets - stepDone(it);
   if (left < 1) return;
@@ -1617,12 +1624,12 @@ async function openEntry(exId, editing, item) {
     sets: !atEnd ? 1 : item ? Math.max(1, item.sets - stepDone(item)) : base ? 1 : 3,
   };
   // Following a routine: the step's sets and reps, with your own weight for it (unless you're mid-way today).
-  const target = LG.item ? suggestFor(LG.item) : null;
+  const target = LG.item ? nextFor(LG.item) : null;
   if (target) {
     if (target.field === LG.field) st.amount = target.target;
     if (!base) {
       st.unit = target.unit; st.weight = target.weight == null ? null : Math.abs(target.weight); st.assist = target.weight < 0;
-      if (target.weight != null) { st.bw = NW.countsBody(target.weight, target.ref, st.bw); if (st.bw) st.bodyweight = myBodyweight(st.unit); }
+      if (target.weight != null) { st.bw = NW.countsBody(target.weight, target.ref, st.bw); if (st.bw) st.bodyweight = myBodyweight(st.unit) ?? st.bodyweight; }
     }
   }
   const planLine = LG.item
@@ -2204,7 +2211,7 @@ function followCard() {
       const head = part ? '<li class="step-part"><span>' + (isBlock(part) ? 'Block · ' : '') + esc(part.name) + '</span>' +
         '<button class="linkbtn" data-unfollow="' + esc(part.id) + '" aria-label="Take ' + esc(part.name) + ' out of today">Remove</button></li>' : '';
       const d = stepDone(it), full = d >= it.sets;
-      const tg = full ? null : suggestFor(it);
+      const tg = full ? null : nextFor(it);
       const quick = tg && tg.weight != null ? '<button class="quick" data-quick-item="' + esc(it.id) + '" aria-label="Log set ' + (d + 1) + ' of ' + it.sets + ': ' + TR.FIELDS[tg.field].text(tg.target, TRO()) + (TR.FIELDS[tg.field].noun ? ' ' + TR.FIELDS[tg.field].noun(tg.target) : '') + (tg.weight > 0 ? ' at ' + esc(L.fmtLoad(tg.weight)) + ' ' + tg.unit : ', bodyweight') + '">✓</button>' : '';
       const ss = labels.get(it.id);
       return head + '<li class="step-row' + (ss ? ' ss' + (ss.endsWith('1') ? ' ss-first' : '') : '') + '"><button class="step' + (full ? ' done' : i === nextIdx ? ' next' : '') + '" data-follow-item="' + esc(it.id) + '">' +

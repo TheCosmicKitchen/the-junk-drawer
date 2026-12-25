@@ -2,7 +2,7 @@
 // wrong is pinned down here. Made-up lifts only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { suggest, slipIn, longestGap, countsBody } from '../../lift/core/suggest.js';
+import { suggest, longestGap, countsBody } from '../../lift/core/suggest.js';
 import { addDays } from '../../lift/core/logic.js';
 
 const T = '2026-06-15', ago = n => addDays(T, -n);
@@ -69,7 +69,7 @@ test('a plan’s light week: lighter once, and never the place to start from', (
   const light = d => d >= ago(7) && d <= ago(1), plan = { week: 4, pct: null, factor: 0.6, name: 'deload' };
   const heavy = sets(10, 3, 200, 5), all = heavy.concat(sets(5, 3, 120, 5), sets(3, 3, 120, 5));
   const g = ask(step(3, 5), all, { light, plan });
-  assert.equal(g.weight, 120); assert.equal(g.why, 'deload week: 60% of your last');
+  assert.equal(g.weight, 120); assert.equal(g.why, 'deload week: 60% of 200');
   assert.equal(ask(step(3, 5), all, { light }).weight, 200, 'the week after');
   assert.equal(ask(step(3, 5, 'progress', 5), all, { light }).weight, 205);
   assert.equal(ask(step(3, 5), sets(3, 3, 120, 5), { light, plan }).weight, 120, 'only ever done light: not lightened twice');
@@ -87,25 +87,7 @@ test('a percent is of what you’ve done lately, and never more than the reps al
   assert.equal(ask(step(3, 3), sets(3, 3, 200, 5), { plan: plan(90) }).weight, 210);
   assert.equal(ask(step(1, 1), sets(3, 3, 200, 5), { plan: plan(100) }).weight, 235);
   assert.equal(ask(step(3, 5, 'percent_1rm', 75), []).weight, null);
-  assert.equal(ask(step(3, 5), sets(3, 3, 20, 20), { plan: plan(75) }).weight > 0, true, 'no estimate from 20 reps: your last instead');
-});
-
-test('one slipped number doesn’t set the next weight', () => {
-  const kg = { unit: 'kg' }, base = [21, 14, 7].flatMap(d => sets(d, 3, 60, 5, kg)), typo = sets(7, 1, 90, 5, kg);
-  const g = ask(step(3, 5, 'last', 0, 'kg'), base.concat(typo));
-  assert.equal(g.weight, 60); assert.equal(g.why, 'your last (90 × 5 looks like a typo)');
-  assert.equal(ask(step(3, 5, 'percent_1rm', 75, 'kg'), base.concat(sets(40, 1, 90, 5, kg), sets(50, 3, 60, 5, kg), sets(55, 3, 60, 5, kg))).weight, 52.5);
-  assert.equal(slipIn(base.concat(typo, typo.map(s => ({ ...s })))), null, 'done twice: that’s your weight');
-  const jump = sets(9, 3, 45, 10).concat(sets(6, 3, 45, 10), sets(3, 1, 95, 5));
-  assert.equal(slipIn(jump).weight, 95, 'a real leap looks the same the first time');
-  assert.equal(slipIn(jump.concat(sets(1, 1, 95, 5))), null, 'and counts from the second');
-});
-
-test('real jumps aren’t slips', () => {
-  assert.equal(slipIn(sets(7, 3, 45, 10).concat(sets(7, 1, 135, 5))), null, 'finding your weight on the first day');
-  assert.equal(slipIn([21, 14, 7].flatMap(d => sets(d, 3, 20, 10)).concat(sets(3, 1, 30, 10))), null, 'the next dumbbell but one');
-  assert.equal(slipIn([21, 14, 7].flatMap(d => sets(d, 3, 200, 5)).concat(sets(3, 1, 275, 1))), null, 'a heavy single');
-  assert.equal(slipIn([21, 14, 7].flatMap(d => sets(d, 3, 0, 10)).concat(sets(3, 1, 45, 5))), null, 'the first time with weight on');
+  assert.equal(ask(step(3, 5, 'percent_1rm', 75), sets(3, 3, 135, 20)).weight, 140, 'only high reps: counted as 12');
 });
 
 test('a set weight is for the person who set it', () => {
@@ -135,4 +117,34 @@ test('the longest break between two days', () => {
   assert.equal(longestGap([ago(30), ago(28), ago(3)], ago(30), T), 25);
   assert.equal(longestGap([], ago(30), T), 30);
   assert.equal(longestGap([ago(40)], T, T), 0);
+});
+
+test('an older day only counts while it still says how strong you are', () => {
+  const plus = (reps, list, o) => ask(step(3, reps, 'progress', 5), list, o);
+  // Last time was a try at the next weight that came up short.
+  const short = plus(5, sets(7, 3, 195, 5).concat(sets(3, 3, 200, 2)));
+  assert.equal(short.weight, 182.5); assert.equal(short.why, 'from your last 2 × 200');
+  assert.ok(plus(8, sets(7, 3, 100, 8).concat(sets(3, 3, 105, 5))).weight <= 100);
+  assert.ok(plus(8, sets(9, 3, 100, 8).concat(sets(6, 3, 105, 5), sets(3, 3, 105, 5))).weight <= 100);
+  // You've got a lot weaker, or stronger, since.
+  assert.equal(ask(step(3, 5), sets(29, 3, 225, 5).concat(sets(3, 3, 150, 8))).weight, 162.5);
+  assert.equal(ask(step(3, 5), sets(29, 3, 135, 5).concat(sets(3, 3, 165, 8))).weight, 177.5);
+  // From before a break: the comeback session is what counts.
+  const back = plus(3, sets(28, 5, 200, 3).concat(sets(26, 3, 165, 10), sets(4, 3, 147.5, 10)), { days: [ago(28), ago(26), ago(4), ago(2)] });
+  assert.equal(back.weight, 177.5);
+});
+
+test('light weights never round down to nothing', () => {
+  assert.equal(ask(step(3, 12), sets(3, 3, 2, 12, { unit: 'kg' }), { plan: { week: 6, pct: 50, factor: 1, name: 'build' } }).weight, 1.25);
+  assert.equal(ask(step(3, 12), sets(3, 3, 1, 12, { unit: 'kg' }), { plan: { week: 4, pct: null, factor: 0.6, name: 'deload' } }).weight > 0, true);
+});
+
+test('the reason always fits the number', () => {
+  const off = [ago(30), ago(28)];
+  const same = ask(step(3, 10, 'percent_1rm', 50), sets(28, 3, 10, 10), { days: off });
+  assert.equal(same.weight, 5); assert.doesNotMatch(same.why, /lighter/);
+  const light = ask(step(3, 5, 'progress', 5), sets(3, 3, 200, 5), { plan: { week: 4, pct: null, factor: 0.6, name: 'deload' } });
+  assert.equal(light.weight, 120); assert.equal(light.why, 'deload week: 60% of 200');
+  assert.match(ask(step(3, 5, 'percent_1rm', 75), [], { older: true }).why, /isn’t on this phone/);
+  assert.equal(ask(step(3, 10, 'percent_1rm', 75), sets(3, 3, 0, 10)).weight, 0);
 });
