@@ -3,7 +3,7 @@
 //   DemoStore  in-memory sample data for trying the app (demo.js, ?demo). Nothing is saved.
 // connect() picks one. Sets go through the outbox (outbox.js), not straight to a store.
 import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_JS } from '../config.js';
-import { fetchWithTimeout } from './timeout.js';
+import { fetchWithTimeout, fetchAs } from './timeout.js';
 import { SupaStore } from './store.js';
 import { DemoStore } from './demo.js';
 
@@ -18,7 +18,7 @@ export async function connect(demo) {
       const add = st.addSets.bind(st);
       st.addSets = async rows => {
         await new Promise(r => setTimeout(r, 1500));
-        if (q.has('offline') && !window.__demoOnline) throw new Error('Can’t reach the server. Check your connection.');
+        if (q.has('offline') && !window.__demoOnline) throw Object.assign(new Error('Can’t reach the server. Check your connection.'), { notSent: true });
         if (q.has('fail')) throw new Error('That isn’t allowed for your account (pretend).');
         return add(rows);
       };
@@ -27,7 +27,7 @@ export async function connect(demo) {
       const later = f => async (...a) => { await new Promise(r => setTimeout(r, 1500)); return f(...a); };
       const upd = st.updateSet.bind(st);
       st.updateSet = later(async (...a) => {
-        if (q.has('offline') && !window.__demoOnline) throw new Error('Can’t reach the server. Check your connection.');
+        if (q.has('offline') && !window.__demoOnline) throw Object.assign(new Error('Can’t reach the server. Check your connection.'), { notSent: true });
         if (q.has('fail')) throw new Error('That isn’t allowed for your account (pretend).');
         return upd(...a);
       });
@@ -41,9 +41,10 @@ export async function connect(demo) {
   const link = params.get('access_token') ? params.get('type') || 'link'
     : params.get('error_description') ? { error: params.get('error_description') } : null;
   const { createClient } = await import(SUPABASE_JS);
-  const store = new SupaStore(createClient(SUPABASE_URL, SUPABASE_KEY, {
+  let store = null;
+  store = new SupaStore(createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    global: { fetch: fetchWithTimeout(25000) },   // no request waits forever (see timeout.js)
+    global: { fetch: fetchAs(() => store && store.as && store.as(), fetchWithTimeout(25000)) },   // no request waits forever, or goes out as someone else (see timeout.js)
   }));
   store.link = link;
   if (link) {
