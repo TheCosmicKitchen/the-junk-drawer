@@ -1,6 +1,7 @@
 // The signed-in app against a pretend Supabase: every request to the project's address is answered
 // here, so nothing leaves the machine and no account is used. `hook` decides an answer first, to
-// play a server in trouble; the rest behaves like the real one as far as sets are concerned.
+// play a server in trouble; the rest behaves like the real one as far as sets are concerned. `tables`
+// answers any other table or function by name, with rows as they are.
 import { SUPABASE_URL } from '../../lift/config.js';
 
 const REF = new URL(SUPABASE_URL).hostname.split('.')[0], TOKEN = 'sb-' + REF + '-auth-token';
@@ -15,7 +16,7 @@ const lift = (id, name) => ({ id, name, supports_bodyweight: false, kind: 'stren
 const HEAD = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
 
 export function fakeServer() {
-  const db = { sets: [], hook: null, signInAs: ME };
+  const db = { sets: [], hook: null, signInAs: ME, tables: {} };
   db.live = () => db.sets.filter(s => !s.deleted_at).map(s => Number(s.weight)).sort((a, b) => a - b);
   db.handle = async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname, m = req.method();
@@ -28,7 +29,7 @@ export function fakeServer() {
     if (path.includes('/auth/v1/user')) return json(signIn(db.signInAs).user);
     if (path.includes('/auth/v1/logout')) return route.fulfill({ status: 204, headers: HEAD });
     if (path.endsWith('/rpc/me')) return json([{ display_name: 'Pretend', is_admin: false, mfa_required: false, mfa_ok: true }]);
-    if (path.endsWith('/lift_exercises')) return json([lift('e1', 'Bench Press'), lift('e2', 'Barbell Squat')]);
+    if (path.endsWith('/lift_exercises') && !db.tables.lift_exercises) return json([lift('e1', 'Bench Press'), lift('e2', 'Barbell Squat')]);
     if (path.endsWith('/lift_sets')) {
       if (stranger) return json({ code: '42501', message: 'permission denied for table lift_sets' }, 401);
       const who = JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub;
@@ -53,7 +54,8 @@ export function fakeServer() {
       }
       return json(one ? rows[0] : rows);
     }
-    return json(one ? {} : []);
+    const rows = db.tables[path.split('/').pop()] || [];
+    return json(one ? rows[0] || {} : rows);
   };
   return db;
 }

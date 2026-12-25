@@ -2,6 +2,7 @@
 import * as L from './core/logic.js';
 import * as TR from './core/tracking.js';
 import * as PL from './core/plans.js';
+import * as NW from './core/suggest.js';
 import { connect } from './data/index.js';
 import { createOutbox, msgOf } from './data/outbox.js';
 import * as SNAP from './data/snapshot.js';
@@ -881,79 +882,35 @@ $('navLog').addEventListener('click', () => { if (location.hash !== '#log' && lo
 const findSet = id => { return S.recent.find(s => s.id === id) || [...S.dayCache.values()].flat().find(s => s.id === id); };
 
 // ===========================================================================
-// Weights are per person. A routine step only says exercise, sets and reps, plus a rule:
-//   last         your last working weight for that lift (through your estimated 1-rep max when the
-//                rep count differs: 5 @ 200 suggests about 180 for 8)
-//   progress     the same, plus N when you hit every rep last time (for 3×5 / 5×5 style programs)
-//   percent_1rm  a percent of your best estimated 1-rep max
-// A lift you've never logged gets no guess: the weight box starts empty.
+// A routine step's weight, from your own log: the rules are in core/suggest.js.
 // ===========================================================================
-const roundDown = (w, unit) => { const step = unit === 'kg' ? 1.25 : 2.5; return Math.floor(w / step + 1e-9) * step; };
-const roundNear = (w, unit) => { const step = unit === 'kg' ? 2.5 : 5; return Math.round(w / step) * step; };
-// Your most recent session of a lift (before today if there is one): its working sets.
-function lastSession(exId) {
-  const sets = recentOf(exId).filter(x => x.is_warmup !== true);
-  if (!sets.length) return null;
-  const before = sets.filter(x => x.performed_on < today());
-  const pool = before.length ? before : sets;
-  const day = pool.reduce((m, x) => (x.performed_on > m ? x.performed_on : m), '');
-  return { day, sets: pool.filter(x => x.performed_on === day) };
-}
 // Copying a step: a set weight stays only when it's yours and stays yours (shared programs and other
 // people's steps get each person's last weight instead).
 const loadFor = (it, sharing) => (it.load_mode === 'fixed' && (sharing || !ownStep(it)) ? { load_mode: 'last', load_value: 0 } : { load_mode: it.load_mode, load_value: it.load_value });
 // Is this step in a routine of yours (a set weight only applies to the person who set it)?
 const ownStep = it => { if (it.ub) return true; const t = tplById(it.template_id); return !!t && isMine(t); };
-// Following a plan: in its workouts, a lift with a progression gets that week's % of your best, and a
-// deload week lightens the usual suggestion. Everything else is the step's own rule (baseSuggest).
+// The step with your own weight. Following a plan: in its workouts, a lift with a progression gets that
+// week's % of your best, and a deload week lightens the usual suggestion.
 function suggestFor(it) {
-  const g = baseSuggest(it), pn = planNow();
-  if (!pn || pn.week < 1 || pn.over || g.field !== 'reps' || !pn.doc.workouts.some(w => w.template_id === it.template_id)) return g;
-  const pct = PL.pctFor(pn.doc, pn.week, it.exercise_id), f = PL.loadFactor(pn.doc, pn.week);
-  if (pct != null) {
-    const unit = g.unit || prefs.unit, basis = L.bestE1rm(it.exercise_id, unit, S.bestRows);
-    return basis ? { ...g, unit, weight: roundNear(basis * pct / 100, unit), why: 'week ' + pn.week + ': ' + L.fmtNum(pct, 1) + '% of your best' } : g;
-  }
-  return f < 1 && g.weight > 0 ? { ...g, weight: roundDown(g.weight * f, g.unit), why: (pn.phase ? pn.phase.name.toLowerCase() : 'deload') + ' week: ' + Math.round(f * 100) + '% of ' + g.why } : g;
+  const id = it.exercise_id, ex = S.byId.get(id), field = TR.stepField(it, ex), pn = planNow();
+  const inPlan = pn && pn.week >= 1 && !pn.over && pn.doc.workouts.some(w => w.template_id === it.template_id);
+  const old = S.lastOld.get(id) || [], recent = recentOf(id);
+  return NW.suggest(it, { field, target: TR.stepValue(it, ex), sets: recent.concat(old.filter(o => !recent.some(s => s.id === o.id))), today: today(), unit: prefs.unit,
+    days: S.days.map(d => d.performed_on), own: ownStep(it), older: S.bestRows.some(r => r.exercise_id === id), light: lightDays(id),
+    plan: inPlan ? { week: pn.week, pct: PL.pctFor(pn.doc, pn.week, id), factor: PL.loadFactor(pn.doc, pn.week), name: pn.phase ? pn.phase.name.toLowerCase() : 'deload' } : null });
 }
-function baseSuggest(it) {
-  // The step's main measure (reps, time or distance) and its target. Weight is worked out the same
-  // way for all of them; only a rep target converts your last weight between rep counts.
-  const ex = S.byId.get(it.exercise_id), field = TR.stepField(it, ex), target = TR.stepValue(it, ex);
-  const reps = field === 'reps' ? target : null;
-  let mode = it.load_mode || 'last';
-  // A set weight is the author's own number: it's for them, and anyone else following uses their last.
-  if (mode === 'fixed') {
-    if (ownStep(it)) return { weight: Number(it.load_value), unit: it.unit || prefs.unit, reps, field, target, why: 'the set weight' };
-    mode = 'last';
+// Days a plan had you lift this light (its deload weeks), as a test for a day; null when there were none.
+function lightDays(exId) {
+  const spans = [];
+  for (const run of S.planRuns || []) {
+    const p = progById(run.program_id);
+    if (!PL.isPlan(p) || !p.doc.workouts.some(w => (itemsByTpl().get(w.template_id) || []).some(i => i.exercise_id === exId))) continue;
+    for (let w = 1; w <= p.doc.weeks; w++) if (PL.loadFactor(p.doc, w) < 1) {
+      const from = PL.weekStart(run, w), to = L.addDays(from, 6);
+      spans.push([from, run.ended_on && run.ended_on < to ? run.ended_on : to]);
+    }
   }
-  if (mode === 'percent_1rm') {
-    const ls = lastSession(it.exercise_id), unit = ls ? ls.sets[0].unit : it.unit || prefs.unit;
-    const basis = L.bestE1rm(it.exercise_id, unit, S.bestRows);
-    return basis ? { weight: roundNear(basis * Number(it.load_value) / 100, unit), unit, reps, field, target, why: Number(it.load_value) + '% of your best' }
-      : { weight: null, unit, reps, field, target, why: Number(it.load_value) + '% of your best, once you’ve logged it' };
-  }
-  const ls = lastSession(it.exercise_id);
-  let ref = null;
-  if (ls) ref = ls.sets.reduce((m, x) => (Number(x.weight) > Number(m.weight) ? x : m), ls.sets[0]);
-  else {   // older than what's loaded: your best set by estimated 1-rep max
-    const rows = S.bestRows.filter(r => r.exercise_id === it.exercise_id);
-    if (rows.length) { const r = rows.reduce((m, x) => ((L.e1rm(Number(x.heaviest), x.reps) || Number(x.heaviest)) > (L.e1rm(Number(m.heaviest), m.reps) || Number(m.heaviest)) ? x : m)); ref = { weight: r.heaviest, reps: r.reps, unit: r.unit }; }
-  }
-  if (!ref) return { weight: null, unit: it.unit || prefs.unit, reps, field, target, why: 'first time: enter a weight' };
-  const unit = ref.unit, w0 = Number(ref.weight);
-  let weight = w0, why = 'your last';
-  if (w0 > 0 && reps != null && ref.reps != null && ref.reps !== reps) {
-    const e = L.e1rm(w0, ref.reps) || w0 * (1 + ref.reps / 30);
-    weight = roundDown(e / (1 + reps / 30), unit);
-    why = 'from your last ' + ref.reps + ' × ' + L.fmtLoad(w0);
-  }
-  if (mode === 'progress' && ls && w0 > 0) {
-    const hit = ls.sets.filter(x => Number(x.weight) >= w0 && Number(x[field]) >= target).length >= it.sets;
-    if (hit) { weight = w0 + Number(it.load_value); why = '+' + L.fmtLoad(Number(it.load_value)) + ': you hit every rep last time'; }
-    else if (Number(ref[field]) >= target) { weight = w0; why = 'same again until you hit every rep'; }
-  }
-  return { weight, unit, reps, field, target, why };
+  return spans.length ? d => spans.some(([a, b]) => d >= a && d <= b) : null;
 }
 // "3 × 8", plus the rule when it isn't plain "your last".
 const ruleTag = it => (it.load_mode === 'progress' ? ' · +' + L.fmtLoad(Number(it.load_value)) : it.load_mode === 'percent_1rm' ? ' · ' + L.fmtNum(Number(it.load_value), 0) + '%'
@@ -963,6 +920,11 @@ const stepText = it => TR.stepText(it, S.byId.get(it.exercise_id), TRO()) + rule
 const loadText = g => (g.weight == null ? '' : g.weight > 0 ? L.fmtLoad(g.weight) + ' ' + g.unit : 'bodyweight');
 const myStepText = it => { const g = suggestFor(it); return TR.stepText(it, S.byId.get(it.exercise_id), TRO()) + (g.weight != null ? (g.weight > 0 ? ' @ ' : ' · ') + loadText(g) : ''); };
 
+// What you weigh, in the unit asked for: the last one used here, or your last weigh-in.
+function myBodyweight(unit) {
+  const [w, u] = prefs.bodyweight != null ? [Number(prefs.bodyweight), prefs.unit] : S.bw && S.bw.length ? [Number(S.bw[0].weight), S.bw[0].unit] : [null];
+  return w ? Math.round(NW.convert(w, u, unit) * 2) / 2 : null;
+}
 // Log the next set of a routine step at its planned reps and weight, in one tap: one tap per set,
 // the way you actually lift. The step's rest (if it has one) starts by itself.
 async function quickStep(itemId, btn) {
@@ -972,14 +934,16 @@ async function quickStep(itemId, btn) {
   const left = it.sets - stepDone(it);
   if (left < 1) return;
   const last = todaySets().filter(s => s.exercise_id === it.exercise_id).pop();
-  const bw = last ? !!last.count_bodyweight : false;
+  const own = !!(S.byId.get(it.exercise_id) || {}).supports_bodyweight;
+  const bw = last ? !!last.count_bodyweight : NW.countsBody(tg.weight, tg.ref, own), body = last ? last.bodyweight : bw ? myBodyweight(tg.unit) : null;
+  if (bw && body == null) return openEntry(it.exercise_id, null, it);   // it counts your bodyweight, and nothing says what that is yet
   // Nothing on the bar for a lift that takes weight (a set weight of 0, or a 0 that "your last" keeps
   // repeating): open the step so the weight gets typed, rather than saving a 0 nobody checked.
-  if (L.typeWeightFirst(tg.weight, { bodyweight: bw || !!(S.byId.get(it.exercise_id) || {}).supports_bodyweight })) return openEntry(it.exercise_id, null, it);
+  if (L.typeWeightFirst(tg.weight, { bodyweight: bw || own })) return openEntry(it.exercise_id, null, it);
   btn.disabled = true;
   try {
     const saved = await logSets({ exercise_id: it.exercise_id, weight: tg.weight, ...TR.stepRecord(it, S.byId.get(it.exercise_id)), unit: tg.unit,
-      count_bodyweight: bw, bodyweight: bw ? last.bodyweight : null, is_warmup: false }, 1);
+      count_bodyweight: bw, bodyweight: bw ? body : null, is_warmup: false }, 1);
     afterLogToast(saved);
     redrawAfterStep();
     restAfterStep(it);
@@ -1656,7 +1620,10 @@ async function openEntry(exId, editing, item) {
   const target = LG.item ? suggestFor(LG.item) : null;
   if (target) {
     if (target.field === LG.field) st.amount = target.target;
-    if (!base) { st.unit = target.unit; st.weight = target.weight; }
+    if (!base) {
+      st.unit = target.unit; st.weight = target.weight == null ? null : Math.abs(target.weight); st.assist = target.weight < 0;
+      if (target.weight != null) { st.bw = NW.countsBody(target.weight, target.ref, st.bw); if (st.bw) st.bodyweight = myBodyweight(st.unit); }
+    }
   }
   const planLine = LG.item
     ? '<div class="plan-chip">📋 Plan <b>' + esc(stepText(LG.item)) + '</b>' +
@@ -5859,7 +5826,7 @@ function openGenerator() {
   drawGenerator();
   openSheet();
 }
-const genLast = exId => (lastSession(exId) || (S.bestRows || []).some(r => r.exercise_id === exId) ? 'done before' : 'new to you');
+const genLast = exId => (recentOf(exId).length || (S.bestRows || []).some(r => r.exercise_id === exId) ? 'done before' : 'new to you');
 function drawGenerator() {
   const dt = G.dayType(GN.type);
   inner.innerHTML = '<div class="sheet-head"><h2 id="sheetTitle">Generate a workout</h2><button class="iconbtn" data-close aria-label="Close">✕</button></div>' +
