@@ -11,4 +11,3 @@ export const AVATARS = [
 ];
 const BY = new Map(AVATARS);
 export const avatarOf = key => BY.get(key) || null;
-export const isAvatar = key => BY.has(key);

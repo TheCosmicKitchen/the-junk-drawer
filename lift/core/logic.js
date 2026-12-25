@@ -227,56 +227,11 @@ export function crownPrs(bestRows) {
 }
 // PRs between two days (either may be null), the crown's way.
 export const crownPrsIn = (bestRows, from, to) => crownPrs(bestRows).filter(p => (!from || p.performed_on >= from) && (!to || p.performed_on <= to));
-// PR count in a window, the same way the app counts a season: a set is a PR when it beats every
-// earlier set (including ones before the window) for that exercise, unit and rep count, or when
-// it's the first ever at that rep count. `before` = sets from before the window.
-export function countPrs(sets, before = []) { return prSets(sets, before).length; }
-// The PR sets themselves, in the order lifted (same rule as countPrs).
-export function prSets(sets, before = []) {
-  const byTime = (a, b) => (a.performed_on + a.logged_at).localeCompare(b.performed_on + b.logged_at);
-  const best = new Map(), out = [];
-  for (const s of before) {
-    if (s.deleted_at || s.is_warmup === true) continue;
-    best.set(bestKey(s), Math.max(best.get(bestKey(s)) ?? -Infinity, Number(s.weight)));
-  }
-  for (const s of [...sets].sort(byTime)) {
-    if (s.deleted_at || s.is_warmup === true) continue;
-    const k = bestKey(s), prev = best.get(k);
-    if (prev == null || Number(s.weight) > prev) out.push(s);
-    best.set(k, Math.max(prev ?? -Infinity, Number(s.weight)));
-  }
-  return out;
-}
 
 // Estimated 1RM (Epley). An estimate, shown with its method, only from 1-12 rep sets.
 export function e1rm(weight, reps) {
   if (!(reps >= 1 && reps <= 12) || !(weight > 0)) return null;
   return reps === 1 ? weight : weight * (1 + reps / 30);
-}
-
-// ---------- routines ----------
-// Best estimated 1RM for an exercise in one unit, from the heaviest-by-rep-count rows (lift_bests).
-export function bestE1rm(exerciseId, unit, bestRows) {
-  let top = 0;
-  for (const r of bestRows) if (r.exercise_id === exerciseId && r.unit === unit) top = Math.max(top, e1rm(Number(r.heaviest), r.reps) || 0);
-  return top || null;
-}
-const roundLoad = (w, unit) => { const step = unit === 'kg' ? 2.5 : 5; return Math.round(w / step) * step; };
-// What a routine item asks for today: { weight, reps, unit, pct?, basis? } or weight null if % needs a best first.
-export function itemTarget(item, bestRows) {
-  if (item.load_mode === 'percent_1rm') {
-    const basis = bestE1rm(item.exercise_id, item.unit, bestRows);
-    return { reps: item.reps, unit: item.unit, pct: Number(item.load_value), basis,
-      weight: basis ? roundLoad(basis * Number(item.load_value) / 100, item.unit) : null };
-  }
-  return { reps: item.reps, unit: item.unit, weight: Number(item.load_value) };
-}
-export function targetText(item, bestRows, unitShown = true) {
-  const t = itemTarget(item, bestRows);
-  const load = item.load_mode === 'percent_1rm'
-    ? ' @ ' + fmtNum(t.pct, 0) + '%' + (t.weight ? ' ≈ ' + fmtLoad(t.weight) + ' ' + t.unit : '')
-    : (t.weight > 0 ? ' @ ' + fmtLoad(t.weight) + (unitShown ? ' ' + t.unit : '') : '');
-  return item.sets + ' × ' + item.reps + load;
 }
 
 // ---------- seasons ----------

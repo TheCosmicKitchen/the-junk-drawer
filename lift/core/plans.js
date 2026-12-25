@@ -30,7 +30,6 @@ export function weekOf(run, today) {
 export const weekStart = (run, week) => addDays(run.starts_on, (week - 1) * 7);
 export const phaseOf = (doc, week) => (doc.phases || []).find(p => week >= p.from && week <= p.to) || null;
 export const workoutOf = (doc, key) => (doc.workouts || []).find(w => w.key === key) || null;
-export const keyOfTemplate = (doc, tid) => ((doc.workouts || []).find(w => w.template_id === tid) || {}).key || null;
 
 // Today's workout key, or null for a rest day (or outside the plan's weeks).
 //   'days':  the cell for this week and weekday.
