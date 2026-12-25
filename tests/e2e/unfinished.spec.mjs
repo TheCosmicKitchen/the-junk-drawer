@@ -103,3 +103,23 @@ test('January: what is left stays until you let it go', async ({ page }) => {
   await expect(list(page)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('a list saved before the targets changed is put right, lift for lift', async ({ page }) => {
+  await at(page, '2026-12-31');
+  const errors = await openDemo(page);
+  await act(page, 'join').click();
+  const rows = () => list(page).locator('h3, .ub-amt, button.ub-row').allInnerTexts(), before = await rows();
+  await page.evaluate(() => {
+    const p = JSON.parse(localStorage.getItem('lift.prefs'));
+    delete p.ub.v; p.ub.run = 'joined-before'; p.ub.list.forEach(x => { x.due = 'a set of 99'; });
+    localStorage.setItem('lift.prefs', JSON.stringify(p));
+  });
+  await page.reload();
+  await expect(act(page, 'join')).toBeVisible();
+  await page.evaluate(() => { const real = crypto.randomUUID.bind(crypto); crypto.randomUUID = () => { crypto.randomUUID = real; return 'joined-before'; }; });   // the demo forgets you joined on a reload
+  await act(page, 'join').click();
+  await expect(list(page)).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('lift.prefs')).ub.run)).toBe('joined-before');
+  expect(await rows()).toEqual(before);
+  expect(errors).toEqual([]);
+});

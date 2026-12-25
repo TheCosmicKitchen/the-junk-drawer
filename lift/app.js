@@ -4910,11 +4910,14 @@ const ubSets = () => S.recent.filter(s => s._sync !== 'gone');
 const ubRun = year => myRuns(UB_KEY).find(r => r.starts_on.slice(0, 4) === String(year));
 // The list as your log has it, remembered until your sets are loaded again.
 const UB_BUILT = {};
-function ubBuild(year) {
-  if (UB_BUILT.sets === S.recent && UB_BUILT.n === S.recent.length && UB_BUILT.year === year) return UB_BUILT.v;
+// old: a saved list to work out again, instead of a new one.
+function ubBuild(year, old) {
+  if (!old && UB_BUILT.sets === S.recent && UB_BUILT.n === S.recent.length && UB_BUILT.year === year) return UB_BUILT.v;
   const seen = new Set(), days = S.days.filter(d => d.sets > 0).map(d => d.performed_on).sort();
   const sets = ubSets().concat(...S.lastOld.values()).filter(s => !seen.has(s.id) && seen.add(s.id));
-  const v = UB.build(sets, year, { ex: id => S.byId.get(id), muscle: ex => LIB.muscleKeyOf(ex), days, firstDay: days[0] });
+  const about = { ex: id => S.byId.get(id), muscle: ex => LIB.muscleKeyOf(ex), days, firstDay: days[0] };
+  if (old) return UB.refit(old, sets, year, about);
+  const v = UB.build(sets, year, about);
   Object.assign(UB_BUILT, { sets: S.recent, n: S.recent.length, year, v });
   return v;
 }
@@ -4926,8 +4929,8 @@ function ubMine() {
     if (!S.fresh) return null;   // joined on another phone: wait for your sets before working it out
     const { list, spares } = ubBuild(year);
     if (!list.length) return null;
-    prefs.ub = { run: run.id, year, list, spares, seen: [] }; savePrefs();
-  }
+    prefs.ub = { run: run.id, year, list, spares, seen: [], v: UB.VERSION }; savePrefs();
+  } else if (prefs.ub.v !== UB.VERSION && S.fresh) { Object.assign(prefs.ub, ubBuild(year, prefs.ub), { v: UB.VERSION }); savePrefs(); }
   return prefs.ub.away ? null : prefs.ub;
 }
 const ubWeekday = d => fmtDay(d, { weekday: 'long' });
