@@ -3,7 +3,7 @@
 //   DemoStore  in-memory sample data for trying the app (demo.js, ?demo). Nothing is saved.
 // connect() picks one. Sets go through the outbox (outbox.js), not straight to a store.
 import { SUPABASE_URL, SUPABASE_KEY, SUPABASE_JS } from '../config.js';
-import { fetchWithTimeout } from './timeout.js';
+import { fetchWithTimeout, fetchAs } from './timeout.js';
 import { SupaStore } from './store.js';
 import { DemoStore } from './demo.js';
 
@@ -41,9 +41,10 @@ export async function connect(demo) {
   const link = params.get('access_token') ? params.get('type') || 'link'
     : params.get('error_description') ? { error: params.get('error_description') } : null;
   const { createClient } = await import(SUPABASE_JS);
-  const store = new SupaStore(createClient(SUPABASE_URL, SUPABASE_KEY, {
+  let store = null;
+  store = new SupaStore(createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-    global: { fetch: fetchWithTimeout(25000) },   // no request waits forever (see timeout.js)
+    global: { fetch: fetchAs(() => store && store.as && store.as(), fetchWithTimeout(25000)) },   // no request waits forever, or goes out as someone else (see timeout.js)
   }));
   store.link = link;
   if (link) {

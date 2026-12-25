@@ -10,11 +10,11 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 
 // A fake database: `plan` decides each request's answer (a value, or an Error to throw); `gate`
 // holds a request until released, to test what happens while one is on its way.
-function rig({ user = 'me', storage = memory(), retryMs = 60000 } = {}) {
+function rig({ user = 'me', storage = memory(), retryMs = 60000, ...more } = {}) {
   const sent = [], landed = [], refused = [], stalls = [];
   let plan = () => undefined, gate = null;
   const ob = createOutbox({
-    storage, key: () => 'lift.outbox', user: () => user, retryMs,
+    storage, key: () => 'lift.outbox', user: () => user, retryMs, ...more,
     send: async e => {
       sent.push(e.kind === 'add' ? 'add:' + e.rows.map(r => r.id).join(',') : e.kind + ':' + e.id);
       if (gate) await gate.promise;
@@ -281,15 +281,90 @@ test('signed out and in again while one was on its way: it goes again, and nothi
   assert.equal(t.ob.box.length, 0);
 });
 
-test('two tabs with no signal: both keep their sets, and each clears only what it saved', async () => {
+test('two tabs with no signal: both keep their sets, and whichever is back first sends them all, once', async () => {
   const storage = memory(), a = rig({ storage }), b = rig({ storage });
   for (const t of [a, b]) { t.ob.load(); t.setPlan(() => new Error('Failed to fetch')); }
   a.ob.add([row('a')]); await a.ob.commit(); a.ob.stop();
   b.ob.add([row('b')]); await b.ob.commit(); b.ob.stop();
   const kept = () => rig({ storage }).ob.load().map(e => e.rows[0].id).sort();
   assert.deepEqual(kept(), ['a', 'b']);
+  a.setPlan(() => undefined); b.setPlan(() => undefined); a.sent.length = b.sent.length = 0;
+  await a.ob.flush(); await b.ob.flush();
+  assert.deepEqual(a.sent, ['add:a', 'add:b']); assert.deepEqual(b.sent, []);
+  assert.deepEqual(kept(), []); assert.equal(b.ob.box.length, 0); assert.equal(b.ob.stall, null);
+});
+
+// Two tabs that both hold the same waiting set.
+async function pair(err, before = () => {}) {
+  const storage = memory(), a = rig({ storage });
+  before(a); a.setPlan(() => err); await a.ob.commit(); a.ob.stop();
+  const b = rig({ storage }); b.ob.load(); b.setPlan(() => undefined);
+  a.sent.length = 0;
+  return [a, b];
+}
+test('two tabs holding the same set: what one does to it is what gets saved, whoever sends', async () => {
+  const unsent = Object.assign(new Error('Failed to fetch'), { notSent: true });
+  let [a, b] = await pair(unsent, t => t.ob.add([row('a')]));
+  assert.equal(a.ob.drop('a', row('a')), false); await a.ob.commit();
+  await b.ob.flush();
+  assert.deepEqual(b.sent, [], 'deleted in the other tab: never sent');
+  [a, b] = await pair(unsent, t => t.ob.add([row('a')]));
+  a.ob.edit('a', { weight: 110 }, row('a')); await a.ob.commit(); a.ob.stop();
+  await b.ob.flush();
+  assert.equal(b.landed[0][1][0].weight, 110);
+});
+
+test('two tabs holding the same edit: one that was saved by the other is not sent again over a newer one', async () => {
+  const [a, b] = await pair(answer(503, 'Service Unavailable'), t => t.ob.edit('s', { weight: 110 }, row('s')));
+  a.setPlan(() => undefined);
+  await a.ob.flush();
+  a.ob.edit('s', { weight: 120 }, row('s', { weight: 110 })); await a.ob.commit();
+  await b.ob.flush();
+  assert.deepEqual(a.sent, ['edit:s', 'edit:s']); assert.deepEqual(b.sent, []);
+  assert.equal(b.ob.box.length, 0);
+});
+
+test('only one tab sends at a time, and the other then has nothing left to send', async () => {
+  const storage = memory(); let last = Promise.resolve();
+  const lock = (name, run) => (last = last.then(run));
+  const a = rig({ storage, lock }), b = rig({ storage, lock }), release = a.hold();
+  a.ob.load(); a.ob.add([row('a')]); const one = a.ob.commit();
+  b.ob.load(); const two = b.ob.flush();
+  await tick();
+  release(); await one; await two;
+  assert.deepEqual(a.sent, ['add:a']); assert.deepEqual(b.sent, []);
+  b.ob.add([row('b')]); await b.ob.commit();
+  assert.deepEqual(b.sent, ['add:b']);
+});
+
+test('the other tab hears about it when something was saved, changed or added', async () => {
+  const storage = memory(), heard = [], a = rig({ storage }), b = rig({ storage, onElsewhere: gone => heard.push(gone) });
+  a.setPlan(() => Object.assign(new Error('Failed to fetch'), { notSent: true })); a.ob.load(); b.ob.load();
+  a.ob.add([row('a')]); await a.ob.commit(); a.ob.stop();
+  b.ob.sync(); b.ob.sync(); await tick();
+  assert.deepEqual(heard, [false]); assert.equal(b.ob.syncOf('a'), 'waiting');
   a.setPlan(() => undefined); await a.ob.flush();
-  assert.deepEqual(kept(), ['b']);
+  b.ob.sync(); await tick(); b.ob.stop();
+  assert.deepEqual(heard, [false, true]); assert.equal(b.ob.syncOf('a'), undefined);
+});
+
+test('a restore, a delete or an edit whose answer never came is followed, never taken back or rewritten', async () => {
+  const lost = () => new Error('Failed to fetch');
+  const after = async (first, then) => {
+    const t = rig(); first(t.ob); t.setPlan(lost); await t.ob.commit(); t.ob.stop();
+    then(t.ob); t.setPlan(() => undefined); t.sent.length = 0; await t.ob.flush();
+    return t.sent;
+  };
+  assert.deepEqual(await after(o => o.undrop('s', row('s')), o => o.drop('s', row('s'))), ['undel:s', 'del:s']);
+  assert.deepEqual(await after(o => o.drop('s', row('s')), o => o.undrop('s', row('s'))), ['del:s', 'undel:s']);
+  assert.deepEqual(await after(o => o.edit('s', { reps: 6 }, row('s')), o => o.edit('s', { reps: 7 }, row('s', { reps: 6 }))), ['edit:s', 'edit:s']);
+});
+
+test('sent once with no answer, then no signal at all: it still may have arrived', async () => {
+  const t = rig();
+  t.setPlan(() => new Error('Failed to fetch')); t.ob.add([row('a')]); await t.ob.commit();
+  t.setPlan(() => Object.assign(new Error('Failed to fetch'), { notSent: true })); await t.ob.flush(); t.ob.stop();
+  assert.equal(t.ob.drop('a', row('a')), true);
 });
 
 test('sets waiting from before the outbox was per person are moved over, once, and only their own', () => {

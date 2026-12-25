@@ -233,7 +233,11 @@ function gateForm(g, onSubmit) {
   if (signOut) signOut.onclick = signOutHere;
 }
 // Sign out. Sets that haven't reached the database stay on this phone for when you sign in again.
-async function signOutHere() { showSignedOut(await store.signOut()); }
+async function signOutHere(anyway) {
+  const kept = await store.signOut(anyway === true);
+  if (kept !== false) return showSignedOut(kept);
+  toast('This phone is out of storage, so signing out now would lose what hasn’t saved yet.', { label: 'Sign out anyway', ms: 20000, run: () => signOutHere(true) });
+}
 function showSignedOut(kept, problem) {
   S.recent = [];
   showSignIn(problem);
@@ -1054,7 +1058,20 @@ const Q = createOutbox({
   },
   makeRoom: () => clearSnap(),   // the copy of what you last saw can be fetched again
   onFull: () => toast('This phone is out of storage. Keep the app open until your sets have saved.'),
-  recover: e => store.setsByIds(e.rows.map(r => r.id)),
+  recover: async e => {
+    const rows = await store.setsByIds(e.rows.map(r => r.id)), live = rows.filter(r => !r.deleted_at);
+    e.gone = rows.filter(r => r.deleted_at).map(r => r.id);   // saved, and deleted since on another phone or tab
+    return live;
+  },
+  // Only one tab sends at a time. One that's stuck doesn't hold the others up for good.
+  lock: async (name, run) => {
+    if (!navigator.locks) return run();
+    const ctl = new AbortController(), wait = setTimeout(() => ctl.abort(), 45000);
+    let started = false;
+    try { return await navigator.locks.request(name, { signal: ctl.signal }, () => { started = true; clearTimeout(wait); return run(); }); }
+    catch (x) { if (started) throw x; return run(); }
+  },
+  onElsewhere: gone => elsewhere(gone),
   onLanded: (e, res) => landed(e, res),
   onRefused: (e, err) => refused(e, err),
   onStall: (stall, was, clean) => {
@@ -1096,16 +1113,18 @@ function syncWaiting() {
 }
 // Forget who was signed in, on this page and in the snapshot. The outbox stays on the phone, in their name.
 function leave() {
-  const kept = Q.waiting();
+  const kept = Q.full ? 0 : Q.waiting();
   LEFT++; Q.forget(); clearSnap();
   S.myId = null; S.fresh = false; S.lastOld.clear(); S.lastAll = false; S.standings = {}; S.seasonAt = {}; lastAsked.clear();
   return kept;
 }
 function queueStore(st) {
   const signOut = st.signOut.bind(st);
-  st.signOut = async () => {   // returns how many changes are left on the phone
+  st.as = () => S.myId;   // whose data this page shows: no request goes out as anyone else
+  st.signOut = async anyway => {   // returns how many changes are left on the phone; false = they'd be lost, so you're still signed in
     if (st.demo) { clearSnap(); return signOut(); }
     if (Q.box.length) await Promise.race([Q.flush(), new Promise(r => setTimeout(r, 4000))]);   // one last try
+    if (!anyway && Q.box.length && !Q.save()) return false;
     const kept = leave();
     await signOut();
     return kept;
@@ -1114,8 +1133,33 @@ function queueStore(st) {
   return st;
 }
 const flush = () => Q.flush();
-window.addEventListener('online', () => flush());
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Q.box.length) flush(); });
+window.addEventListener('online', () => { flush(); catchUp(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' || checkPerson()) return; if (Q.box.length) flush(); catchUp(); });
+
+// Another tab of the app on this phone. It shares the outbox and the sign-in.
+window.addEventListener('storage', () => { if (store && S.myId && !checkPerson()) Q.sync(); });
+let BEHIND = false;   // the other tab saved or deleted something this one hasn't fetched
+function elsewhere(gone) {
+  if (!store || !S.myId) return;
+  if (gone) BEHIND = true;
+  replay(); syncWaiting(); refreshLoggerList();
+  if (!sheet.open) render();
+  catchUp();
+}
+async function catchUp() {
+  if (!BEHIND || refreshing || !S.myId || store.demo || document.visibilityState !== 'visible') return;
+  refreshing = true; BEHIND = false;
+  try { await refreshData(); if (!sheet.open) render(); refreshLoggerList(); writeSnap(); } catch (x) { BEHIND = true; }
+  refreshing = false;
+}
+// Someone else signed in on the other tab: start over as them. Your unsaved sets stay on the phone in
+// your name; if there was no room to keep them, this page stays as it is and holds on to them.
+function checkPerson() {
+  const now = store && !store.demo && S.myId && store.knownUser();
+  if (!now || now === S.myId || (Q.box.length && !Q.save())) return false;
+  leave(); location.reload();
+  return true;
+}
 
 function logSets(fields, count) {
   const rows = [];
@@ -1147,6 +1191,7 @@ function editSet(old, patch) {
 function landed(e, res) {
   for (const since of SAVED_SINCE) since.push({ id: e.id, rows: e.kind === 'add' ? (res || []).slice() : e.kind === 'del' || !res ? [] : [res] });
   if (e.kind === 'add') {
+    for (const id of e.gone || []) { const cur = findSet(id); if (cur && cur._sync !== 'gone' && !opsFor(id, true).length) hide(cur); }
     for (const real of res || []) {
       const cur = findSet(real.id);
       if (!cur || cur._sync === 'gone') continue;   // deleted while it was on its way (the delete follows it out)
@@ -1191,7 +1236,10 @@ function refused(e, err) {
 // in the outbox back on top of it. Safe to do more than once.
 function replay() {
   for (const e of Q.box) {
-    if (e.kind === 'add') { for (const r of e.rows) if (!findSet(r.id)) show(r); continue; }
+    if (e.kind === 'add') {
+      for (const r of e.rows) { const was = findSet(r.id); if (!was || Object.keys(r).some(k => r[k] !== was[k])) show(r, was); }
+      continue;
+    }
     const cur = findSet(e.id);
     if (e.kind === 'edit' && cur) show({ ...plain(cur), ...e.patch }, cur);
     if (e.kind === 'del' && cur) hide(cur);

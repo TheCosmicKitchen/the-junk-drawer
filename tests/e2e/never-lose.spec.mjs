@@ -2,7 +2,7 @@
 // second tab, an answer that never came and a slow refresh. Runs against fake-server.mjs.
 import { test, expect } from '@playwright/test';
 import { openPicker } from './helpers.mjs';
-import { fakeServer, openApp, FRIEND } from './fake-server.mjs';
+import { fakeServer, openApp, ME, FRIEND } from './fake-server.mjs';
 
 test.setTimeout(45000);
 const chips = page => page.locator('#view .chip[data-edit]');
@@ -158,5 +158,87 @@ test('a set saved while the app is still loading stays on screen, counted once',
   await page.waitForTimeout(1000);
   await expect(chips(page)).toHaveCount(2);
   await expect(page.locator('#view .hero')).toContainText(/2\s*sets/);
+  await ctx.close();
+});
+
+const heading = page => page.locator('#view .hero');
+const mine = (db, who) => db.sets.filter(s => s.who === who && !s.deleted_at).map(s => Number(s.weight)).sort((a, b) => a - b);
+
+test('a friend signs in on another tab: your waiting set never goes in their log', async ({ browser }) => {
+  const db = fakeServer(), { ctx, page } = await openApp(browser, db), other = await ctx.newPage();
+  await other.goto('/lift/');
+  for (const p of [page, other]) await expect(heading(p)).toBeVisible();
+  db.hook = down;
+  await log(page, 120);
+  await signOut(other);
+  db.signInAs = FRIEND;
+  await signInAgain(other);
+  db.hook = null;
+  await again(page).catch(() => {});   // it may be starting over as the friend just then
+  await expect(heading(page)).toBeVisible();
+  await expect(chips(page)).toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(db.live()).toEqual([]);
+  await signOut(other);
+  db.signInAs = ME;
+  await signInAgain(other);
+  await expect.poll(() => mine(db, ME)).toEqual([120]);
+  expect(mine(db, FRIEND)).toEqual([]);
+  await ctx.close();
+});
+
+test('two tabs with the same waiting set: a delete in one holds, and the other stops showing it', async ({ browser }) => {
+  const db = fakeServer(), { ctx, page } = await openApp(browser, db), other = await ctx.newPage();
+  await expect(heading(page)).toBeVisible();
+  db.hook = down;
+  await log(page, 121);
+  await other.goto('/lift/');
+  await expect(chips(other)).toHaveCount(1);
+  await chips(page).first().click();
+  await page.locator('#delBtn').click();
+  await expect(chips(page)).toHaveCount(0);
+  db.hook = null;
+  await again(other); await again(page);
+  await expect(chips(other)).toHaveCount(0);
+  await expect(other.locator('#view .sync-line')).toBeHidden();
+  expect(db.live()).toEqual([]);
+  await other.reload(); await expect(heading(other)).toBeVisible();
+  await expect(chips(other)).toHaveCount(0);
+  await ctx.close();
+});
+
+test('the phone is out of storage: signing out asks first instead of losing the set', async ({ browser }) => {
+  const db = fakeServer(), { ctx, page } = await openApp(browser, db);
+  await expect(heading(page)).toBeVisible();
+  await page.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k.startsWith('lift.')) throw new DOMException('full', 'QuotaExceededError'); return set.call(this, k, v); }; });
+  db.hook = down;
+  await log(page, 122);
+  await expect(page.locator('#view .sync-line')).toContainText('keep the app open');
+  await page.evaluate(() => { location.hash = '#log'; });
+  await page.locator('#menuBtn').click(); await page.locator('#signOutBtn').click();
+  await expect(page.locator('#toast')).toContainText('would lose what hasn’t saved yet', { timeout: 10000 });
+  await expect(page.locator('#em')).toHaveCount(0);
+  db.hook = null; await again(page);
+  await expect.poll(db.live).toEqual([122]);
+  await ctx.close();
+});
+
+test('delete, undo with the answer lost, delete again: it stays deleted', async ({ browser }) => {
+  const db = fakeServer(), { ctx, page } = await openApp(browser, db);
+  await expect(heading(page)).toBeVisible();
+  await log(page, 123);
+  await expect.poll(db.live).toEqual([123]);
+  const del = async () => { await chips(page).first().click(); await page.locator('#delBtn').click(); };
+  await del();
+  await expect.poll(db.live).toEqual([]);
+  db.loseAnswer = true;
+  await page.locator('#toast button').click();
+  await expect(page.locator('#view .sync-line')).toContainText('waiting to save');
+  expect(db.live()).toEqual([123]);
+  await del(); await again(page);
+  await expect(page.locator('#view .sync-line')).toBeHidden();
+  expect(db.live()).toEqual([]);
+  await page.reload(); await expect(heading(page)).toBeVisible();
+  await expect(chips(page)).toHaveCount(0);
   await ctx.close();
 });

@@ -5,6 +5,22 @@
 // Trying again is safe: a new set's id is chosen on the phone, so one that did land isn't doubled.
 export const TIMEOUT_MSG = 'Request timeout: the server took too long to answer.';
 
+// No request goes out as someone else. Two tabs share one sign-in, so when someone else signs in on the
+// other tab, this one would read and write as them. `as()` is whose data this page shows (null before
+// that's known, when anything goes).
+export function fetchAs(as, base) {
+  return async (input, init = {}) => {
+    const me = as();
+    if (me && String((input && input.url) || input).includes('/rest/v1/')) {
+      const sent = new Headers(init.headers || (input && input.headers)).get('authorization') || '';
+      let who = null;
+      try { who = JSON.parse(atob(sent.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub; } catch (e) { /* no sign-in on it */ }
+      if (who !== me) throw new Error(who ? 'Not authenticated as you: someone else signed in on this phone.' : 'Your session expired. Sign in again.');
+    }
+    return base(input, init);
+  };
+}
+
 export function fetchWithTimeout(ms, base = (...a) => fetch(...a)) {
   return (input, init = {}) => {
     const ctl = new AbortController();

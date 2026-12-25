@@ -47,7 +47,10 @@ export function fakeServer() {
         else if (v.startsWith('gte.')) rows = rows.filter(s => s[k] >= v.slice(4));
         else if (v.startsWith('in.')) rows = rows.filter(s => v.includes(s[k]));
       }
-      if (m === 'PATCH') for (const s of rows) Object.assign(s, JSON.parse(req.postData()));
+      if (m === 'PATCH') {
+        for (const s of rows) Object.assign(s, JSON.parse(req.postData()));
+        if (db.loseAnswer) { db.loseAnswer = false; return route.abort('connectionreset'); }
+      }
       return json(one ? rows[0] : rows);
     }
     return json(one ? {} : []);
