@@ -1,0 +1,332 @@
+{
+  "about": "Proposed lift families for every lift anyone has logged (Dec 2026). A family is the movement; a variation keeps its own PRs and last time, and exists only when the numbers would not carry over (equipment, angle, one arm, a different machine, a real grip change). 'into' folds a lift into another entry: same lift under another name, a cue, or a load mode. 'load' says how its sets convert: weighted = the weight was what was added, assisted = the weight was the assistance, bodyweight = the weight was your bodyweight typed in. 'check' is a question for the owner before anything moves.",
+  "families": [
+    { "family": "Bench Press", "lifts": [
+      { "name": "Bench Press", "variation": "Barbell" },
+      { "name": "Dumbbell Bench Press", "variation": "Dumbbell" },
+      { "name": "Incline Bench Press", "variation": "Incline barbell" },
+      { "name": "Incline Dumbbell Bench Press", "variation": "Incline dumbbell" },
+      { "name": "Wide Grip Bench Press", "variation": "Wide grip barbell", "check": "Keep wide grip apart, or fold into Bench Press? Close grip would stay apart; wide is usually within a few pounds." }
+    ]},
+    { "family": "Squeeze Press", "lifts": [
+      { "name": "Hex Press", "variation": "Flat" },
+      { "name": "Upper Chest Hex Press", "variation": "Incline" },
+      { "name": "Svend Press", "variation": "Plate, standing" },
+      { "name": "Inclined Svend Press", "variation": "Plate, incline" },
+      { "name": "Grip Press", "variation": "?", "check": "What is Grip Press? A squeeze press, or a grip trainer?" }
+    ]},
+    { "family": "Push-up", "lifts": [
+      { "name": "Push-ups", "variation": "Floor", "load": "bodyweight" },
+      { "name": "Incline Push-ups", "variation": "Incline", "load": "bodyweight" },
+      { "name": "Extreme Incline Pushups", "into": "Incline Push-ups", "load": "bodyweight", "check": "Fold into Incline Push-ups, or keep the steep one apart?" },
+      { "name": "Decline Pushup", "variation": "Decline", "load": "bodyweight" },
+      { "name": "Plyo Push-ups", "variation": "Plyo", "load": "bodyweight" },
+      { "name": "TRX Pushup", "variation": "Suspension", "load": "bodyweight" }
+    ]},
+    { "family": "Chest Fly", "lifts": [
+      { "name": "Cable Fly", "variation": "Cable, mid" },
+      { "name": "Cable Cross", "into": "Cable Fly" },
+      { "name": "High to Low Cable Cross", "variation": "Cable, high to low" },
+      { "name": "Upper Cable Cross", "into": "High to Low Cable Cross", "check": "Upper = from the top pulleys down? Then it's the same as High to Low." },
+      { "name": "Low Cable Cross", "variation": "Cable, low to high" },
+      { "name": "Elevated Cable Cross", "into": "Low Cable Cross", "check": "Elevated = from the bottom pulleys up? Then it's the same as Low Cable Cross." },
+      { "name": "Single Arm Cable Fly", "variation": "Cable, one arm" },
+      { "name": "Single Arm Cable Cross", "into": "Single Arm Cable Fly" },
+      { "name": "Shoulder Cable Cross", "variation": "?", "check": "A chest fly at shoulder height, or a rear delt cross? (median 34 lb)" },
+      { "name": "Dumbbell Fly", "variation": "Dumbbell" },
+      { "name": "Pec Fly", "variation": "Machine" },
+      { "name": "Pec pull", "variation": "?", "check": "What is Pec pull? (median 60 lb)" }
+    ]},
+    { "family": "Dip", "lifts": [
+      { "name": "Dips", "variation": "Bars" },
+      { "name": "Weighted Dips", "into": "Dips", "load": "weighted", "check": "Were these weights the plate you added, or your body plus the plate? Median 200 suggests body plus plate." },
+      { "name": "Assisted Dips", "into": "Dips", "load": "assisted" },
+      { "name": "Seated Dip", "variation": "Machine, seated" },
+      { "name": "Dip Machine", "into": "Seated Dip", "check": "Same machine as Seated Dip? Medians are 145 vs 195." },
+      { "name": "Assisted", "into": "Dips", "load": "assisted", "check": "One set called just 'Assisted' at 150: dips or pull-ups?" }
+    ]},
+    { "family": "Shoulder Press", "lifts": [
+      { "name": "Overhead Press", "variation": "Barbell, standing" },
+      { "name": "Shoulder Press", "variation": "?", "check": "Three of you use plain 'Shoulder Press' (median 70). Barbell, dumbbell or machine? It may need splitting per person." },
+      { "name": "Front Shoulder Press", "into": "Overhead Press", "check": "Barbell in front of the head = Overhead Press?" },
+      { "name": "Dumbbell Shoulder Press", "variation": "Dumbbell" },
+      { "name": "Dumbbell Overhead Press", "into": "Dumbbell Shoulder Press" },
+      { "name": "Wide Dumbbell Shoulder Press", "into": "Dumbbell Shoulder Press" },
+      { "name": "Seated Dumbbell Shoulder Press", "into": "Dumbbell Shoulder Press", "check": "Seated vs standing dumbbell press: fold together (numbers are close), or keep seated apart?" },
+      { "name": "Seated Shoulder Press", "variation": "?", "check": "Seated with what? Median 80, like the dumbbell press." },
+      { "name": "Machine Shoulder Press", "variation": "Machine" },
+      { "name": "Arnold Press", "variation": "Arnold (dumbbell)" },
+      { "name": "Single Arm Dumbbell Shoulder Press", "variation": "Dumbbell, one arm" },
+      { "name": "Single Arm Dumbbell Overhead Press", "into": "Single Arm Dumbbell Shoulder Press" },
+      { "name": "Single Arm Shoulder Press", "into": "Single Arm Dumbbell Shoulder Press" },
+      { "name": "Shoulder", "variation": "?", "check": "Three sets called just 'Shoulder' at 80. Which lift?" }
+    ]},
+    { "family": "Landmine Press", "lifts": [
+      { "name": "Landmine Press", "variation": "Standard" }
+    ]},
+    { "family": "Lateral Raise", "lifts": [
+      { "name": "Lateral Raise", "variation": "Dumbbell" },
+      { "name": "Seated Lateral Raise", "into": "Lateral Raise" },
+      { "name": "Rainbow Lateral Raise", "into": "Lateral Raise", "check": "A path cue on the same dumbbell raise, or different enough to keep?" },
+      { "name": "The Smallest Lateral Raise", "into": "Lateral Raise", "check": "One set at 4 lb: a joke entry? Fold in, or delete." },
+      { "name": "Cable Lateral Raise", "variation": "Cable" },
+      { "name": "Seated Lateral Raise Machine", "variation": "Machine" },
+      { "name": "Butterfly Raise", "variation": "?", "check": "What is Butterfly Raise? (median 43, 24 sets)" },
+      { "name": "Seated Shoulder Raise", "variation": "?", "check": "Which raise is Seated Shoulder Raise? (median 80)" }
+    ]},
+    { "family": "Y Raise", "lifts": [
+      { "name": "Dumbbell UCV Raise", "variation": "Dumbbell" },
+      { "name": "Dumbbell UCV Low Raise", "variation": "Dumbbell, low", "check": "Median 100 on a low Y raise looks like a total of both hands. Per hand?" },
+      { "name": "Dumbbell L Raise", "variation": "L raise" },
+      { "name": "Ws", "variation": "W raise" }
+    ]},
+    { "family": "Front Raise", "lifts": [
+      { "name": "Front Raise", "variation": "Dumbbell" },
+      { "name": "Cable Shoulder Front Raise", "variation": "Cable" },
+      { "name": "Overhead Plate Raise", "variation": "Plate, to overhead" }
+    ]},
+    { "family": "Rear Delt Fly", "lifts": [
+      { "name": "Rear Delt Fly", "variation": "Dumbbell" },
+      { "name": "Reverse Fly", "into": "Rear Delt Fly", "check": "Reverse Fly median 65 vs Rear Delt Fly 50: dumbbells, or the machine?" },
+      { "name": "Rear Delt Raise", "into": "Rear Delt Fly", "check": "Rear Delt Raise median 80: dumbbells, or a machine?" },
+      { "name": "Rear Delta Fly Machine", "variation": "Machine" },
+      { "name": "Cable Rear Delt Fly", "variation": "Cable" },
+      { "name": "Cable Rear Delt Raise", "into": "Cable Rear Delt Fly" },
+      { "name": "Cable Shoulder Fly", "into": "Cable Rear Delt Fly" },
+      { "name": "Bend Over Cable Shoulder Fly", "into": "Cable Rear Delt Fly" }
+    ]},
+    { "family": "Face Pull", "lifts": [
+      { "name": "Face Pull", "variation": "Cable" },
+      { "name": "Face Pull into Overhead Hold", "variation": "Into overhead hold" }
+    ]},
+    { "family": "Pull-up", "lifts": [
+      { "name": "Pull-ups", "variation": "Overhand", "load": "bodyweight" },
+      { "name": "Assisted Pullups", "into": "Pull-ups", "load": "assisted" },
+      { "name": "Chin-ups", "variation": "Underhand", "load": "bodyweight" },
+      { "name": "Hammer Grip Pullup", "variation": "Neutral grip", "load": "bodyweight" },
+      { "name": "Scapula Pull-up", "variation": "Scapular" }
+    ]},
+    { "family": "Lat Pulldown", "lifts": [
+      { "name": "Lat Pulldown", "variation": "Overhand" },
+      { "name": "Overhand Lat Pulldown", "into": "Lat Pulldown" },
+      { "name": "Front Pulldown", "into": "Lat Pulldown" },
+      { "name": "Lat The", "into": "Lat Pulldown", "check": "Three sets called 'Lat The' at 115: a half-typed Lat Pulldown?" },
+      { "name": "Wide Grip Lat Pulldown", "variation": "Wide grip" },
+      { "name": "Close Grip Lat Pulldown", "variation": "Close grip" },
+      { "name": "Underhand Lat Pulldown", "variation": "Underhand" },
+      { "name": "Single Arm Cable Lat Pulldown", "variation": "One arm" },
+      { "name": "Single Arm Pulldown", "into": "Single Arm Cable Lat Pulldown" }
+    ]},
+    { "family": "Straight-Arm Pulldown", "lifts": [
+      { "name": "Straight-Arm Pulldown", "variation": "Cable" },
+      { "name": "Single Arm Cable Pull", "variation": "One arm", "check": "A one-arm straight-arm pulldown? (median 20)" }
+    ]},
+    { "family": "Row", "lifts": [
+      { "name": "Seated Cable Row", "variation": "Cable, seated" },
+      { "name": "Standing Cable Row", "variation": "Cable, standing" },
+      { "name": "Single Arm Cable Row", "variation": "Cable, one arm" },
+      { "name": "Machine Row", "variation": "Machine" },
+      { "name": "Sitting Mid Row", "into": "Machine Row", "check": "Same machine as Machine Row? (median 100 vs 180)" },
+      { "name": "Wide Grip Row", "variation": "Wide grip" },
+      { "name": "Wide grip mid row", "into": "Wide Grip Row" },
+      { "name": "Seated Wide Row", "into": "Wide Grip Row" },
+      { "name": "High Row", "variation": "High row" },
+      { "name": "Seated High Row", "into": "High Row" },
+      { "name": "Dumbbell High Row", "variation": "Dumbbell high row" },
+      { "name": "Single-Arm Dumbbell Row", "variation": "Dumbbell, one arm" },
+      { "name": "Three-Point Row", "into": "Single-Arm Dumbbell Row", "check": "Three-point = one hand on the bench? Then it's the same lift." },
+      { "name": "Chest Supported Row", "variation": "Chest supported" },
+      { "name": "Laying Row", "into": "Chest Supported Row" },
+      { "name": "Chest Supported Wide Row", "variation": "Chest supported, wide" },
+      { "name": "Landmine Row", "variation": "Landmine" },
+      { "name": "Inverted Row", "variation": "Bodyweight", "load": "bodyweight" },
+      { "name": "Row", "variation": "?", "check": "Plain 'Row' (median 120): which row?" },
+      { "name": "Rows", "variation": "?", "check": "Plain 'Rows' (median 50): which row?" }
+    ]},
+    { "family": "Shrug", "lifts": [
+      { "name": "Dumbbell Shrug", "variation": "Dumbbell" },
+      { "name": "Shrugs", "into": "Dumbbell Shrug", "check": "Plain Shrugs median 160, same as Dumbbell Shrug. Dumbbells?" },
+      { "name": "Kettlebell Shrug", "into": "Dumbbell Shrug" },
+      { "name": "Hex Bar Shrug", "variation": "Trap bar" },
+      { "name": "Cable Shrug", "variation": "Cable" },
+      { "name": "Incline Shrug", "variation": "Incline (chest down)" },
+      { "name": "Supported Shrug", "into": "Incline Shrug", "check": "Supported = chest on an incline bench?" },
+      { "name": "Scapular Raise", "variation": "?", "check": "Scapular Raise at 162: a shrug?" }
+    ]},
+    { "family": "Curl", "lifts": [
+      { "name": "Dumbbell Curl", "variation": "Dumbbell" },
+      { "name": "Bicep Curl", "into": "Dumbbell Curl", "check": "Your own Bicep Curl sets were already folded in. These 34 are a friend's: dumbbells too?" },
+      { "name": "One and a half rep Bicep Curl", "into": "Dumbbell Curl" },
+      { "name": "Seated Curl", "into": "Dumbbell Curl" },
+      { "name": "One Cosmic Crisp Curl", "into": "Dumbbell Curl", "check": "One set at 1 lb (an apple?). Delete instead?" },
+      { "name": "Incline Dumbbell Curl", "variation": "Incline dumbbell" },
+      { "name": "Concentration Curl", "variation": "Concentration" },
+      { "name": "Crossbody Curl", "variation": "Crossbody" },
+      { "name": "Goblet Curl", "variation": "Goblet" },
+      { "name": "Preacher Curl", "variation": "Preacher" },
+      { "name": "Barbell Curl", "variation": "Barbell" },
+      { "name": "EZ-Bar Curl", "variation": "EZ bar" },
+      { "name": "Drag Curl", "variation": "Drag" },
+      { "name": "Incline Drag Curl", "variation": "Incline drag" },
+      { "name": "Cable Curl", "variation": "Cable" },
+      { "name": "Cable High Curl", "variation": "Cable, high" },
+      { "name": "Bayesian Cable Curl", "variation": "Cable, Bayesian" },
+      { "name": "No Money Curls", "variation": "No money" },
+      { "name": "Hammer Curl", "variation": "Hammer" },
+      { "name": "Crossbody Hammer Curl", "into": "Hammer Curl", "check": "Crossbody hammer = the same as a hammer curl across the body? Or keep apart?" },
+      { "name": "Preacher Hammer Curl", "variation": "Hammer, preacher" },
+      { "name": "Cable Hammer Curl", "variation": "Hammer, cable (rope)" }
+    ]},
+    { "family": "Wrist Curl", "lifts": [
+      { "name": "Wrist Curl", "variation": "?", "check": "Plain Wrist Curl (median 60): barbell or dumbbell?" },
+      { "name": "Barbell Wrist Curl", "variation": "Barbell" },
+      { "name": "Dumbbell Wrist Curl", "variation": "Dumbbell" },
+      { "name": "Kettlebell Wrist Curls", "variation": "Kettlebell" }
+    ]},
+    { "family": "Wrist Extension", "lifts": [
+      { "name": "Kettlebell Wrist Extension", "variation": "Kettlebell" },
+      { "name": "Hanging Wrist Extensions", "variation": "Hanging" }
+    ]},
+    { "family": "Grip", "lifts": [
+      { "name": "Kettlebell Thumb Squeeze", "variation": "Thumb squeeze" },
+      { "name": "Hulk Hands", "variation": "Hulk hands" }
+    ]},
+    { "family": "Triceps Pushdown", "lifts": [
+      { "name": "Tricep Pushdown", "variation": "Cable" },
+      { "name": "Cable Tricep Extension", "into": "Tricep Pushdown", "check": "Cable Tricep Extension (median 110): a pushdown, or overhead?" },
+      { "name": "Single Arm Cable Pushdown", "variation": "Cable, one arm" },
+      { "name": "Tricep Pushdown Machine", "variation": "Machine" }
+    ]},
+    { "family": "Overhead Triceps Extension", "lifts": [
+      { "name": "Overhead Tricep Extension", "variation": "Dumbbell" },
+      { "name": "Dumbbell Tricep Overhead Extension", "into": "Overhead Tricep Extension" },
+      { "name": "Cable Overhead Tricep Extension", "variation": "Cable" },
+      { "name": "Behind the back Tricep Extension", "variation": "Behind the back" },
+      { "name": "Reverse Grip Tricep Extension Behind", "into": "Behind the back Tricep Extension", "check": "Same as behind the back, with the grip flipped?" },
+      { "name": "Reverse Grip Tricep Dorsal Extension", "into": "Behind the back Tricep Extension", "check": "Same as behind the back? (median 60, same as the others)" }
+    ]},
+    { "family": "Skull Crusher", "lifts": [
+      { "name": "Skull Crusher", "variation": "?", "check": "Plain Skull Crusher (median 40): EZ bar or dumbbell?" },
+      { "name": "Barbell Skull Crushers", "variation": "Barbell" },
+      { "name": "Dumbbell Skull Crusher", "variation": "Dumbbell" },
+      { "name": "Headbangers", "variation": "?", "check": "What are Headbangers? (median 40)" }
+    ]},
+    { "family": "Triceps Kickback", "lifts": [
+      { "name": "Dumbbell Kickback", "variation": "Dumbbell" }
+    ]},
+    { "family": "Squat", "lifts": [
+      { "name": "Barbell Squat", "variation": "Barbell, back" },
+      { "name": "Front Squat", "variation": "Barbell, front" },
+      { "name": "Goblet Squat", "variation": "Goblet" },
+      { "name": "Heel-Elevated Goblet Squat", "variation": "Goblet, heels up" },
+      { "name": "Dumbbell Shoulder Squat", "variation": "Dumbbells on shoulders" },
+      { "name": "Trap Bar Squat", "variation": "Trap bar" },
+      { "name": "Hex Bar Heel Elevated Squat", "into": "Trap Bar Squat", "check": "Heels up on the trap bar: fold in (like goblet), or keep apart?" },
+      { "name": "Hack Squat", "variation": "Hack machine" },
+      { "name": "Atg Hack Squat", "into": "Hack Squat" },
+      { "name": "Bodyweight Squat", "variation": "Bodyweight" },
+      { "name": "Deep Squats Walk", "variation": "?", "check": "One set of Deep Squats Walk at 120: a duck walk with weight?" }
+    ]},
+    { "family": "Split Squat", "lifts": [
+      { "name": "Bulgarian Split Squat", "variation": "Bulgarian (back foot up)" },
+      { "name": "Split Squat", "variation": "Floor" },
+      { "name": "Ipsilateral Split Squat", "variation": "Ipsilateral" }
+    ]},
+    { "family": "Lunge", "lifts": [
+      { "name": "Barbell Lunge", "variation": "Barbell" },
+      { "name": "Weighted Lunge", "variation": "Dumbbell", "check": "One set of Weighted Lunge at 80: dumbbells?" }
+    ]},
+    { "family": "Step-Up", "lifts": [
+      { "name": "Step-Up", "variation": "Box" },
+      { "name": "20 inch box Single leg step ups", "into": "Step-Up" }
+    ]},
+    { "family": "Leg Press", "lifts": [
+      { "name": "Leg Press", "variation": "Sled" },
+      { "name": "Seated leg press", "variation": "Seated machine" }
+    ]},
+    { "family": "Deadlift", "lifts": [
+      { "name": "Deadlift", "variation": "Barbell" },
+      { "name": "Trap Bar Deadlift", "variation": "Trap bar" },
+      { "name": "Heel Elevated Trap Bar Deadlift", "variation": "Trap bar, heels up" },
+      { "name": "Raised Elevated Heel Hex Deadlift", "into": "Heel Elevated Trap Bar Deadlift" }
+    ]},
+    { "family": "Romanian Deadlift", "lifts": [
+      { "name": "RDL", "variation": "Barbell" },
+      { "name": "Kettlebell RDL", "variation": "Kettlebell" }
+    ]},
+    { "family": "Hip Thrust", "lifts": [
+      { "name": "Barbell Hip Thrust", "variation": "Barbell, bench" },
+      { "name": "Glute Bridge", "variation": "Floor bridge" },
+      { "name": "Weighted Glute Bridge", "into": "Glute Bridge", "load": "weighted" }
+    ]},
+    { "family": "Leg Curl", "lifts": [
+      { "name": "Lying Leg Curl", "variation": "Lying" },
+      { "name": "Seated Leg Curl", "variation": "Seated" },
+      { "name": "Standing Leg Curl", "variation": "Standing (one leg)" },
+      { "name": "Leg Curl Machine", "variation": "?", "check": "Leg Curl Machine (median 80): lying or seated?" },
+      { "name": "Leg Curls", "into": "Leg Curl Machine" }
+    ]},
+    { "family": "Leg Extension", "lifts": [
+      { "name": "Leg Extension", "variation": "Machine" }
+    ]},
+    { "family": "Calf Raise", "lifts": [
+      { "name": "Leg Press Calf Raise", "variation": "On the leg press" },
+      { "name": "Calf Raise", "into": "Leg Press Calf Raise", "check": "Plain Calf Raise median 586 matches the leg press. All on the leg press, or two machines (some sets are 160 to 225)?" },
+      { "name": "Calf Raise Machine", "variation": "Standing machine", "check": "Median 496: standing calf machine?" },
+      { "name": "Standing Calf Raise", "variation": "Standing, free weight" },
+      { "name": "Toes Pointed In Calf Raise", "into": "Standing Calf Raise" },
+      { "name": "Toes Pointed Out Calf Raise", "into": "Standing Calf Raise" },
+      { "name": "Dumbbell Calf Raise", "into": "Standing Calf Raise" },
+      { "name": "Incline Calf Raise", "variation": "Incline" },
+      { "name": "Seated Calf Raise", "variation": "Seated" }
+    ]},
+    { "family": "Tibialis Raise", "lifts": [
+      { "name": "Weighted Tibialis Raises", "variation": "Weighted" }
+    ]},
+    { "family": "Hip Abduction", "lifts": [
+      { "name": "Hip Abduction Machine", "variation": "Machine" },
+      { "name": "Standing Cable Hip Abduction", "variation": "Cable" },
+      { "name": "Laying leg side raise", "variation": "Lying" },
+      { "name": "Banded Side Step", "variation": "Banded walk" },
+      { "name": "Hip Huggers", "variation": "?", "check": "What are Hip Huggers? (median 85)" }
+    ]},
+    { "family": "Hip Adduction", "lifts": [
+      { "name": "Hip Adduction Machine", "variation": "Machine", "check": "Medians split 36 to 50 and 175 to 200: two machines? Which is whose?" },
+      { "name": "Laying Hip Adduction", "variation": "Lying" }
+    ]},
+    { "family": "Hip Hinge", "lifts": [
+      { "name": "Back Extension", "variation": "Bench" },
+      { "name": "Cable Pull Through", "variation": "Cable pull-through" },
+      { "name": "Kettlebell Swing", "variation": "Kettlebell swing" }
+    ]},
+    { "family": "Core Rotation", "lifts": [
+      { "name": "Woodchopper", "variation": "Cable woodchop" },
+      { "name": "Cable Trunk Rotation", "variation": "Cable rotation" },
+      { "name": "Plate Halos", "variation": "Plate halo" },
+      { "name": "Around The Worlds", "variation": "Around the world" }
+    ]},
+    { "family": "Core", "lifts": [
+      { "name": "Weighted Leg Raise", "variation": "Leg raise" },
+      { "name": "Sit Ups", "variation": "Sit-up" },
+      { "name": "Dumbbell Side Bend", "variation": "Side bend" },
+      { "name": "Overhead Plate March", "variation": "Plate march" }
+    ]},
+    { "family": "Rotator Cuff", "lifts": [
+      { "name": "Cable External Rotation", "variation": "External, cable" },
+      { "name": "Cable Internal Rotations", "variation": "Internal, cable" },
+      { "name": "Rotator Cuff raise", "into": "Cable External Rotation", "check": "One set at 3 lb: dumbbell external rotation?" }
+    ]},
+    { "family": "Hang", "lifts": [
+      { "name": "Dead Hang", "variation": "Two hands" }
+    ]},
+    { "family": "Upright Pull", "lifts": [
+      { "name": "Dumbbell High Pull", "variation": "Dumbbell" }
+    ]},
+    { "family": "Unsorted", "lifts": [
+      { "name": "Cable Bow Draw", "variation": "?", "check": "Cable Bow Draw (120): a one-arm row?" },
+      { "name": "Saber Pulls", "variation": "?", "check": "What are Saber Pulls? (12 sets, median 40)" },
+      { "name": "Lip Busters", "variation": "?", "check": "What are Lip Busters? (6 sets, median 42)" },
+      { "name": "Bands", "variation": "?", "check": "Three sets called 'Bands' at 80: which lift?" }
+    ]}
+  ]
+}
