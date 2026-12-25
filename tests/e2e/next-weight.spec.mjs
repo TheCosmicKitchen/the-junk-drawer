@@ -4,7 +4,11 @@ import { test, expect } from '@playwright/test';
 import { fakeServer, openApp, ME } from './fake-server.mjs';
 
 test.setTimeout(45000);
-const ago = n => { const d = new Date(); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA'); };
+// Days back from the page's today, which can differ from this machine's (timezoneId in playwright.config.mjs).
+const ago = n => {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  return new Date(Date.parse(today) - n * 864e5).toISOString().slice(0, 10);
+};
 
 test('✓ on a bodyweight lift counts your bodyweight, like the logger does', async ({ page }) => {
   await page.goto('/lift/?demo#routines');
