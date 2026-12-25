@@ -1,13 +1,16 @@
 // The real store: Supabase, with row level security doing the guarding. Same methods as DemoStore
 // (demo.js). Errors come back as messages a person can act on.
 import { localDate, addDays } from '../core/logic.js';
+import { SUPABASE_URL } from '../config.js';
 
 const SET_COLS = 'id,exercise_id,performed_on,logged_at,date_only,weight,reps,duration_s,distance_m,rpe,unit,count_bodyweight,bodyweight,is_warmup,notes,import_batch_id,deleted_at';
 const EX_COLS = 'id,name,supports_bodyweight,kind,log_type,muscles,muscles_also,equipment,deleted_at';
 const CARDIO = 'id,exercise_id,performed_on,minutes,distance,distance_unit,created_at';
 
-// Turn Supabase/Postgres errors into something a person can act on.
-function friendly(error) {
+// Turn Supabase/Postgres errors into something a person can act on. The database's code and the
+// answer's status stay on it: the outbox decides by them whether to try again.
+const friendly = (error, status) => Object.assign(worded(error), { code: error && error.code, status: status || (error && error.status) || 0 });
+function worded(error) {
   const msg = (error && (error.message || error.error_description)) || String(error);
   if (/row-level security|permission denied/i.test(msg)) return new Error('That isn’t allowed for your account.');
   if (/Invalid login credentials/i.test(msg)) return new Error('That email and password don’t match.');
@@ -15,13 +18,17 @@ function friendly(error) {
   if (/JWT expired/i.test(msg)) return new Error('Your session expired. Sign in again.');
   return new Error(msg);
 }
-function must({ data, error }) { if (error) throw friendly(error); return data; }
+function must({ data, error, status }) { if (error) throw friendly(error, status); return data; }
 
 export class SupaStore {
   constructor(sb) { this.sb = sb; this.demo = false; }
 
   // ----- auth -----
   async session() { return must(await this.sb.auth.getSession()).session; }
+  // Who is signed in on this phone, without asking the server (an old sign-in can't be renewed with no signal).
+  knownUser() {
+    try { return JSON.parse(localStorage.getItem('sb-' + new URL(SUPABASE_URL).hostname.split('.')[0] + '-auth-token')).user.id || null; } catch (e) { return null; }
+  }
   // Problems noted on this phone (core/errlog.js): what broke and where, never your data.
   async reportErrors(items) {
     must(await this.sb.from('lift_client_errors').insert(items.slice(0, 20).map(x => ({

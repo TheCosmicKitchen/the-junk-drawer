@@ -191,7 +191,7 @@ function toast(msg, action) {
   if (action) t.querySelector('button').onclick = () => { hide(); action.run(); };
   t.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(hide, action ? 6000 : 3000);
+  toastTimer = setTimeout(hide, action ? action.ms || 6000 : 3000);
 }
 const fail = e => toast(e && e.message ? e.message : 'Something went wrong.');
 
@@ -230,7 +230,14 @@ function gateForm(g, onSubmit) {
     catch (x) { err.textContent = x.message || 'That didn’t work.'; btn.disabled = false; }
   });
   const signOut = g.querySelector('[data-signout]');
-  if (signOut) signOut.onclick = async () => { await store.signOut(); showSignIn(); };
+  if (signOut) signOut.onclick = signOutHere;
+}
+// Sign out. Sets that haven't reached the database stay on this phone for when you sign in again.
+async function signOutHere() { showSignedOut(await store.signOut()); }
+function showSignedOut(kept, problem) {
+  S.recent = [];
+  showSignIn(problem);
+  if (kept) toast((kept === 1 ? '1 set or change is' : kept + ' sets and changes are') + ' still on this phone. Sign in here again to save ' + (kept === 1 ? 'it.' : 'them.'));
 }
 function showSignIn(problem) {
   const g = gate(
@@ -266,15 +273,14 @@ async function showEnroll() {
 function showNotMember() {
   const g = gate('<form><p>You’re signed in, but this account isn’t on the crew list yet. Ask the admin to add you.</p>' +
     '<p class="warn"></p><button class="btn block" type="submit" data-signout>Sign out</button></form>');
-  g.querySelector('form').onsubmit = async e => { e.preventDefault(); await store.signOut(); showSignIn(); };
+  g.querySelector('form').onsubmit = e => { e.preventDefault(); signOutHere(); };
 }
 
 // Opening the app: if this phone has a snapshot of what you last saw, the app draws from it at once,
 // then checks your account and fetches fresh data in the background and redraws. With no signal it
 // just keeps showing the snapshot (new sets wait in the outbox). No snapshot: the usual loading screen.
 async function afterSignIn() {
-  const session = await store.session().catch(() => null);
-  const snap = readSnap((session && session.user && session.user.id) || (store.demo ? await store.userId() : null));
+  const snap = readSnap(store.knownUser()), left = LEFT;
   if (snap) {
     me = snap.me;
     applyData(snap.data);
@@ -285,22 +291,25 @@ async function afterSignIn() {
     showApp();
   } else gate('<p class="muted" style="margin-top:30px">Loading your log…</p>');
   try {
+    if (!(await store.session())) return left === LEFT && showSignedOut(leave(), 'Your sign-in ran out. Sign in again to carry on.');
     const aal = await store.aal();
     if (aal.nextLevel === 'aal2' && aal.currentLevel !== 'aal2') {
       const f = (await store.totpFactors())[0];
       if (f) return showCode(f);
     }
     const who = await store.me();
+    if (left !== LEFT) return;
     if (!who) { clearSnap(); return showNotMember(); }
     me = who;
     if (me.mfa_required && !me.mfa_ok) { clearSnap(); return showEnroll(); }
-    applyData(await fetchAll()); S.fresh = true;
+    await refreshData();
     checkStamps(); rolloverCore();
-    if (snap) { replay(); S.winsAt = 0; S.recordsAt = 0; render(); }
+    if (snap) { S.winsAt = 0; S.recordsAt = 0; render(); }
     else { restoreOutbox(); showApp(); }
     writeSnap();
     syncFeatures();
   } catch (x) {
+    if (left !== LEFT) return;   // signed out while it was loading
     if (!snap) throw x;   // nothing to show: the start screen explains
     toast('No signal. Showing what you had; new sets are kept until you’re back.');
   }
@@ -322,7 +331,7 @@ document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); writeSnap(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < 15 * 60000 || refreshing || store.demo) return;
   refreshing = true;
-  try { applyData(await fetchAll()); S.fresh = true; replay(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); syncFeatures(); } catch (x) { /* keep what's on screen */ }
+  try { await refreshData(); S.winsAt = 0; S.recordsAt = 0; render(); refreshLoggerList(); writeSnap(); syncFeatures(); } catch (x) { /* keep what's on screen */ }
   refreshing = false;
 });
 window.addEventListener('pagehide', () => { if (store && S.myId) writeSnap(); });
@@ -342,6 +351,26 @@ async function setFeatures(f) {
   try { await store.saveFeatures(prefs.features); delete prefs.featuresDirty; savePrefs(); } catch (e) { /* sent next time the app loads */ }
 }
 
+// Fresh data from the database, with your latest on top: what's still in the outbox, and what was saved
+// while this was loading (the answer can be from just before it).
+const SAVED_SINCE = new Set();   // for each refresh under way, the changes saved since it began
+let LEFT = 0;   // goes up when you sign out, so a refresh still loading then is thrown away
+async function refreshData() {
+  const left = LEFT, since = [];
+  SAVED_SINCE.add(since);
+  let data;
+  try { data = await fetchAll(); } finally { SAVED_SINCE.delete(since); }
+  if (left !== LEFT) throw new Error('Signed out.');
+  applyData(data); S.fresh = true;
+  const days = new Set();
+  for (const { id, rows } of since) {
+    const was = S.recent.find(s => s.id === id);
+    if (was) { days.add(was.performed_on); syncCaches(was, true); }
+    for (const r of rows) { const old = S.recent.find(s => s.id === r.id); if (old) days.add(old.performed_on); days.add(r.performed_on); syncCaches(r, false); raiseBest(r); }
+  }
+  for (const d of days) if (d >= L.addDays(today(), -RECENT_DAYS)) recountDay(d);
+  replay();
+}
 function fetchAll() {
   return Promise.all([
     store.catalog(), store.setsSince(L.addDays(today(), -RECENT_DAYS)), store.days(), store.bests(),
@@ -965,6 +994,14 @@ function bumpDay(s, sign) {
   d.exercises = new Set(pool.filter(x => !x.deleted_at && x.is_warmup !== true).map(x => x.exercise_id)).size;
   if (d.sets <= 0) S.days = S.days.filter(x => x !== d);
 }
+// A recent day's totals, from its sets.
+function recountDay(day) {
+  const sets = S.recent.filter(s => s.performed_on === day && s.is_warmup !== true);
+  const d = { performed_on: day, sets: sets.length, exercises: new Set(sets.map(s => s.exercise_id)).size, volume_lb: 0, volume_kg: 0 };
+  for (const s of sets) d['volume_' + s.unit] += L.setVolume(s);
+  WEEKLY.days = null;
+  S.days = S.days.filter(x => x.performed_on !== day).concat(sets.length ? d : []).sort((a, b) => b.performed_on.localeCompare(a.performed_on));
+}
 function syncCaches(saved, gone) {
   if (S.hist) S.hist.delete(saved.exercise_id);
   S.recent = S.recent.filter(s => s.id !== saved.id);
@@ -1004,17 +1041,27 @@ function syncCaches(saved, gone) {
 // here is what each change looks like on screen.
 const Q = createOutbox({
   storage: localStorage,
-  key: () => 'lift.outbox' + (store && store.demo ? '.demo' : ''),
+  key: () => 'lift.outbox.' + (store && store.demo ? 'demo' : S.myId),   // each person's own, so signing in as someone else leaves it be
+  oldKey: () => (store && !store.demo ? 'lift.outbox' : null),
   user: () => S.myId,
-  ready: () => !!store,
-  send: e => (e.kind === 'add' ? store.addSets(e.rows) : e.kind === 'edit' ? store.updateSet(e.id, e.patch)
-    : e.kind === 'del' ? store.deleteSet(e.id) : store.restoreSet(e.id)),
+  ready: () => !!store && !!S.myId,
+  send: async e => {
+    const off = navigator.onLine === false;
+    try {
+      return await (e.kind === 'add' ? store.addSets(e.rows) : e.kind === 'edit' ? store.updateSet(e.id, e.patch)
+        : e.kind === 'del' ? store.deleteSet(e.id) : store.restoreSet(e.id));
+    } catch (x) { if (off && x && !x.status) x.notSent = true; throw x; }
+  },
+  makeRoom: () => clearSnap(),   // the copy of what you last saw can be fetched again
+  onFull: () => toast('This phone is out of storage. Keep the app open until your sets have saved.'),
   recover: e => store.setsByIds(e.rows.map(r => r.id)),
   onLanded: (e, res) => landed(e, res),
   onRefused: (e, err) => refused(e, err),
-  onStall: (stall, was) => {
-    if (stall && stall !== was) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.' : 'No signal. Your changes are kept on this phone and will save when you’re back.');
-    if (!stall && was) toast('Back online. Everything’s saved.');
+  onStall: (stall, was, clean) => {
+    if (stall && stall !== was && !Q.full) toast(stall === 'auth' ? 'Your sign-in needs refreshing. Changes are kept on this phone until it does.'
+      : stall === 'busy' ? 'The server is having trouble. Your changes are kept on this phone and will save when it’s back.'
+      : 'No signal. Your changes are kept on this phone and will save when you’re back.');
+    if (!stall && was && clean) toast(was === 'net' ? 'Back online. Everything’s saved.' : 'Everything’s saved.');
     syncWaiting();
   },
   onChange: () => { syncWaiting(); shareState(); },
@@ -1037,7 +1084,9 @@ function hide(cur) { cur._sync = 'gone'; syncCaches(cur, true); bumpDay(cur, -1)
 const waiting = () => Q.waiting();
 function syncText(n) {
   const what = n + (Q.onlyAdds() ? ' set' : ' change') + (n === 1 ? '' : 's');
-  return '☁️ ' + what + ' waiting to save' + (Q.stall === 'net' ? '. No signal; they’ll go as soon as you’re back.'
+  return '☁️ ' + what + ' waiting to save' + (Q.full ? '. This phone is out of storage, so keep the app open until they have.'
+    : Q.stall === 'net' ? '. No signal; they’ll go as soon as you’re back.'
+    : Q.stall === 'busy' ? '. The server is having trouble; they’ll go as soon as it’s back.'
     : Q.stall === 'auth' ? '. Your sign-in needs refreshing; if it doesn’t sort itself out, sign out and back in. Nothing is lost.' : '…');
 }
 const syncLine = () => { const n = waiting(); return '<p class="sync-line"' + (n ? '' : ' hidden') + '>' + esc(syncText(n)) + '</p>'; };
@@ -1045,9 +1094,22 @@ function syncWaiting() {
   const n = waiting();
   document.querySelectorAll('.sync-line').forEach(el => { el.hidden = !n; el.textContent = syncText(n); });
 }
+// Forget who was signed in, on this page and in the snapshot. The outbox stays on the phone, in their name.
+function leave() {
+  const kept = Q.waiting();
+  LEFT++; Q.forget(); clearSnap();
+  S.myId = null; S.fresh = false; S.lastOld.clear(); S.lastAll = false; S.standings = {}; S.seasonAt = {}; lastAsked.clear();
+  return kept;
+}
 function queueStore(st) {
   const signOut = st.signOut.bind(st);
-  st.signOut = async () => { clearSnap(); S.lastOld.clear(); S.lastAll = false; S.standings = {}; S.seasonAt = {}; lastAsked.clear(); return signOut(); };
+  st.signOut = async () => {   // returns how many changes are left on the phone
+    if (st.demo) { clearSnap(); return signOut(); }
+    if (Q.box.length) await Promise.race([Q.flush(), new Promise(r => setTimeout(r, 4000))]);   // one last try
+    const kept = leave();
+    await signOut();
+    return kept;
+  };
   if (!st.addSets) st.addSets = async rows => { const out = []; for (const r of rows) out.push(await st.addSet(r)); return out; };
   return st;
 }
@@ -1083,6 +1145,7 @@ function editSet(old, patch) {
   Q.commit();
 }
 function landed(e, res) {
+  for (const since of SAVED_SINCE) since.push({ id: e.id, rows: e.kind === 'add' ? (res || []).slice() : e.kind === 'del' || !res ? [] : [res] });
   if (e.kind === 'add') {
     for (const real of res || []) {
       const cur = findSet(real.id);
@@ -1115,7 +1178,7 @@ function refused(e, err) {
     for (const r of e.rows) { const cur = findSet(r.id); if (cur) hide(cur); }
     refreshBests(); render(); refreshLoggerList();
     const n = e.rows.length;
-    return toast('Couldn’t save ' + (n > 1 ? n + ' sets' : 'that set') + ': ' + why, { label: 'Try again', run: () => { logRows(e.rows.map(r => ({ ...r, id: newId() })), true); render(); refreshLoggerList(); } });
+    return toast('Couldn’t save ' + (n > 1 ? n + ' sets' : 'that set') + ': ' + why, { label: 'Try again', ms: 60000, run: () => { logRows(e.rows.map(r => ({ ...r, id: newId() })), true); render(); refreshLoggerList(); } });
   }
   const cur = findSet(e.id), live = cur && cur._sync !== 'gone';
   if (e.kind === 'edit' && live) show({ ...plain(cur), ...e.before }, cur);
@@ -3931,7 +3994,7 @@ view.addEventListener('click', async e => {
     savePrefs();
     b.setAttribute('aria-pressed', widgetOn(w.id));
   }
-  if (b.id === 'signOutBtn') { await store.signOut(); if (!store.demo) { S.recent = []; showSignIn(); } }
+  if (b.id === 'signOutBtn') { if (store.demo) await store.signOut(); else await signOutHere(); }
 });
 
 // ===========================================================================
@@ -3954,7 +4017,7 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location
   try {
     store = queueStore(await connect(DEMO));
     if (store.link && store.link.error) return showSignIn('That email link didn’t work (' + store.link.error + '). Links expire after a while; ask for a new one, or sign in with your password.');
-    if (!(await store.session())) return showSignIn();
+    if (!store.knownUser()) return showSignIn();
     await afterSignIn();
   } catch (e) {
     console.error(e);
@@ -6055,7 +6118,7 @@ async function doMerge(from, to, btn) {
   try {
     const n = await store.moveSets(from, to);
     S.dayCache.clear(); S.lastOld.delete(from); S.lastOld.delete(to); if (S.hist) S.hist.clear(); LIBSTATS = null;
-    applyData(await fetchAll()); S.fresh = true; replay(); render(); writeSnap();
+    await refreshData(); render(); writeSnap();
     toast('Moved ' + n + ' set' + (n === 1 ? '' : 's') + ' to ' + exName(to));
     openExInfo(to);
   } catch (x) { fail(x); btn.disabled = false; }

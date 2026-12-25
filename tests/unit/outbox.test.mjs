@@ -72,7 +72,7 @@ test('a sign-in problem waits like no signal, as its own kind of stall', async (
 
 test('editing a set still waiting rewrites it; no separate edit is sent', async () => {
   const t = rig();
-  t.setPlan(() => new Error('Failed to fetch'));
+  t.setPlan(() => Object.assign(new Error('Failed to fetch'), { notSent: true }));
   t.ob.add([row('a')]);
   await t.ob.commit();
   t.ob.edit('a', { weight: 110 }, row('a'));
@@ -200,4 +200,124 @@ test('waiting counts sets for new ones and changes for the rest', () => {
   assert.equal(t.ob.waiting(), 2); assert.equal(t.ob.onlyAdds(), true);
   t.ob.edit('s', { reps: 1 }, row('s'));
   assert.equal(t.ob.waiting(), 3); assert.equal(t.ob.onlyAdds(), false);
+});
+
+// ----- nothing is lost -----
+const answer = (status, message, code) => Object.assign(new Error(message), { status, code });
+
+test('only a clear no from the database drops a change; anything else is kept and tried again', async () => {
+  const keep = [answer(503, 'Service Unavailable'), answer(502, '<html>Bad gateway</html>'), answer(429, 'Rate limit'), answer(504, 'Timed out acquiring connection from connection pool.', 'PGRST003'),
+    answer(500, 'canceling statement due to statement timeout', '57014'), answer(400, 'Too many changes in a minute. Wait a moment and try again.', 'P0001'),
+    answer(400, 'column "rpe" does not exist', '42703'), answer(403, '<html>Blocked</html>'), answer(0, 'Unexpected token < in JSON'), new Error('who knows'), undefined];
+  for (const err of keep) {
+    const t = rig();
+    t.setPlan(() => { throw err; });
+    t.ob.add([row('a')]);
+    await t.ob.commit(); t.ob.stop();
+    assert.equal(t.ob.box.length, 1, 'kept: ' + (err && err.message)); assert.equal(t.refused.length, 0); assert.ok(t.ob.stall);
+    t.setPlan(() => undefined);
+    await t.ob.flush();
+    assert.equal(t.landed.length, 1); assert.equal(t.ob.box.length, 0);
+  }
+  for (const err of [answer(400, 'violates check constraint', '23514'), answer(400, 'invalid input syntax', '22P02'), answer(403, 'That isn’t allowed for your account.', '42501'), answer(406, 'no rows', 'PGRST116')]) {
+    const t = rig();
+    t.setPlan(() => err);
+    t.ob.add([row('a')]);
+    await t.ob.commit();
+    assert.equal(t.refused.length, 1, err.message); assert.equal(t.ob.box.length, 0);
+  }
+});
+
+test('sent as a stranger because the sign-in ran out: kept until you sign in', async () => {
+  const t = rig();
+  t.setPlan(() => answer(401, 'That isn’t allowed for your account.', '42501'));
+  t.ob.add([row('a')]);
+  await t.ob.commit(); t.ob.stop();
+  assert.equal(t.ob.stall, 'auth'); assert.equal(t.ob.box.length, 1); assert.equal(t.refused.length, 0);
+});
+
+test('saved, but the answer never came: a later edit or delete still counts, even after a reload', async () => {
+  for (const reload of [false, true]) {
+    const t = rig();
+    t.setPlan(() => new Error('Failed to fetch'));
+    t.ob.add([row('a')]); t.ob.add([row('b')]);
+    await t.ob.commit(); t.ob.stop();
+    let u = t;
+    if (reload) { u = rig({ storage: t.storage }); u.ob.load(); }
+    u.sent.length = 0;
+    u.ob.edit('a', { weight: 110 }, row('a'));
+    assert.equal(u.ob.drop('a', row('a', { weight: 110 })), true, 'it may be in the database, so the delete has to be sent');
+    u.setPlan(e => (e.kind === 'add' && e.rows[0].id === 'a' ? new Error('duplicate key value') : undefined));
+    await u.ob.commit();
+    assert.deepEqual(u.sent, ['add:a', 'add:b', 'edit:a', 'del:a']);
+    assert.equal(u.ob.box.length, 0);
+  }
+});
+
+test('signing out keeps what is waiting for that person, whoever signs in next', async () => {
+  const storage = memory();
+  let who = 'me';
+  const sent = [], make = () => createOutbox({ storage, key: () => 'lift.outbox.' + who, oldKey: () => 'lift.outbox', user: () => who, ready: () => !!who, retryMs: 60000,
+    send: async e => { sent.push(who + ':' + e.rows[0].id); if (who === 'me' && sent.length === 1) throw new Error('Failed to fetch'); return e.rows; } });
+  const ob = make();
+  ob.add([row('a')]); await ob.commit();
+  ob.forget(); who = null;
+  await ob.flush();
+  assert.deepEqual(sent, ['me:a'], 'nothing goes out while nobody is signed in');
+  who = 'friend'; ob.load(); ob.add([row('f')]); await ob.commit();
+  who = 'me'; assert.deepEqual(ob.load().map(e => e.rows[0].id), ['a']);
+  await ob.flush();
+  assert.deepEqual(sent, ['me:a', 'friend:f', 'me:a']);
+});
+
+test('signed out and in again while one was on its way: it goes again, and nothing else is taken for it', async () => {
+  const t = rig(), release = t.hold();
+  t.ob.add([row('a')]); t.ob.add([row('b')]);
+  const going = t.ob.commit();
+  await tick();
+  t.ob.forget(); t.ob.load();
+  release(); await going;
+  assert.deepEqual(t.sent, ['add:a', 'add:a', 'add:b']);
+  assert.equal(t.ob.box.length, 0);
+});
+
+test('two tabs with no signal: both keep their sets, and each clears only what it saved', async () => {
+  const storage = memory(), a = rig({ storage }), b = rig({ storage });
+  for (const t of [a, b]) { t.ob.load(); t.setPlan(() => new Error('Failed to fetch')); }
+  a.ob.add([row('a')]); await a.ob.commit(); a.ob.stop();
+  b.ob.add([row('b')]); await b.ob.commit(); b.ob.stop();
+  const kept = () => rig({ storage }).ob.load().map(e => e.rows[0].id).sort();
+  assert.deepEqual(kept(), ['a', 'b']);
+  a.setPlan(() => undefined); await a.ob.flush();
+  assert.deepEqual(kept(), ['b']);
+});
+
+test('sets waiting from before the outbox was per person are moved over, once, and only their own', () => {
+  const storage = memory(), make = who => createOutbox({ storage, key: () => 'lift.outbox.' + who, oldKey: () => 'lift.outbox', user: () => who, send: async () => [] });
+  storage.setItem('lift.outbox', JSON.stringify({ v: 2, user: 'me', box: [{ kind: 'add', rows: [row('old')] }] }));
+  storage.removeItem = k => storage.m.delete(k);
+  assert.equal(make('friend').load().length, 0);
+  assert.equal(make('me').load().length, 1);
+  assert.equal(storage.getItem('lift.outbox'), null);
+  assert.equal(make('me').load().length, 1);
+});
+
+test('no room on the phone: something else makes way, and if that is not enough it says so', () => {
+  const storage = memory(), set = storage.setItem; let room = false, full = 0;
+  storage.setItem = (k, v) => { if (!room) throw new Error('QuotaExceededError'); set(k, v); };
+  const make = makeRoom => createOutbox({ storage, key: () => 'k', user: () => 'me', send: async () => [], makeRoom, onFull: () => { full++; } });
+  const a = make(() => {});
+  a.add([row('a')]); assert.equal(a.save(), false); a.save();
+  assert.equal(a.full, true); assert.equal(full, 1, 'said once');
+  const b = make(() => { room = true; });
+  b.add([row('b')]); assert.equal(b.save(), true); assert.equal(b.full, false); assert.equal(full, 1);
+});
+
+test('a mistake on the screen side never stops the sending', async () => {
+  const sent = [], said = console.error; console.error = () => {};
+  const ob = createOutbox({ storage: memory(), key: () => 'k', user: () => 'me', send: async e => { sent.push(e.rows[0].id); return e.rows; }, onLanded: () => { throw new Error('drawing went wrong'); } });
+  ob.add([row('a')]); ob.add([row('b')]);
+  await ob.commit();
+  console.error = said;
+  assert.deepEqual(sent, ['a', 'b']); assert.equal(ob.busy, false);
 });

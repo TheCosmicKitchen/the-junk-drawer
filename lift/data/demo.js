@@ -171,6 +171,7 @@ export class DemoStore {
 
   // ----- people: you, and a pretend friend who shares a routine -----
   async userId() { return 'me'; }
+  knownUser() { return 'me'; }
   async memberNames() { return [{ user_id: 'me', display_name: 'Demo lifter', avatar: this.avatar || null }, { user_id: 'alex', display_name: 'Alex', avatar: 'bear' }]; }
   async setAvatar(key) { this.avatar = key || null; }
 

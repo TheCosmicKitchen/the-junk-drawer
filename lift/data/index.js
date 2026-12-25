@@ -18,7 +18,7 @@ export async function connect(demo) {
       const add = st.addSets.bind(st);
       st.addSets = async rows => {
         await new Promise(r => setTimeout(r, 1500));
-        if (q.has('offline') && !window.__demoOnline) throw new Error('Can’t reach the server. Check your connection.');
+        if (q.has('offline') && !window.__demoOnline) throw Object.assign(new Error('Can’t reach the server. Check your connection.'), { notSent: true });
         if (q.has('fail')) throw new Error('That isn’t allowed for your account (pretend).');
         return add(rows);
       };
@@ -27,7 +27,7 @@ export async function connect(demo) {
       const later = f => async (...a) => { await new Promise(r => setTimeout(r, 1500)); return f(...a); };
       const upd = st.updateSet.bind(st);
       st.updateSet = later(async (...a) => {
-        if (q.has('offline') && !window.__demoOnline) throw new Error('Can’t reach the server. Check your connection.');
+        if (q.has('offline') && !window.__demoOnline) throw Object.assign(new Error('Can’t reach the server. Check your connection.'), { notSent: true });
         if (q.has('fail')) throw new Error('That isn’t allowed for your account (pretend).');
         return upd(...a);
       });
