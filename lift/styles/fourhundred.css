@@ -1,0 +1,87 @@
+/* The 400 (challenges/fourhundred.js): its cards on Today and Seasons, and its pages. In the theme's own
+   colours; built to be read from the floor and tapped with sweaty hands. */
+.num { font-variant-numeric: tabular-nums; }
+.four-card { padding: 0; }
+.four-line { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.four-line > span:first-child { flex: 1; min-width: 0; }
+.four-line b { display: block; font-size: 16px; }
+.four-line small { color: var(--muted); }
+.four-live { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-color: var(--accent); }
+.four-live p { margin: 2px 0 0; }
+.four-live .btn { flex: none; }
+.four-join p.muted { margin: 6px 0 10px; }
+
+.sheet.page .sheet-head .four-back { order: -1; flex: none; font-size: 20px; }
+#sheetInner .sheet-body:is(.four-home, .four-run, .four-result) { padding-bottom: 16px; }
+.four-foot { padding: 10px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
+.four-how { font-size: 20px; line-height: 1.35; margin: 8px 0; }
+.four-need p { margin: 0 0 12px; }
+.four-need p:last-child { margin: 0; }
+.four-leave { text-align: center; margin: 14px 0 0; }
+.four-leave .linkbtn { padding: 10px; color: var(--muted); }
+.four-best { background: var(--gold-soft); color: var(--ink); border-color: var(--gold); }
+
+.four-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; padding: 6px 0 2px; }
+.four-stats b { display: block; font: 800 34px/1.1 var(--display); }
+.four-stats small { color: var(--muted); }
+.four-grid { display: grid; gap: 14px; }
+.four-grid figure { margin: 0; min-width: 0; }
+.four-grid figcaption { font-size: 14px; font-weight: 700; }
+.four-list { list-style: none; margin: 0; padding: 0; }
+.four-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; }
+.four-list button > span:first-child { flex: 1; }
+
+/* The clock. */
+#sheetInner .four-run { display: flex; flex-direction: column; }
+.four-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 10px; }
+.four-clock { font: 800 56px/1 var(--display); }
+.four-top > span { text-align: right; font-size: 16px; }
+.four-top > span > b { font-size: 24px; }
+.four-top small { display: block; color: var(--muted); }
+.four-moves { display: grid; gap: 8px; flex: 1; grid-auto-rows: minmax(60px, 96px); }
+.four-move { position: relative; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); font: inherit; text-align: left; touch-action: manipulation; }
+.four-move > span:first-child { min-width: 0; }
+.four-move b { display: block; font-size: 16px; }
+.four-move small { display: block; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.four-move .four-left { font: 800 34px/1 var(--display); flex: none; }
+.four-move::before, .four-move::after { content: ""; position: absolute; left: 0; bottom: 0; height: 5px; width: 100%; background: var(--chip); }
+.four-move::after { width: var(--p); background: var(--accent); transition: width .25s; }
+.four-move[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.four-move.done { opacity: 1; }
+.four-move.done .four-left { color: var(--good); }
+.four-taps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.four-taps button { min-height: 52px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: 800 20px var(--display); touch-action: manipulation; }
+.four-taps button:disabled, .four-quiet button:disabled { opacity: .4; }
+.four-log { display: grid; grid-template-columns: 168px 1fr; gap: 8px; margin-top: 8px; }
+.four-log .stepper button, .four-log .stepper input { height: 52px; color: var(--ink); }
+.four-log .btn { min-height: 52px; margin: 0; }
+.four-quiet { display: flex; justify-content: space-between; margin-top: 2px; }
+.four-quiet .linkbtn { padding: 10px 4px; min-height: 40px; color: var(--muted); }
+
+/* One attempt. */
+.four-time { text-align: center; padding: 4px 0 2px; }
+.four-time b { display: block; font: 800 56px/1.05 var(--display); }
+.four-time p { margin: 4px 0 0; }
+.four-each > div { padding: 10px 0; border-top: 1px solid var(--line); }
+.four-each > div:first-child { border-top: 0; padding-top: 0; }
+.four-each h3 { font-size: 16px; }
+.four-split { margin: 2px 0; }
+.chart .lane { fill: var(--s1); }
+.chart .lane-name { font-size: 13px; fill: var(--ink); }
+.chart .lane-n { font-size: 12px; font-weight: 700; fill: var(--card); pointer-events: none; }
+@media (min-width: 960px) { .four-grid { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .four-move::after { transition: none; } }
+/* A short phone: everything on the clock's page still fits without scrolling. */
+@media (max-height: 740px) and (max-width: 959px) {
+  .four-clock { font-size: 40px; }
+  .four-top { padding-bottom: 6px; }
+  .four-moves { gap: 6px; grid-auto-rows: minmax(44px, 72px); }
+  .four-move { padding: 5px 12px 9px; }
+  .four-move > span:first-child { display: flex; align-items: baseline; gap: 10px; }
+  .four-move b { flex: none; }
+  .four-move small { min-width: 0; }
+  .four-move .four-left { font-size: 28px; }
+  .four-foot { padding-top: 8px; padding-bottom: calc(4px + env(safe-area-inset-bottom)); }
+  .four-taps button, .four-log .btn, .four-log .stepper button, .four-log .stepper input { min-height: 46px; height: 46px; }
+  #sheetInner .sheet-body.four-run { padding-bottom: 8px; }
+}

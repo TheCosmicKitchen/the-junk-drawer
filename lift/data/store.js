@@ -76,6 +76,11 @@ export class SupaStore {
     return this.all(() => this.sb.from('lift_sets').select(SET_COLS).is('deleted_at', null)
       .gte('performed_on', date).order('performed_on', { ascending: false }).order('logged_at', { ascending: false }));
   }
+  // Sets of the 400 (core/fourhundred.js) from before the days the app already holds.
+  fourBefore(date) {
+    return this.all(() => this.sb.from('lift_sets').select(SET_COLS).is('deleted_at', null).like('notes', '400 · %')
+      .lt('performed_on', date).order('performed_on', { ascending: false }).order('logged_at', { ascending: false }));
+  }
   async daySets(date) {
     return must(await this.sb.from('lift_sets').select(SET_COLS).is('deleted_at', null)
       .eq('performed_on', date).order('logged_at'));

@@ -60,8 +60,8 @@ export function columns({ data, series, height = 170, label = 'Chart', every = 1
 }
 
 // Lines. labels: x labels; series: [{ name, values: [number|null] }]. One y axis, always.
-export function lines({ labels, series, height = 190, label = 'Chart', every = 1, fmt = compact, zero = true, endLabels = true }) {
-  const W = chartW(), H = height, L = 40, R = endLabels ? 78 : 10, T = 12, B = 24;
+export function lines({ labels, series, height = 190, label = 'Chart', every = 1, fmt = compact, zero = true, endLabels = true, width = 0 }) {
+  const W = width || chartW(), H = height, L = 40, R = endLabels ? 78 : 10, T = 12, B = 24;
   const n = labels.length || 1;
   every = Math.max(every, Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 70))));
   const all = series.flatMap(s => s.values.filter(v => v != null));
@@ -103,6 +103,27 @@ export function lines({ labels, series, height = 190, label = 'Chart', every = 1
       '<rect class="hit" x="' + (x(i) - w / 2) + '" y="' + T + '" width="' + w + '" height="' + (H - T - B) + '" data-tip="' + esc(tip) + '"/></g>';
   }
   return s + '</svg>' + (series.length > 1 ? legend(series) : '');
+}
+
+// Lanes: one row per thing you did, along one clock. rows: [{ name, blocks: [{ from, to, text, tip }] }],
+// from and to in seconds. A block's text shows when there's room for it; its tooltip always does.
+export function lanes({ rows, total, label = 'Chart', fmt = compact, width = 0 }) {
+  const W = width || chartW(), L = 92, R = 14, T = 4, rowH = 34, B = 24, H = T + rows.length * rowH + B;
+  const step = [30, 60, 120, 180, 300, 600, 900, 1800, 3600, 7200].find(s => total / s <= 5) || Math.ceil(total / 5), top = Math.max(1, total);
+  const x = v => L + (W - L - R) * v / top;
+  let s = '<svg class="chart lanes" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(label) + '">';
+  for (let v = 0; v <= top; v += step) s += '<line class="grid" x1="' + x(v) + '" x2="' + x(v) + '" y1="' + T + '" y2="' + (H - B) + '"/><text class="tick" x="' + x(v) + '" y="' + (H - 6) + '" text-anchor="' + (v ? 'middle' : 'start') + '">' + fmt(v) + '</text>';
+  rows.forEach((r, i) => {
+    const y = T + i * rowH;
+    s += '<text class="lane-name" x="0" y="' + (y + rowH / 2 + 4) + '">' + esc(r.name) + '</text>';
+    for (const b of r.blocks) {
+      const x0 = x(b.from) + 1, w = Math.max(2, x(b.to) - x(b.from) - 2);
+      s += '<rect class="lane" x="' + x0.toFixed(1) + '" y="' + (y + 5) + '" width="' + w.toFixed(1) + '" height="' + (rowH - 10) + '" rx="' + Math.min(4, w / 2).toFixed(1) + '"/>' +
+        (w >= String(b.text).length * 7.5 + 4 ? '<text class="lane-n" x="' + (x0 + w / 2).toFixed(1) + '" y="' + (y + rowH / 2 + 4) + '" text-anchor="middle">' + esc(b.text) + '</text>' : '') +
+        '<rect class="hit" x="' + (x0 - 1).toFixed(1) + '" y="' + y + '" width="' + (w + 2).toFixed(1) + '" height="' + rowH + '" data-tip="' + esc(b.tip) + '"/>';
+    }
+  });
+  return s + '</svg>';
 }
 
 export function legend(series) {

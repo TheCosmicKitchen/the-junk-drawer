@@ -16,6 +16,21 @@ export const isOn = (f, id) => !(f && f[id] === false);
 // Every extra off: the plain logger. Everything on is just {}.
 export const loggerOnly = () => Object.fromEntries(FEATURES.map(x => [x.id, false]));
 export const allOff = f => FEATURES.every(x => !isOn(f, x.id));
-// Only the switches that are off are kept, so a feature added later starts on for everyone.
-export const tidy = f => Object.fromEntries(FEATURES.filter(x => !isOn(f, x.id)).map(x => [x.id, false]));
-export const same = (a, b) => FEATURES.every(x => isOn(a, x.id) === isOn(b, x.id));
+
+// Challenges you join. The other way round from the extras: off until you join, except for the
+// people one starts on for (by the name the crew sees). What you chose, in or out, is kept with the
+// switches above, so it follows your account too.
+export const CHALLENGES = [{ id: 'four', name: 'The 400', startsOnFor: ['Brandon'] }];
+export function joined(f, id, name) {
+  if (f && typeof f[id] === 'boolean') return f[id];
+  const c = CHALLENGES.find(x => x.id === id);
+  return !!c && c.startsOnFor.includes(name);
+}
+const choices = f => Object.fromEntries(CHALLENGES.filter(c => f && typeof f[c.id] === 'boolean').map(c => [c.id, f[c.id]]));
+
+// Only the switches that are off are kept, so a feature added later starts on for everyone, plus the
+// challenges you joined or left.
+export const tidy = f => ({ ...Object.fromEntries(FEATURES.filter(x => !isOn(f, x.id)).map(x => [x.id, false])), ...choices(f) });
+export const same = (a, b) => FEATURES.every(x => isOn(a, x.id) === isOn(b, x.id)) && CHALLENGES.every(c => choices(a)[c.id] === choices(b)[c.id]);
+// The two presets in Settings change the extras; the challenges you're in stay as they are.
+export const preset = (f, plain) => ({ ...(plain ? loggerOnly() : {}), ...choices(f) });
