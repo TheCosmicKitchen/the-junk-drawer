@@ -16,6 +16,7 @@ test('off until you join, from the Seasons tab; leaving puts it away, with an un
   const errors = await openDemo(page, { query: 'four=2' });
   await expect(page.locator('#view .four-card')).toHaveCount(0);
   await tab(page, 'seasons').click();
+  await expect(four(page, 'join')).toBeInViewport();   // right at the top: nobody should have to hunt for it
   await four(page, 'join').click();
   await expect(sheet(page).locator('#sheetTitle')).toHaveText('The 400');
   await sheet(page).locator('[data-close]').click();
