@@ -18,6 +18,8 @@ import { WIDGETS, widgetById } from './widgets/index.js';
 import * as Y from './core/year.js';
 import { pipAttrs } from './core/pips.js';
 import * as UB from './core/unfinished.js';
+import * as F4 from './core/fourhundred.js';
+import * as FV from './challenges/fourhundred.js';
 import * as FT from './core/features.js';
 import { AVATARS, avatarOf } from './core/avatars.js';
 import * as AF from './core/affinity.js';
@@ -65,7 +67,8 @@ const unitTag = u => (u === prefs.unit ? '' : ' ' + u);
 const carryUnit = () => prefs.carryUnit || (prefs.unit === 'kg' ? 'm' : 'yd');
 const TRO = () => ({ unitTag, carryUnit: carryUnit() });
 const exType = id => TR.typeOf(S.byId.get(id));
-const setText = s => TR.setText(s, TRO());
+// A set of the 400 is saved without your bodyweight (core/fourhundred.js), and still reads "BW × 25".
+const setText = s => TR.setText(F4.isFour(s) ? { ...s, count_bodyweight: true } : s, TRO());
 // A step's measures, copied as they are (reps, time, distance: whichever it holds).
 const stepMeasures = src => ({ reps: src.reps ?? null, duration_s: src.duration_s ?? null, distance_m: src.distance_m ?? null });
 // A new step's target: its exercise's main measure at what you usually do, else the field's start.
@@ -595,11 +598,12 @@ function renderLog() {
   clearTimeout(LOG_LATER); LOG_LATER = null;
   const sets = todaySets();
   const groups = groupByExercise(sets);
-  view.innerHTML = card('Today: theme note', themeHint) + (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('top')) + card('Today: Unfinished Business', () => ubCard('top')) : '') + card('Today: header', () => heroHtml(sets, groups)) +
+  view.innerHTML = card('Today: theme note', themeHint) + (on('holidays') ? card('Today: Liftsmas', () => liftsmasCard('top')) + card('Today: Unfinished Business', () => ubCard('top')) : '') + card('Today: The 400', () => fourCard('top')) + card('Today: header', () => heroHtml(sets, groups)) +
     card('Today: widgets', () => widgetCards('log')) +   // opt-in extras (Settings → Widgets), up top so you see them react as you log
     card('Today: plan', () => (todaysDays().length ? dayCard() : planCard())) +
     card('Today: routine', followCard) +
     (on('holidays') ? card('Today: Unfinished Business', () => ubCard('day')) + card('Today: Liftsmas', () => liftsmasCard('day')) : '') +
+    card('Today: The 400', () => fourCard('day')) +
     card('Today: cardio', cardioCard) +
     (groups.length ? ledgerCard(groups) + (following() || !REST_ON ? '' : '<section class="card rest-card">' + restRow() + '</section>') : (following() || cardioCard() ? '' : emptyToday())) +
     (groups.length && !following() ? '<button class="btn block" style="margin-top:14px" data-save-day="' + today() + '">Make a workout from today</button>' : '') +
@@ -798,6 +802,7 @@ view.addEventListener('click', async e => {
   else if (b.dataset.start) startFollowing(b.dataset.start);
   else if (b.hasAttribute('data-lx-open')) openLiftsmas();
   else if (b.dataset.ub) ubClick(b);
+  else if (b.dataset.four) fourClick(b);
   else if (b.dataset.lxToggle) lxToggle(b.dataset.lxToggle);
   else if (b.hasAttribute('data-lx-fold')) { prefs.lxOpen = !prefs.lxOpen; savePrefs(); render(); }
   else if (b.hasAttribute('data-lx-no')) { prefs.lxNo = lxYear(); savePrefs(); render(); }
@@ -1333,7 +1338,7 @@ const LG = { mode: 'pick', exId: null, editing: null };
 // Building a workout or a program opens as a page of its own (the whole screen, ← Back at the top),
 // not a sheet over the app; picking exercises or blocks for it stays on that page. The phone's back
 // gesture closes it too.
-const PAGE_MODES = ['design', 'progdesign', 'plandesign'];
+const PAGE_MODES = ['design', 'progdesign', 'plandesign', 'four'];
 // The page's history entry is marked { liftPage: 1 }; what's on top of the history decides, never a
 // remembered flag (which went stale when a page closed by moving to another tab).
 let pageHome = null;   // what the page was opened for
@@ -1614,7 +1619,7 @@ async function openEntry(exId, editing, item) {
     amount: base && base[LG.field] != null ? Number(base[LG.field]) : FD.start, unit,
     rpe: editing && editing.rpe != null ? Number(editing.rpe) : null,
     extra: Object.fromEntries(TY.fields.filter(f => f !== LG.field).map(f => [f, editing ? editing[f] ?? null : null])),
-    bw: base ? !!base.count_bodyweight : !!(S.byId.get(exId) || {}).supports_bodyweight,
+    bw: base ? !!base.count_bodyweight || (!editing && F4.isFour(base)) : !!(S.byId.get(exId) || {}).supports_bodyweight,
     bodyweight: base && base.bodyweight != null ? Number(base.bodyweight) : prefs.bodyweight,
     warm: base ? base.is_warmup === true : false,
     note: editing ? editing.notes || '' : '', date: editing ? editing.performed_on : today(),
@@ -1690,7 +1695,7 @@ async function openEntry(exId, editing, item) {
     if (working && !base && (!LG.item || st.weight == null)) {
       const top = prev.filter(s => s.is_warmup !== true).reduce((a, s) => (Number(s.weight) > Number(a.weight) ? s : a), working);
       const same = prev.filter(s => s.is_warmup !== true && Number(s.weight) === Number(top.weight) && s.unit === top.unit).length;
-      Object.assign(st, { weight: Math.abs(Number(top.weight)), assist: Number(top.weight) < 0, amount: top[LG.field] != null ? Number(top[LG.field]) : st.amount, unit: top.unit, bw: !!top.count_bodyweight,
+      Object.assign(st, { weight: Math.abs(Number(top.weight)), assist: Number(top.weight) < 0, amount: top[LG.field] != null ? Number(top[LG.field]) : st.amount, unit: top.unit, bw: !!top.count_bodyweight || F4.isFour(top),
         bodyweight: top.bodyweight != null ? Number(top.bodyweight) : st.bodyweight, sets: atEnd ? Math.min(10, Math.max(1, same)) : 1 });
       syncInputs();
     }
@@ -1833,6 +1838,7 @@ function nextPick() {
     ids.map(id => '<button type="button" data-next-ex="' + esc(id) + '">' + esc(exName(id)) + '</button>').join('') + '</div>' : '';
 }
 function refreshLoggerList() {
+  redrawFour();
   const box = $('doneToday');
   if (!box || LG.mode !== 'entry') return;
   const sets = todaySets().filter(s => s.exercise_id === LG.exId);
@@ -1903,6 +1909,7 @@ inner.addEventListener('click', async e => {
   if (LG.mode === 'cardio') return cardioClick(b);
   if (LG.mode === 'chunk') return chunkClick(b);
   if (LG.mode === 'recap') return recapClick(b);
+  if (LG.mode === 'four') return b.dataset.four && fourClick(b);
   if (LG.mode === 'wizard') return wizardClick(b);
   if (LG.mode === 'newpick') return newPickClick(b);
   if (LG.mode === 'addtoday') return;
@@ -1972,10 +1979,11 @@ function readForm() {
   if (amount == null) throw new Error(F.error);
   if (s.bw && !(bodyweight >= 1 && bodyweight <= 1000)) throw new Error('Enter your bodyweight to count it.');
   if (s.assist && weight > bodyweight) throw new Error('The help can’t be more than your bodyweight.');
-  const rec = { ...stepMeasures({}), [LG.field]: amount };
+  // Editing: a measure the form doesn't show (the time on a set of the 400) stays as it was.
+  const rec = { ...stepMeasures(LG.mode === 'edit' ? LG.editing : {}), [LG.field]: amount };
   for (const f of Object.keys(s.extra)) {
     const box = $('x_' + f), text = box ? box.value.trim() : '';
-    if (!text) continue;
+    if (!text) { rec[f] = null; continue; }
     const v = TR.FIELDS[f].read(text, o);
     if (v == null) throw new Error(TR.FIELDS[f].error);
     rec[f] = v;
@@ -3996,7 +4004,7 @@ view.addEventListener('click', async e => {
     try { await store.setAvatar(key); } catch (x) { if (was) S.avatars.set(S.myId, was); else S.avatars.delete(S.myId); meFace(); toast(x.message); render(); }
     return;
   }
-  if (b.dataset.preset) { await setFeatures(b.dataset.preset === 'plain' ? FT.loggerOnly() : {}); route(); return; }
+  if (b.dataset.preset) { await setFeatures(FT.preset(prefs.features, b.dataset.preset === 'plain')); route(); return; }
   if (b.dataset.feature) { await setFeatures({ ...prefs.features, [b.dataset.feature]: !on(b.dataset.feature) }); route(); return; }
   if (b.dataset.prefUnit) {
     prefs.unit = b.dataset.prefUnit; savePrefs();
@@ -5114,6 +5122,163 @@ function ubGot(u, p, all) {
   vibrate([30, 60, 90]);
 }
 
+// ---------------------------------------------------------------------------
+// The 400 (core/fourhundred.js): a challenge you join on the Seasons tab, on from the start for
+// Brandon. A hundred each of four lifts against the clock; every set is an ordinary set in your log.
+// What it looks like is challenges/fourhundred.js; this keeps the attempt that's running and logs.
+// The running one is kept on this phone (prefs.four), so closing the app doesn't stop the clock.
+// ---------------------------------------------------------------------------
+const FO = { view: 'home', id: null, key: null, n: 10, measure: 'sec', older: [], olderOf: null, hold: 0, timer: null };
+const FX = () => ({ esc, fmtDay, C, thisYear: today().slice(0, 4) });
+const fourIn = () => FT.joined(prefs.features, 'four', me && me.display_name);
+// Which exercise in the library each of the four is: the one it logs to, and any others by those names.
+const fourId = m => m.names.map(n => (S.nameIndex || new Map()).get(L.norm(n))).find(id => id && S.byId.has(id));
+const fourMissing = () => F4.MOVES.filter(m => !fourId(m));
+function fourList() {
+  const key = new Map(F4.MOVES.flatMap(m => m.names.map(n => [(S.nameIndex || new Map()).get(L.norm(n)), m.key])));
+  return F4.attempts((FO.olderOf === S.myId ? FO.older : []).concat(S.recent), id => key.get(id));
+}
+// The attempt that's running: { run, a } (a = its sets so far, if any), or null.
+function fourRun(list = fourList()) {
+  const run = prefs.four && prefs.four.user === S.myId ? prefs.four : null;
+  const a = run && (list.find(x => x.id === run.day + '|' + run.note) || null);
+  return F4.running(run, a, Date.now()) ? { run, a } : null;
+}
+function fourCard(slot) {
+  if (!S.myId || !fourIn()) return '';
+  const list = fourList(), r = fourRun(list);
+  if ((slot === 'top') !== !!r) return '';
+  if (r) fourTicking();
+  return r ? FV.runningCard(FX(), r.run, r.a, Date.now()) : FV.todayCard(FX(), list);
+}
+function fourTicking() {
+  clearInterval(FO.timer);
+  FO.timer = setInterval(() => {
+    const els = document.querySelectorAll('[data-four-clock]');
+    if (!els.length) return clearInterval(FO.timer);
+    for (const el of els) { const t = TR.fmtTime((Date.now() - Number(el.dataset.fourClock)) / 1000); if (el.textContent !== t) el.textContent = t; }
+  }, 250);
+}
+function openFour(v, id) {
+  FO.view = v; FO.id = id || null;
+  LG.mode = 'four'; LG.editing = null; LG.item = null;
+  drawFour();
+  if (v === 'home') fourOlder();
+}
+// Attempts from before the 120 days on the phone.
+function fourOlder() {
+  const who = S.myId;
+  Promise.resolve().then(() => store.fourBefore(L.addDays(today(), -RECENT_DAYS))).then(rows => {
+    if (S.myId !== who) return;
+    const same = FO.olderOf === who && FO.older.length === rows.length;
+    FO.older = rows; FO.olderOf = who;
+    if (!same && rows.length) redrawFour();
+  }).catch(() => {});   // no signal: the last 120 days are here
+}
+function redrawFour() { if (sheet.open && LG.mode === 'four' && FO.view !== 'run') drawFour(); }
+function drawFour() {
+  const list = fourList(), r = fourRun(list), x = FX();
+  if (FO.view === 'run' && !r) FO.view = 'home';   // stopped, or left for hours
+  const a = FO.view === 'result' ? list.find(q => q.id === FO.id) : null;
+  if (FO.view === 'result' && !a) FO.view = 'home';
+  const body = inner.querySelector('.four-home'), top = body ? body.scrollTop : 0;
+  if (FO.view === 'run') {
+    const key = F4.nextMove(r.a, FO.key);
+    if (key !== FO.key) { FO.key = key; FO.n = F4.readyReps(r.a, key); }
+    FO.n = Math.max(1, Math.min(F4.leftOf(r.a, key), FO.n));
+    inner.innerHTML = FV.runPage(x, r.run, r.a, FO, Date.now());
+    fourTicking();
+    const box = $('fourN');
+    box.addEventListener('input', () => { const n = parseInt(box.value, 10); FO.n = n >= 1 ? Math.min(F4.leftOf(r.a, key), n) : 1; fourLogText(); });
+    box.addEventListener('blur', () => { box.value = FO.n; });
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fourLog(FO.n); } });
+    fourLogText();
+  } else inner.innerHTML = FO.view === 'result' ? FV.resultPage(x, a, list) : FV.homePage(x, list, { running: !!r, missing: fourMissing(), admin: !!(me && me.is_admin), measure: FO.measure });
+  openSheet();
+  const again = inner.querySelector('.four-home'); if (again) again.scrollTop = top;
+}
+function fourLogText() { const b = $('fourLog'); if (b) b.textContent = 'Log ' + FO.n + ' ' + F4.MOVES.find(m => m.key === FO.key).name.toLowerCase(); }
+function fourLog(n) {
+  const r = fourRun();
+  if (!r) return drawFour();
+  if (Date.now() < FO.hold) return;   // a double tap is one set
+  const m = F4.MOVES.find(q => q.key === FO.key), reps = Math.min(n, F4.leftOf(r.a, m.key)), id = fourId(m);
+  if (!(reps >= 1) || !id) return;
+  const saved = logSets({ exercise_id: id, performed_on: r.run.day, weight: 0, reps, duration_s: F4.secSince(r.run, r.a, Date.now()), unit: prefs.unit,
+    count_bodyweight: false, bodyweight: null, notes: r.run.note }, 1)[0];
+  const now = fourRun();
+  if (now && F4.toGo(now.a) === 0) {
+    delete prefs.four; savePrefs();
+    vibrate([30, 60, 90]);
+    openFour('result', now.a.id);
+    return toast('That’s 400', { label: 'Undo', run: () => { prefs.four = r.run; savePrefs(); removeSet(saved, true); openFour('run'); } });
+  }
+  FO.key = F4.nextMove(now.a, FO.key); FO.n = F4.readyReps(now.a, FO.key);
+  drawFour();
+  // The buttons rest a moment, so a double tap can't log twice.
+  FO.hold = Date.now() + 400;
+  const btns = [...inner.querySelectorAll('[data-four="log"]:not(:disabled)')];
+  btns.forEach(q => { q.disabled = true; });
+  setTimeout(() => { btns.forEach(q => { q.disabled = false; }); FO.hold = 0; const b = $('fourLog'); if (b && document.activeElement === document.body) b.focus({ preventScroll: true }); }, 400);
+}
+async function fourClick(b) {
+  const act = b.dataset.four, r = fourRun();
+  if (act === 'open') { FO.key = null; return openFour(r ? 'run' : 'home'); }
+  if (act === 'home') return openFour('home');
+  if (act === 'see') return openFour('result', b.dataset.id);
+  if (act === 'del') {
+    const a = fourList().find(q => q.id === b.dataset.id); if (!a) return drawFour();
+    if (r && r.a && r.a.id === a.id) { delete prefs.four; savePrefs(); }
+    FO.view = 'home';
+    return dropSets(a.sets.map(s => s.row));   // says so, with an undo; redraws this page (refreshLoggerList)
+  }
+  if (act === 'measure') { FO.measure = b.dataset.k; return drawFour(); }
+  if (act === 'join') { setFeatures({ ...prefs.features, four: true }); render(); return openFour('home'); }
+  if (act === 'leave') {
+    sheet.close(); setFeatures({ ...prefs.features, four: false }); render();   // closed first, so the toast isn't left inside it
+    return toast('You left the 400. Your attempts are kept', { label: 'Undo', run: () => { setFeatures({ ...prefs.features, four: true }); render(); } });
+  }
+  if (act === 'add') {   // a lift the library doesn't have yet; only an admin can add one
+    b.disabled = true;
+    try {
+      for (const m of fourMissing()) {
+        const e = await store.addExercise(m.add, { supports_bodyweight: true });
+        S.exercises.push(e); S.byId.set(e.id, e); S.nameIndex.set(L.norm(e.name), e.id);
+      }
+      drawFour(); toast('Added to the library for everyone');
+    } catch (x) { fail(x); b.disabled = false; }
+    return;
+  }
+  if (act === 'start') {
+    if (!r) {
+      const start = Date.now(), day = today(), ids = new Set(fourList().map(a => a.id));
+      let note = F4.noteFor(start);
+      for (let k = 2; ids.has(day + '|' + note); k++) note = F4.noteFor(start) + ' (' + k + ')';   // two in the same minute
+      prefs.four = { user: S.myId, start, day, note }; savePrefs();
+      vibrate(20);
+    }
+    FO.key = null;
+    return openFour('run');
+  }
+  if (!r) return drawFour();
+  if (act === 'pick') { FO.hold = 0; FO.key = b.dataset.k; FO.n = F4.readyReps(r.a, FO.key); drawFour(); const on = inner.querySelector('.four-move[aria-pressed="true"]'); if (on) on.focus({ preventScroll: true }); return; }
+  if (act === 'step') { FO.n = Math.max(1, Math.min(F4.leftOf(r.a, FO.key), FO.n + Number(b.dataset.n))); $('fourN').value = FO.n; fourLogText(); return vibrate(5); }
+  if (act === 'log') return fourLog(b.dataset.n ? Number(b.dataset.n) : FO.n);
+  if (act === 'undo') {
+    FO.hold = 0;
+    const last = r.a && r.a.sets[r.a.sets.length - 1]; if (!last) return;
+    removeSet(last.row, true);
+    FO.key = last.key; FO.n = last.reps;
+    return drawFour();
+  }
+  if (act === 'stop') {
+    const run = r.run;
+    delete prefs.four; savePrefs(); render();
+    if (r.a) openFour('result', r.a.id); else openFour('home');
+    return toast('Stopped', { label: 'Keep going', run: () => { prefs.four = run; savePrefs(); FO.key = null; render(); openFour('run'); } });
+  }
+}
+
 function stampHtml(pack, st, small) {
   const got = myStamp(pack.key, st.key), size = small ? 44 : 58;
   return '<div class="stamp' + (got ? ' got' : '') + '" title="' + esc(st.name + ': ' + st.hint) + '">' +
@@ -5278,6 +5443,7 @@ function renderSeasons() {
     (packsOpen ? '<h3 class="section-title">' + esc(T.eventsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Back at the same time every year.</p><div class="season-grid">' + kinds('event') + '</div>' +
       '<h3 class="section-title">' + esc(T.seasonsWord) + '</h3><p class="hint-line" style="margin-top:-4px">Start any time, at your own pace.</p><div class="season-grid">' + kinds('season') + '</div>' : '');
   const sOn = on('seasons');
+  const card400 = () => guard('Seasons: The 400', () => FV.joinCard(FX(), fourIn(), fourList()), '');
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2>' + (sOn ? '<span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span>' : '') + '</div>' +
     (on('year') ? yearHtml() : '') + (!sOn ? '' :
@@ -5289,7 +5455,7 @@ function renderSeasons() {
     group('Coming up', mine.filter(x => phaseOf(x) === 'upcoming')) +
     group('Finished', mine.filter(x => phaseOf(x) === 'done')) +
     (mine.length || invites.length ? '' : '<section class="card empty"><h2>No seasons yet.</h2><p class="muted">Start one with the crew for a week, a month or a training block. Everyone lifts their own way; the season keeps the feed and the Wrapped.</p><div class="actions"><button class="btn primary" data-new-season>+ New season</button></div></section>') +
-    '') + (on('holidays') ? '<div style="margin-top:22px">' + packs + '</div>' : '');
+    '') + (on('holidays') ? '<div style="margin-top:22px">' + card400() + packs + '</div>' : '');
 }
 // One season: a group lifting over the same dates. Who's in and what they're on (a program, or
 // none), a side-by-side for anyone who happens to share a program, the season's own feed, and

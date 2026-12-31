@@ -31,6 +31,9 @@ no account and no network. Any page error or console error fails a test.
 - `logging`: the picker lists results right under the filters with cardio behind a switch; search;
   opening a lift fills in last time straight away; logging returns to today with the set counted; a
   hold logs a time.
+- `fourhundred`: the 400 (100 each of four lifts on the clock): off until you join, on for Brandon,
+  tapping in a whole one, the clock through closing the app, undo and stop, the trends, and fitting a
+  small phone. `?demo&four=6` has six past attempts to look at.
 - `widgets`: widgets are off until switched on in Settings; the pet hatches from a few sets, keeps
   its name through a reload, and draws in another theme.
 - `footnotes`: against `footnotes/?demo` (made-up outings in memory): the logbook and an outing's

@@ -13,6 +13,9 @@ const DEMO_EXERCISES = [
   ['Pull Up', ['pullups', 'pull-ups']], ['Goblet Squat', []], ['Lateral Raise', []], ['RDL', ['romanian deadlift']],
   ['Plank', [], 'time'], ['Farmer\'s Carry', ['farmers walk'], 'distance'],
 ];
+// ?demo&four=6: the lifts of the 400 (core/fourhundred.js) and that many past attempts at it, a week
+// or so apart. &four=0: the lifts but no attempts, and no Sit-ups, so the page offers to add them.
+const FOUR = (() => { try { const v = new URLSearchParams(location.search).get('four'); return v == null ? null : Math.min(20, Math.max(0, Number(v) || 0)); } catch (e) { return null; } })();
 // What some demo lifts work, as the exercemus list has it: [main, secondary, equipment]. The rest have
 // none, so the demo shows both kinds (real data, and muscles read from the name).
 const DEMO_MUSCLES = {
@@ -70,6 +73,22 @@ export class DemoStore {
       if (block === plan[2]) for (let s = 0; s < 2; s++) this.push({ exercise_id: 'ex17', performed_on: day, logged_at: at(), weight: 60 + grow * 5, reps: null, distance_m: 36.58, unit: 'lb' });
     }
     if (BIG) this.bigHistory(today);
+    if (FOUR != null) this.fourHistory(today);
+  }
+  fourHistory(today) {
+    ['Push-ups', 'Inverted Row', 'Bodyweight Squat', 'Sit-ups'].slice(0, FOUR ? 4 : 3).forEach((name, i) => this.exercises.push({ id: 'four' + i, name, supports_bodyweight: true, kind: 'strength', log_type: 'reps', muscles: [], muscles_also: [], equipment: [], deleted_at: null }));
+    // How each hundred was split, from the first go to the latest: fewer, bigger sets.
+    const split = [[20, 15, 15, 10, 10, 10, 10, 10], [25, 20, 15, 15, 15, 10], [30, 25, 20, 15, 10], [35, 25, 20, 20], [40, 30, 30]];
+    for (let k = 0; k < FOUR; k++) {
+      const back = (FOUR - k) * 8 - 3, day = addDays(today, -back), t0 = new Date(day + 'T07:10:00').getTime();
+      const plans = [0, 1, 2, 3].map(m => split[Math.min(4, Math.floor(k / 2) + (m === 2 ? 2 : m === 3 ? 1 : 0))]);
+      let clock = 0;
+      for (let r = 0; r < 8; r++) for (let m = 0; m < 4; m++) {
+        const reps = plans[m][r]; if (!reps) continue;
+        const sec = Math.round(reps * [1.5, 2, 1.7, 2.1][m] + 28 - k * 2 + r * 3); clock += sec;
+        this.push({ exercise_id: 'four' + m, performed_on: day, logged_at: new Date(t0 + clock * 1000).toISOString(), weight: 0, reps, duration_s: sec, unit: 'lb', notes: '400 · 7:10 AM' });
+      }
+    }
   }
   // Stress test (?demo&big=3): N years, five days a week, eight lifts of four sets each (about 32 sets a
   // day), over every demo exercise, before the usual last 52 days. Plus big routines, feed and weigh-ins below.
@@ -102,6 +121,7 @@ export class DemoStore {
   async me() { return { display_name: 'Demo lifter', is_admin: true, mfa_required: false, mfa_ok: true }; }
   async catalog() { return { exercises: structuredClone(this.exercises), aliases: structuredClone(this.aliases) }; }
   async setsSince(date) { return this.live().filter(s => s.performed_on >= date).sort(byNewest).map(clone); }
+  async fourBefore(date) { return this.live().filter(s => /^400 · /.test(s.notes || '') && s.performed_on < date).sort(byNewest).map(clone); }
   async daySets(date) { return this.live().filter(s => s.performed_on === date).sort((a, b) => a.logged_at.localeCompare(b.logged_at)).map(clone); }
   async lastFor(exerciseId, beforeDate) {
     const rows = this.live().filter(s => s.exercise_id === exerciseId && (!beforeDate || s.performed_on < beforeDate)).sort(byNewest);
