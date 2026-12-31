@@ -5446,7 +5446,7 @@ function renderSeasons() {
   const card400 = () => guard('Seasons: The 400', () => FV.joinCard(FX(), fourIn(), fourList()), '');
   view.innerHTML =
     '<div class="row page-actions"><h2 style="font-size:28px">' + esc(T.titles.seasons) + '</h2>' + (sOn ? '<span class="head-actions"><button class="btn primary" data-new-any>+ New</button></span>' : '') + '</div>' +
-    (on('year') ? yearHtml() : '') + (!sOn ? '' :
+    (on('holidays') ? card400() : '') + (on('year') ? yearHtml() : '') + (!sOn ? '' :
     '<p class="hint-line seasons-about" style="margin-top:0">A season is a group lifting over the same dates. Everyone picks their own program, or none, and everything you log in between counts. Wrapped comes at the end.</p>' +
     group('Live now', mine.filter(x => phaseOf(x) === 'live')) +
     (invites.length ? '<h3 class="section-title">Join the crew</h3><div class="season-grid">' + invites.map(x => '<section class="card sbanner" style="--band:' + bannerOf(x) + '">' + bannerHtml(x) +
@@ -5455,7 +5455,7 @@ function renderSeasons() {
     group('Coming up', mine.filter(x => phaseOf(x) === 'upcoming')) +
     group('Finished', mine.filter(x => phaseOf(x) === 'done')) +
     (mine.length || invites.length ? '' : '<section class="card empty"><h2>No seasons yet.</h2><p class="muted">Start one with the crew for a week, a month or a training block. Everyone lifts their own way; the season keeps the feed and the Wrapped.</p><div class="actions"><button class="btn primary" data-new-season>+ New season</button></div></section>') +
-    '') + (on('holidays') ? '<div style="margin-top:22px">' + card400() + packs + '</div>' : '');
+    '') + (on('holidays') ? '<div style="margin-top:22px">' + packs + '</div>' : '');
 }
 // One season: a group lifting over the same dates. Who's in and what they're on (a program, or
 // none), a side-by-side for anyone who happens to share a program, the season's own feed, and
