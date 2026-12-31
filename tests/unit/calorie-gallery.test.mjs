@@ -302,3 +302,37 @@ test('imperial conversions and which places use them', () => {
   assert.ok(!usesImperial('en-GB'));
   assert.ok(!usesImperial('de-DE'));
 });
+
+// ---------- staples (meal builder pool) ----------
+import { STAPLE_GROUPS, staples } from '../../calorie-gallery/staples.js';
+import { foodFromRow as rowToFood } from '../../calorie-gallery/logic.js';
+import { readFileSync as readFoods } from 'node:fs';
+
+const usda = JSON.parse(readFoods(new URL('../../calorie-gallery/data/foods.json', import.meta.url), 'utf8')).foods.map(rowToFood);
+const pool = staples(usda);
+
+test('every staple is a real USDA food with a real portion', () => {
+  const listed = STAPLE_GROUPS.flatMap(g => g.items);
+  assert.equal(pool.length, listed.length, 'some staple ids or portion labels did not match the food list');
+  for (const s of pool) assert.ok(s.portion.grams > 0 && s.portion.label, s.name);
+});
+
+test('staples: 20 each of protein foods, grains, fruit, vegetables, fats; no repeats', () => {
+  for (const key of ['protein', 'carbs', 'fruit', 'veg', 'fats']) assert.equal(pool.filter(s => s.group === key).length, 20, key);
+  assert.ok(pool.filter(s => s.group === 'dairy').length >= 12);
+  const ids = pool.map(s => s.food.fdcId);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('staples sit in the group that matches what they mostly bring', () => {
+  const share = (s, k, per) => (s.food[k] * per) / s.food.kcal;
+  for (const s of pool) {
+    if (s.group === 'protein') assert.ok(share(s, 'p', 4) >= 0.25, `${s.name}: protein share`);
+    if (s.group === 'fats') assert.ok(share(s, 'f', 9) >= 0.5, `${s.name}: fat share`);
+    if (s.group === 'carbs' || s.group === 'fruit') assert.ok(share(s, 'c', 4) >= 0.6, `${s.name}: carb share`);
+  }
+});
+
+test('staple portions are everyday amounts (5 g to 300 g)', () => {
+  for (const s of pool) assert.ok(s.portion.grams >= 5 && s.portion.grams <= 300, `${s.name}: ${s.portion.grams} g`);
+});
